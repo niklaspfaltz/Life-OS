@@ -80,7 +80,7 @@ enum AppLaunch {
                                  calendarProvider: calendarProvider, health: HealthKitProvider(),
                                  reminders: NotificationScheduler(), widgets: WidgetCenterReloader(),
                                  liveActivity: FocusLiveActivityPresenter(), appleReminders: calendarProvider,
-                                 authenticator: LocalAuthenticator(),
+                                 authenticator: LocalAuthenticator(), attester: uiTesting ? nil : DeviceCheckAttester(),
                                  stateDirectory: support)
             // Apple Calendar or Reminders changed outside STANDARD.
             calendarProvider.onChange = { [weak model] in model?.externalCalendarDidChange() }

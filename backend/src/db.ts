@@ -135,6 +135,22 @@ const MIGRATIONS: string[] = [
     updated_at INTEGER NOT NULL
   );
   `,
+  `
+  CREATE TABLE attest_challenges (
+    challenge_hash TEXT PRIMARY KEY,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE TABLE attest_keys (
+    key_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    public_key TEXT NOT NULL,
+    counter INTEGER NOT NULL,
+    environment TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER
+  );
+  ALTER TABLE device_sessions ADD COLUMN attest_key_id TEXT REFERENCES attest_keys(key_id) ON DELETE SET NULL;
+  `,
 ];
 
 export type DB = DatabaseSync;

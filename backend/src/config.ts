@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { X509Certificate } from 'node:crypto';
+import { APPLE_APP_ATTESTATION_ROOT_CA } from './attest/appleRoot.js';
+import type { AppAttestConfig } from './attest/service.js';
 import { normalisePrivateKey, type ApnsConfig } from './push/notifier.js';
 
 /** All configuration comes from environment variables. See `.env.example`. */
@@ -34,9 +37,23 @@ const schema = z.object({
   APNS_PRIVATE_KEY: z.string().min(1).optional(),
   /** Push topic; defaults to APPLE_BUNDLE_ID. */
   APNS_TOPIC: z.string().min(1).optional(),
+  /** Apple Developer Team ID (App Attest app identity); defaults to APNS_TEAM_ID. */
+  APPLE_TEAM_ID: z.string().regex(/^[A-Z0-9]{10}$/, 'must be the 10-character Team ID').optional(),
+  /** App Attest: off, optional (verify when the app sends it) or required. */
+  APP_ATTEST: z.enum(['off', 'optional', 'required']).default('off'),
+  /** Accept attestations from development-signed builds (Xcode installs). */
+  APP_ATTEST_ALLOW_DEVELOPMENT: z.enum(['0', '1']).default('0'),
+  /** PEM override of Apple's App Attestation root CA; the bundled one is used otherwise. */
+  APP_ATTEST_ROOT_CA: z.string().min(1).optional(),
 });
 
-export type Config = z.infer<typeof schema> & { publicBaseUrl: URL; mcpUrl: URL; devAuth: boolean; apns: ApnsConfig | null };
+export type Config = z.infer<typeof schema> & {
+  publicBaseUrl: URL;
+  mcpUrl: URL;
+  devAuth: boolean;
+  apns: ApnsConfig | null;
+  appAttest: AppAttestConfig | null;
+};
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.safeParse(env);
@@ -57,6 +74,30 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mcpUrl: new URL('/mcp', publicBaseUrl),
     devAuth: config.DEV_AUTH === '1',
     apns: apnsConfig(config),
+    appAttest: appAttestConfig(config),
+  };
+}
+
+function appAttestConfig(config: z.infer<typeof schema>): AppAttestConfig | null {
+  if (config.APP_ATTEST === 'off') return null;
+  const teamId = config.APPLE_TEAM_ID ?? config.APNS_TEAM_ID;
+  if (!teamId || !config.APPLE_BUNDLE_ID) throw new Error('APP_ATTEST needs APPLE_TEAM_ID (or APNS_TEAM_ID) and APPLE_BUNDLE_ID.');
+  let rootPem = APPLE_APP_ATTESTATION_ROOT_CA;
+  if (config.APP_ATTEST_ROOT_CA) {
+    // PEM (newlines may be written as \n) or base64 of the PEM file.
+    const raw = config.APP_ATTEST_ROOT_CA.replace(/\\n/g, '\n').trim();
+    rootPem = raw.startsWith('-----BEGIN') ? raw : Buffer.from(raw, 'base64').toString('utf8').trim();
+    try {
+      if (!new X509Certificate(rootPem).ca) throw new Error('not a CA certificate');
+    } catch (error) {
+      throw new Error(`APP_ATTEST_ROOT_CA is not a usable certificate: ${(error as Error).message}`);
+    }
+  }
+  return {
+    mode: config.APP_ATTEST,
+    appId: `${teamId}.${config.APPLE_BUNDLE_ID}`,
+    allowDevelopment: config.APP_ATTEST_ALLOW_DEVELOPMENT === '1',
+    rootPem,
   };
 }
 

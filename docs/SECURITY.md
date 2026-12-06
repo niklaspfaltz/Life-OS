@@ -84,7 +84,11 @@ Settings → Claude → Activity.
 
 ## Known limitations / open items
 
-* App Attest / DeviceCheck for backend requests is not yet implemented.
+* App Attest is optional and off by default (`APP_ATTEST`). When on, sign-in
+  binds a Secure Enclave key verified against Apple's App Attestation root, and
+  assistant requests carry assertions over method, path and body with an
+  increasing counter. Apple's fraud-metric receipts are not checked. The bridge
+  and MCP endpoints are protected by the session and OAuth tokens only.
 * Rate limiting is in-process (single instance). Use a shared store if scaled out.
 * Mirror encryption uses a single server key without rotation tooling;
   per-user key wrapping would limit blast radius further.

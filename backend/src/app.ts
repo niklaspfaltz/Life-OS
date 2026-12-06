@@ -2,6 +2,8 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { assistantRouter } from './assistant/routes.js';
 import { AssistantService, type AssistantModel } from './assistant/service.js';
+import { requireAssertion } from './attest/guard.js';
+import { AppAttestService, type AppAttestConfig } from './attest/service.js';
 import { deviceAuthRouter, requireDevice, type AppleTokenVerifier } from './auth/device.js';
 import { Mirror } from './bridge/mirror.js';
 import { bridgeRouter } from './bridge/routes.js';
@@ -28,6 +30,8 @@ export interface AppDeps {
   apns?: ApnsConfig | null;
   pushTransport?: PushTransport;
   pushDebounceMs?: number;
+  /** App Attest settings; null or absent turns it off. */
+  appAttest?: AppAttestConfig | null;
   now?: () => number;
 }
 
@@ -38,6 +42,7 @@ export interface AppContext {
   oauth: StandardOAuthProvider;
   assistant: AssistantService;
   push: PushNotifier;
+  attest: AppAttestService;
 }
 
 export function createApp(deps: AppDeps): AppContext {
@@ -47,6 +52,7 @@ export function createApp(deps: AppDeps): AppContext {
   const mirror = new Mirror(deps.db, sealer, now);
   const push = new PushNotifier(deps.db, sealer, deps.apns ?? null, deps.pushTransport, now, deps.pushDebounceMs);
   mirror.onEnqueue = (userId) => push.commandsQueued(userId);
+  const attest = new AppAttestService(deps.db, deps.appAttest ?? null, now);
   const oauth = new StandardOAuthProvider(deps.db, sealer, deps.config.mcpUrl, '/oauth/consent', now);
   const assistant = new AssistantService(deps.db, sealer, store, deps.catalog, deps.model, {
     model: deps.config.ANTHROPIC_MODEL, effort: deps.config.ASSISTANT_EFFORT, maxTokens: deps.config.ASSISTANT_MAX_TOKENS,
@@ -79,10 +85,10 @@ export function createApp(deps: AppDeps): AppContext {
   app.use('/mcp', mcpRouter({ store, mirror, catalog: deps.catalog, verifier: oauth, resourceUrl: deps.config.mcpUrl, version: VERSION }));
 
   // STANDARD app APIs.
-  app.use('/v1/auth', deviceAuthRouter(store, { ...(deps.apple ? { apple: deps.apple } : {}), devAuth: deps.config.devAuth }));
+  app.use('/v1/auth', deviceAuthRouter(store, { ...(deps.apple ? { apple: deps.apple } : {}), devAuth: deps.config.devAuth, attest }));
   const device = requireDevice(store);
   app.use('/v1/bridge', device, bridgeRouter(store, mirror, oauth, push));
-  app.use('/v1/assistant', device, assistantRouter(assistant));
+  app.use('/v1/assistant', device, assistantRouter(assistant, requireAssertion(attest)));
   app.delete('/v1/account', device, (req, res) => {
     oauth.revokeAllGrants(req.userId!);
     store.deleteUser(req.userId!);
@@ -97,5 +103,5 @@ export function createApp(deps: AppDeps): AppContext {
     if (!res.headersSent) res.status(status).json({ error: status >= 500 ? 'internal_error' : 'bad_request' });
   });
 
-  return { app, store, mirror, oauth, assistant, push };
+  return { app, store, mirror, oauth, assistant, push, attest };
 }

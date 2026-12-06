@@ -3,8 +3,10 @@ import type { AddressInfo } from 'node:net';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createApp, type AppContext } from '../src/app.js';
 import type { AssistantModel } from '../src/assistant/service.js';
+import type { AppAttestConfig } from '../src/attest/service.js';
+import type { AppleTokenVerifier } from '../src/auth/device.js';
 import type { ApnsConfig, PushTransport } from '../src/push/notifier.js';
-import { openDatabase } from '../src/db.js';
+import { openDatabase, type DB } from '../src/db.js';
 import { loadCatalog } from '../src/lib/catalog.js';
 import { defaultPermissions, type ClaudePermissions } from '../src/lib/permissions.js';
 
@@ -13,12 +15,20 @@ export const catalog = loadCatalog();
 
 export interface TestServer extends AppContext {
   url: string;
+  db: DB;
   close(): Promise<void>;
   clock: { now: number };
 }
 
 export async function startServer(
-  options: { model?: AssistantModel | null; apns?: ApnsConfig | null; pushTransport?: PushTransport; pushDebounceMs?: number } = {},
+  options: {
+    model?: AssistantModel | null;
+    apns?: ApnsConfig | null;
+    pushTransport?: PushTransport;
+    pushDebounceMs?: number;
+    apple?: AppleTokenVerifier;
+    appAttest?: AppAttestConfig | null;
+  } = {},
 ): Promise<TestServer> {
   // The SDK's bearer middleware checks expiry against the real clock, so tests start at real time.
   const clock = { now: Date.now() };
@@ -30,6 +40,8 @@ export async function startServer(
   const ctx = createApp({
     config: config(url), db, catalog, model: options.model ?? null, now: () => clock.now,
     apns: options.apns ?? null,
+    appAttest: options.appAttest ?? null,
+    ...(options.apple ? { apple: options.apple } : {}),
     ...(options.pushTransport ? { pushTransport: options.pushTransport } : {}),
     ...(options.pushDebounceMs !== undefined ? { pushDebounceMs: options.pushDebounceMs } : {}),
   });
@@ -38,6 +50,7 @@ export async function startServer(
   return {
     ...ctx,
     url,
+    db,
     clock,
     close: () => {
       if (closed) return closed;

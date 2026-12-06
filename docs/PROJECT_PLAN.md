@@ -97,7 +97,7 @@ widgets or Live Activity at runtime.
 | Accessibility pass on device (VoiceOver, Dynamic Type) | ⏳ |
 | Performance profiling (Instruments) | ⏳ |
 | UI smoke test in the Simulator (launch, every tab, every More module, Settings pages, create a task) | ✅ (passes in CI, iPhone 17 Pro, iOS 26.5) |
-| App Attest for backend | ⏳ |
+| App Attest (attested sign-in, signed assistant requests; `APP_ATTEST` off/optional/required) | ✅ backend (tested with a test CA) · 🟡 app (needs a device) |
 | App icon artwork | ⏳ |
 
 ## Next recommended steps

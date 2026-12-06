@@ -47,28 +47,39 @@ export class Store {
 
   // MARK: Device sessions
 
-  createSession(userId: string): { token: string; expiresAt: number } {
+  /** `attestKeyId`: the App Attest key verified at sign-in, if any. */
+  createSession(userId: string, attestKeyId: string | null = null): { token: string; expiresAt: number } {
     const token = randomToken();
     const now = this.now();
     const expiresAt = now + SESSION_TTL_MS;
     this.db
-      .prepare('INSERT INTO device_sessions (token_hash, user_id, created_at, expires_at, last_used_at) VALUES (?, ?, ?, ?, ?)')
-      .run(hashToken(token), userId, now, expiresAt, now);
+      .prepare('INSERT INTO device_sessions (token_hash, user_id, created_at, expires_at, last_used_at, attest_key_id) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(hashToken(token), userId, now, expiresAt, now, attestKeyId);
     return { token, expiresAt };
   }
 
-  sessionUser(token: string): string | null {
+  session(token: string): { userId: string; attestKeyId: string | null } | null {
     const hash = hashToken(token);
-    const row = this.db.prepare('SELECT user_id, expires_at FROM device_sessions WHERE token_hash = ?').get(hash) as
-      | { user_id: string; expires_at: number }
+    const row = this.db.prepare('SELECT user_id, expires_at, attest_key_id FROM device_sessions WHERE token_hash = ?').get(hash) as
+      | { user_id: string; expires_at: number; attest_key_id: string | null }
       | undefined;
     if (!row || row.expires_at <= this.now()) return null;
     this.db.prepare('UPDATE device_sessions SET last_used_at = ? WHERE token_hash = ?').run(this.now(), hash);
-    return row.user_id;
+    return { userId: row.user_id, attestKeyId: row.attest_key_id };
   }
 
-  deleteSession(token: string): void {
-    this.db.prepare('DELETE FROM device_sessions WHERE token_hash = ?').run(hashToken(token));
+  sessionUser(token: string): string | null {
+    return this.session(token)?.userId ?? null;
+  }
+
+  /** Ends the session and returns its App Attest key id, which the caller removes. */
+  deleteSession(token: string): string | null {
+    const hash = hashToken(token);
+    const row = this.db.prepare('SELECT attest_key_id FROM device_sessions WHERE token_hash = ?').get(hash) as
+      | { attest_key_id: string | null }
+      | undefined;
+    this.db.prepare('DELETE FROM device_sessions WHERE token_hash = ?').run(hash);
+    return row?.attest_key_id ?? null;
   }
 
   // MARK: Synced settings
@@ -180,6 +191,7 @@ export class Store {
     const now = this.now();
     this.db.prepare('DELETE FROM device_sessions WHERE expires_at <= ?').run(now);
     this.db.prepare('DELETE FROM pairing_codes WHERE expires_at <= ?').run(now);
+    this.db.prepare('DELETE FROM attest_challenges WHERE expires_at <= ?').run(now);
     this.db.prepare('DELETE FROM oauth_pending WHERE expires_at <= ?').run(now);
     this.db.prepare('DELETE FROM oauth_codes WHERE expires_at <= ?').run(now - 24 * 3600 * 1000);
     this.db.prepare('DELETE FROM oauth_tokens WHERE expires_at <= ?').run(now - 24 * 3600 * 1000);

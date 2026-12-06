@@ -44,7 +44,7 @@ public final class AppModel {
     public init(store: DataStore, preferences: PreferencesStore, secrets: SecretStore, calendarProvider: CalendarProviding,
                 health: HealthProviding, reminders: ReminderScheduling, widgets: WidgetReloading,
                 liveActivity: FocusActivityPresenting, appleReminders: AppleRemindersProviding? = nil,
-                authenticator: DeviceAuthenticating? = nil,
+                authenticator: DeviceAuthenticating? = nil, attester: AppAttesting? = nil,
                 shared: SharedStore = .shared, stateDirectory: URL) {
         self.store = store
         self.preferences = preferences
@@ -55,7 +55,7 @@ public final class AppModel {
         self.widgets = widgets
         self.shared = shared
         journalLock = JournalLock(authenticator: authenticator ?? UnavailableAuthenticator(), preferences: preferences)
-        let backend = BackendClient(secrets: secrets)
+        let backend = BackendClient(secrets: secrets, attester: attester)
         self.backend = backend
         account = AccountService(backend: backend)
 

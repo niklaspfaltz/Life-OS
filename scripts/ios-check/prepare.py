@@ -19,7 +19,7 @@ SHIMS = os.path.join(ROOT, "scripts/ios-check/shims")
 
 APPLE_ONLY = {"SwiftUI", "UIKit", "WidgetKit", "EventKit", "EventKitUI", "HealthKit", "UserNotifications",
               "AuthenticationServices", "AppIntents", "BackgroundTasks", "CloudKit", "CoreData", "PhotosUI",
-              "Charts", "Security", "CryptoKit", "LocalAuthentication", "Network", "os", "Combine"}
+              "Charts", "Security", "CryptoKit", "DeviceCheck", "LocalAuthentication", "Network", "os", "Combine"}
 # Target -> dependencies (mirrors ios/Packages/StandardKit/Package.swift, plus shims).
 TARGETS = {
     "StandardShared": ["StandardCore", "ActivityKit"],

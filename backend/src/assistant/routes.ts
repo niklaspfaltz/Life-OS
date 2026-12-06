@@ -1,4 +1,5 @@
 import express, { type Request, type Response, type Router } from 'express';
+import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import { RateLimiter } from '../lib/rateLimit.js';
 import { isValidTimeZone, parseDateTime } from '../lib/time.js';
@@ -23,10 +24,11 @@ const turnSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
-export function assistantRouter(service: AssistantService): Router {
+/** `verified`: App Attest assertion check for the requests that spend credits. */
+export function assistantRouter(service: AssistantService, verified: RequestHandler = (_req, _res, next) => next()): Router {
   const router = express.Router();
   const limiter = new RateLimiter({ capacity: 30, refillPerMinute: 20 });
-  router.use(express.json({ limit: '2mb' }));
+  router.use(express.json({ limit: '2mb', verify: (req, _res, buf) => void ((req as Request).rawBody = Buffer.from(buf)) }));
 
   const handle = (res: Response, error: unknown) => {
     if (error instanceof AssistantError) return void res.status(error.status).json({ error: error.code, message: error.message });
@@ -37,7 +39,7 @@ export function assistantRouter(service: AssistantService): Router {
     res.json({ available: service.available });
   });
 
-  router.post('/conversations', (req: Request, res: Response) => {
+  router.post('/conversations', verified, (req: Request, res: Response) => {
     if (!service.available) return void res.status(503).json({ error: 'assistant_unavailable' });
     res.status(201).json(service.createConversation(req.userId!));
   });
@@ -46,7 +48,7 @@ export function assistantRouter(service: AssistantService): Router {
     res.status(service.deleteConversation(req.userId!, String(req.params.id)) ? 204 : 404).end();
   });
 
-  router.post('/conversations/:id/turns', async (req: Request, res: Response) => {
+  router.post('/conversations/:id/turns', verified, async (req: Request, res: Response) => {
     if (!limiter.take(req.userId!)) return void res.status(429).json({ error: 'rate_limited' });
     const body = turnSchema.safeParse(req.body);
     if (!body.success) return void res.status(400).json({ error: 'invalid_turn', detail: body.error.issues.slice(0, 5) });

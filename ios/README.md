@@ -41,8 +41,11 @@ Choose the **STANDARD** scheme and a device or simulator. With automatic
 signing Xcode registers the bundle IDs, the App Group and the iCloud
 container. If it does not, create them in the developer portal and enable for
 the app ID: App Groups, iCloud (CloudKit), HealthKit, Sign in with Apple,
-Push Notifications (CloudKit sync uses silent pushes). The widget extension
-needs only the App Group.
+Push Notifications (CloudKit sync and Claude requests use silent pushes) and
+App Attest. The widget extension needs only the App Group. Debug builds use
+Apple's App Attest development environment, Release builds production; a
+server with `APP_ATTEST` on accepts development builds only with
+`APP_ATTEST_ALLOW_DEVELOPMENT=1` (see `backend/README.md`).
 
 The project file is generated: change `project.yml`, not the `.xcodeproj`.
 

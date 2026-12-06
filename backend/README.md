@@ -50,6 +50,34 @@ Optional:
 |---|---|
 | `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY` | An APNs auth key (Apple Developer → Keys → Apple Push Notifications service). With it the server wakes the device that answers Claude with a background push when a Claude app queues a change. `APNS_PRIVATE_KEY` is the `.p8` file's contents (newlines as `\n`) or its base64. Set all three or none. |
 | `APNS_TOPIC` | Push topic, defaults to `APPLE_BUNDLE_ID`. |
+| `APP_ATTEST` | `off` (default), `optional` or `required`. See *App Attest* below. Needs `APPLE_BUNDLE_ID` and `APPLE_TEAM_ID`. |
+| `APPLE_TEAM_ID` | Your 10-character Apple Developer Team ID; defaults to `APNS_TEAM_ID`. |
+| `APP_ATTEST_ALLOW_DEVELOPMENT` | `1` accepts attestations from development builds (installed from Xcode). Keep `0` for App Store and TestFlight builds. |
+| `APP_ATTEST_ROOT_CA` | PEM override of Apple's App Attestation root CA. The bundled one is used otherwise; set this only if Apple publishes a new root. |
+
+### App Attest
+
+With App Attest on, the server checks that requests come from the genuine STANDARD
+app on a real Apple device:
+
+1. At sign-in the app asks for a one-time challenge (`POST /v1/auth/attest-challenge`,
+   valid 5 minutes), creates a new key in the Secure Enclave and has Apple attest it
+   over that challenge. The server verifies the attestation against Apple's App
+   Attestation root CA: the certificate chain, the nonce, the key id, the app id
+   (`<Team ID>.<bundle id>`), the environment and a zero counter. It then binds the
+   key to the new session.
+2. Every request that spends assistant credits (`POST /v1/assistant/conversations`
+   and `…/turns`) from an attested session carries an assertion
+   (`X-Standard-Assertion`) over the method, path and exact body. Its counter must
+   increase, so a captured request cannot be replayed or altered.
+3. Signing out removes the key; deleting the account removes all of them.
+
+`optional` accepts devices that cannot attest (simulators, some older devices) and
+records nothing for them; once a session has a key, its assistant requests must be
+asserted. `required` refuses sign-ins without a valid attestation and assistant
+requests from sessions without a key. The app needs the *App Attest* capability on
+its App ID (Apple Developer → Identifiers). Apple's fraud-metric receipt check is
+not used.
 
 The assistant defaults to `ANTHROPIC_MODEL=claude-opus-5-5` with adaptive thinking
 and `ASSISTANT_EFFORT=medium`. Requests opt into the server-side refusal fallback
@@ -104,6 +132,7 @@ revokes every token, clears the mirror and turns external access off.
 | `GET/POST /oauth/consent` | pending request + pairing code | Consent page |
 | `POST /mcp` | Bearer (OAuth) | MCP Streamable HTTP, stateless JSON responses |
 | `POST /v1/auth/apple`, `POST /v1/auth/dev`, `POST /v1/auth/logout` | – / session | Device sessions (90 days) |
+| `POST /v1/auth/attest-challenge` | – | One-time App Attest challenge (404 when `APP_ATTEST=off`) |
 | `/v1/bridge/*` | device session | Permissions, mirror, commands, status, pairing code, clients, audit, disconnect |
 | `/v1/assistant/*` | device session | Conversations and turns |
 | `DELETE /v1/account` | device session | Deletes the user and everything stored for them |
@@ -123,7 +152,11 @@ Each of these is covered by tests in `test/`:
 - The server stores only what the user allowed and encrypts it at rest. Health and
   journal data are mirrored only when explicitly authorised.
 - The audit log records tool names and outcomes, never content.
+- With App Attest on, attestations must chain to Apple's root and match a one-time
+  challenge, the app id and the key; assertions must cover the exact request and
+  carry an increasing counter (tested with a test CA in `test/fixtures`).
 
 Known limitations: background pushes are best effort (iOS may defer them), so a
 command can still wait until the app opens. There is a single encryption key with
-no rotation tooling, and no App Attest.
+no rotation tooling. App Attest is off unless configured, and Apple's fraud-metric
+receipts are not checked.
