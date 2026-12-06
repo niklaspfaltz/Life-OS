@@ -1,0 +1,1304 @@
+{
+  "version": 1,
+  "modules": [
+    "calendar",
+    "tasks",
+    "habits",
+    "health",
+    "journal",
+    "collector",
+    "knowledge",
+    "goals",
+    "planner",
+    "focus",
+    "insights"
+  ],
+  "entityModules": {
+    "task": "tasks",
+    "event": "calendar",
+    "habit": "habits",
+    "journal_entry": "journal",
+    "collection_item": "collector",
+    "note": "knowledge",
+    "goal": "goals",
+    "daily_plan": "planner"
+  },
+  "tools": [
+    {
+      "name": "get_calendar_events",
+      "module": "calendar",
+      "access": "read",
+      "description": "List calendar events (STANDARD events and connected Apple calendars) that overlap a time range. External events are marked with source 'apple'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."
+          },
+          "end": {
+            "type": "string",
+            "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_available_time",
+      "module": "calendar",
+      "access": "read",
+      "description": "Find free time on a day between existing events and time blocks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Calendar date, YYYY-MM-DD, in the user's time zone."
+          },
+          "dayStart": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "description": "HH:mm, default 08:00"
+          },
+          "dayEnd": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "description": "HH:mm, default 20:00"
+          },
+          "minimumMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_calendar_event",
+      "module": "calendar",
+      "access": "create",
+      "description": "Create an appointment. destination 'standard' (default) stores it in STANDARD; 'apple' proposes it for the user's default Apple calendar and needs confirmation in the app.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "start": {
+            "type": "string",
+            "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."
+          },
+          "end": {
+            "type": "string",
+            "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."
+          },
+          "isAllDay": {
+            "type": "boolean"
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "destination": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "apple"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "start",
+          "end"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_calendar_event",
+      "module": "calendar",
+      "access": "update",
+      "description": "Update a STANDARD event. Changes to Apple Calendar events are proposals the user must confirm.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "start": {
+            "type": "string",
+            "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."
+          },
+          "end": {
+            "type": "string",
+            "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_tasks",
+      "module": "tasks",
+      "access": "read",
+      "description": "List tasks for a view, optionally filtered by a search query or list.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "today",
+              "upcoming",
+              "scheduled",
+              "overdue",
+              "completed",
+              "all"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "listName": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results (default 25)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_task",
+      "module": "tasks",
+      "access": "create",
+      "description": "Create a task.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD or ISO 8601 date-time"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "none",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "estimatedMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440
+          },
+          "listName": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_task",
+      "module": "tasks",
+      "access": "update",
+      "description": "Update fields of an existing task.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "dueDate": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "none",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "estimatedMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440
+          },
+          "scheduledStart": {
+            "type": "string",
+            "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "complete_task",
+      "module": "tasks",
+      "access": "update",
+      "description": "Mark a task as completed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_habits",
+      "module": "habits",
+      "access": "read",
+      "description": "List active habits with today's status and current streak.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "includeArchived": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_habit_history",
+      "module": "habits",
+      "access": "read",
+      "description": "Completion history and streaks for one habit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "habitId": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Number of past days to include (default 30)."
+          }
+        },
+        "required": [
+          "habitId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_habit",
+      "module": "habits",
+      "access": "create",
+      "description": "Create a habit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "schedule": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "daily",
+                  "weekdays",
+                  "timesPerWeek"
+                ]
+              },
+              "weekdays": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7
+                },
+                "description": "1 = Sunday … 7 = Saturday. Required when type is weekdays."
+              },
+              "timesPerWeek": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "routine": {
+            "type": "string",
+            "enum": [
+              "morning",
+              "evening",
+              "anytime"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "name",
+          "schedule"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_habit",
+      "module": "habits",
+      "access": "update",
+      "description": "Update a habit (name, schedule, routine, archived).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "schedule": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "daily",
+                  "weekdays",
+                  "timesPerWeek"
+                ]
+              },
+              "weekdays": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7
+                },
+                "description": "1 = Sunday … 7 = Saturday. Required when type is weekdays."
+              },
+              "timesPerWeek": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "routine": {
+            "type": "string",
+            "enum": [
+              "morning",
+              "evening",
+              "anytime"
+            ]
+          },
+          "isArchived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_sleep_summary",
+      "module": "health",
+      "access": "read",
+      "description": "Sleep summary from Apple Health: nightly durations, stages where available, bedtime consistency. Informational, not medical.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Number of past days to include (default 7)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_activity_summary",
+      "module": "health",
+      "access": "read",
+      "description": "Activity summary from Apple Health: steps, distance, active energy, workouts, resting heart rate where available.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Number of past days to include (default 7)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_journal",
+      "module": "journal",
+      "access": "read",
+      "description": "Search journal entries by text, tag or date range. Returns excerpts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "from": {
+            "type": "string",
+            "description": "Calendar date, YYYY-MM-DD, in the user's time zone."
+          },
+          "to": {
+            "type": "string",
+            "description": "Calendar date, YYYY-MM-DD, in the user's time zone."
+          },
+          "tag": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results (default 25)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_journal_entry",
+      "module": "journal",
+      "access": "read",
+      "description": "Read one journal entry in full.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_journal_entry",
+      "module": "journal",
+      "access": "create",
+      "description": "Create a journal entry.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "Calendar date, YYYY-MM-DD, in the user's time zone."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "mood": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "gratitude": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "maxItems": 10
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_journal_entry",
+      "module": "journal",
+      "access": "update",
+      "description": "Update a journal entry.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "mood": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_collection",
+      "module": "collector",
+      "access": "read",
+      "description": "Search collection items (watches, perfumes, clothing, …).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "wishlist": {
+            "type": "boolean",
+            "description": "true = only wishlist, false = only owned"
+          },
+          "favoritesOnly": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results (default 25)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_collection_item",
+      "module": "collector",
+      "access": "read",
+      "description": "Read one collection item with specifications.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_collection_item",
+      "module": "collector",
+      "access": "create",
+      "description": "Add an item to the collection or wishlist. Prices are recorded purchase prices, not market values.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "purchaseDate": {
+            "type": "string",
+            "description": "Calendar date, YYYY-MM-DD, in the user's time zone."
+          },
+          "purchasePrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "rating": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "isWishlist": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "category"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_collection_item",
+      "module": "collector",
+      "access": "update",
+      "description": "Update a collection item.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "rating": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "isWishlist": {
+            "type": "boolean"
+          },
+          "isFavorite": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_notes",
+      "module": "knowledge",
+      "access": "read",
+      "description": "Search knowledge notes, ideas, book summaries, quotes and learning material.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "note",
+              "idea",
+              "bookSummary",
+              "quote",
+              "learning"
+            ]
+          },
+          "tag": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results (default 25)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_note",
+      "module": "knowledge",
+      "access": "create",
+      "description": "Create a knowledge note.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "note",
+              "idea",
+              "bookSummary",
+              "quote",
+              "learning"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_note",
+      "module": "knowledge",
+      "access": "update",
+      "description": "Update a knowledge note.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "maxItems": 20
+          },
+          "isFavorite": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_goals",
+      "module": "goals",
+      "access": "read",
+      "description": "List goals with progress and milestones.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "includeCompleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_goal",
+      "module": "goals",
+      "access": "create",
+      "description": "Create a goal with optional milestones.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "horizon": {
+            "type": "string",
+            "enum": [
+              "short",
+              "long"
+            ]
+          },
+          "deadline": {
+            "type": "string",
+            "description": "Calendar date, YYYY-MM-DD, in the user's time zone."
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_goal",
+      "module": "goals",
+      "access": "update",
+      "description": "Update a goal, record manual progress (0–1) or complete a milestone.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "deadline": {
+            "type": "string",
+            "description": "Calendar date, YYYY-MM-DD, in the user's time zone."
+          },
+          "progress": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "completeMilestoneId": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_daily_plan",
+      "module": "planner",
+      "access": "read",
+      "description": "Get the time-blocked plan for a day.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Calendar date, YYYY-MM-DD, in the user's time zone."
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_daily_plan",
+      "module": "planner",
+      "access": "create",
+      "description": "Propose a time-blocked plan for a day. The user reviews and approves it in STANDARD before it is applied.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Calendar date, YYYY-MM-DD, in the user's time zone."
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "start": {
+                  "type": "string",
+                  "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."
+                },
+                "end": {
+                  "type": "string",
+                  "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "task",
+                    "focus",
+                    "break",
+                    "personal"
+                  ]
+                },
+                "taskId": {
+                  "type": "string",
+                  "description": "Stable STANDARD identifier (UUID)."
+                }
+              },
+              "required": [
+                "title",
+                "start",
+                "end"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 40
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "date",
+          "blocks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_daily_plan",
+      "module": "planner",
+      "access": "update",
+      "description": "Replace the blocks of an existing daily plan (proposal, user approves).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Calendar date, YYYY-MM-DD, in the user's time zone."
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "start": {
+                  "type": "string",
+                  "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."
+                },
+                "end": {
+                  "type": "string",
+                  "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "task",
+                    "focus",
+                    "break",
+                    "personal"
+                  ]
+                },
+                "taskId": {
+                  "type": "string",
+                  "description": "Stable STANDARD identifier (UUID)."
+                }
+              },
+              "required": [
+                "title",
+                "start",
+                "end"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 40
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "date",
+          "blocks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_focus_history",
+      "module": "focus",
+      "access": "read",
+      "description": "Focus sessions and totals for recent days.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Number of past days to include (default 7)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_weekly_summary",
+      "module": "insights",
+      "access": "read",
+      "description": "Weekly summary computed from recorded data of the modules Claude may read. Metrics are labelled recorded or estimate.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "weekOf": {
+            "type": "string",
+            "description": "Calendar date, YYYY-MM-DD, in the user's time zone."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_monthly_summary",
+      "module": "insights",
+      "access": "read",
+      "description": "Monthly summary computed from recorded data.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "request_deletion",
+      "module": null,
+      "access": "delete",
+      "description": "Ask the user to delete an item. Nothing is deleted immediately: STANDARD shows a pending deletion the user must approve.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "enum": [
+              "task",
+              "event",
+              "habit",
+              "journal_entry",
+              "collection_item",
+              "note",
+              "goal",
+              "daily_plan"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "entityType",
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

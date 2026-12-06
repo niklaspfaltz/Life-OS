@@ -1,0 +1,80 @@
+# STANDARD — Data Model
+
+All persistent entities are SwiftData `@Model` classes in
+`ios/Packages/StandardKit/Sources/StandardData/Models/`. Each has:
+
+* `id: UUID` — stable identifier (also used by the Claude bridge and deep links),
+* `createdAt: Date`, `updatedAt: Date` — modification metadata,
+* only optional or defaulted attributes and optional relationships (CloudKit).
+
+Business rules operate on plain value types from `StandardCore`; each model
+exposes a `snapshot` (model → value) so logic stays testable on Linux.
+
+## Entities
+
+| Entity | Purpose | Key attributes | Relationships |
+|---|---|---|---|
+| `UserProfile` | Display name used for greetings | `displayName`, `createdAt` | — |
+| `TaskList` | User task list ("Inbox", "Study") | `name`, `colorHex`, `symbol`, `sortOrder` | `tasks` (nullify) |
+| `TaskItem` | A task. Named `TaskItem` to avoid clashing with Swift's `Task`. | `title`, `notes`, `priorityRaw`, `dueDate`, `dueHasTime`, `scheduledStart`, `estimatedMinutes`, `isCompleted`, `completedAt`, `recurrenceRuleRaw`, `tags`, `category`, `reminderOffsetMinutes`, `sortOrder`, `isFlexible` | `list`, `subtasks` (cascade), `goal` |
+| `Subtask` | Checklist item inside a task | `title`, `isCompleted`, `sortOrder` | `task` |
+| `StandardEvent` | Appointment owned by STANDARD (when not written to Apple Calendar) | `title`, `start`, `end`, `isAllDay`, `location`, `notes`, `category`, `colorHex`, `recurrenceRuleRaw`, `reminderMinutes`, `timeZoneIdentifier` | — |
+| `CalendarEventReference` | Link between an external EventKit event and STANDARD data (no copy of the event) | `eventIdentifier`, `externalIdentifier`, `calendarIdentifier`, `occurrenceDate`, `linkedEntityRefs` | — |
+| `DailyPlan` | Time-blocked plan for one day | `day`, `notes`, `sourceRaw` (manual/assistant) | `blocks` (cascade) |
+| `TimeBlock` | One block in a plan | `title`, `start`, `end`, `kindRaw` (task/focus/break/personal), `taskID`, `colorHex`, `isLocked` | `plan` |
+| `Habit` | A habit or routine step | `name`, `symbol`, `colorHex`, `scheduleRaw` (JSON `HabitSchedule`), `routineRaw` (morning/evening/anytime), `category`, `reminderMinutesAfterMidnight`, `isArchived`, `sortOrder` | `completions` (cascade) |
+| `HabitCompletion` | One completion on a calendar day | `day` (start of day), `completedAt`, `note` | `habit` |
+| `JournalEntry` | Private journal entry | `day`, `title`, `body`, `moodRaw` (1–5), `gratitude` ([String]), `reflection`, `tags`, `linkedRefs` ([String]) | `photos` (cascade) |
+| `JournalPhoto` | Photo attached to a journal entry | `imageData` (external storage), `caption` | `entry` |
+| `CollectorCategory` | Watches, Perfumes, … plus custom | `name`, `symbol`, `isBuiltIn`, `sortOrder` | `items` (nullify) |
+| `CollectorItem` | Physical object | `name`, `brand`, `purchaseDate`, `purchasePriceMinorUnits`, `currencyCode`, `rating` (0–5), `itemDescription`, `notes`, `specificationsJSON`, `purchaseLocation`, `isWishlist`, `isFavorite`, `tags` | `category`, `photos` (cascade), `collections` (many-to-many) |
+| `CollectorPhoto` | Photo of an item | `imageData` (external storage), `sortOrder` | `item` |
+| `CollectorCollection` | Custom user collection ("Daily rotation") | `name`, `notes`, `sortOrder` | `items` (many-to-many) |
+| `KnowledgeNote` | Note, idea, book summary, quote, learning material | `title`, `body`, `kindRaw`, `category`, `tags`, `isFavorite`, `source`, `author`, `linkedRefs` | — |
+| `Goal` | Long/short-term goal | `title`, `details`, `horizonRaw`, `category`, `deadline`, `progressModeRaw` (milestones/tasks/manual), `manualProgress`, `completedAt`, `isArchived` | `milestones` (cascade), `checkIns` (cascade), `tasks` (nullify) |
+| `GoalMilestone` | Milestone | `title`, `dueDate`, `isCompleted`, `completedAt`, `sortOrder` | `goal` |
+| `GoalCheckIn` | Historical progress point | `date`, `progress`, `note` | `goal` |
+| `FocusSession` | Recorded focus session | `startedAt`, `endedAt`, `plannedSeconds`, `focusedSeconds`, `modeRaw` (timer/pomodoro), `category`, `label`, `taskID`, `wasCompleted` | — |
+| `AIActionLog` | Audit trail of every Claude action | `timestamp`, `sourceRaw` (inApp/mcp), `toolName`, `moduleRaw`, `accessRaw`, `statusRaw` (executed/proposed/approved/rejected/failed/pendingDeletion), `summary`, `entityRef`, `detailsJSON`, `clientName` | — |
+| `PendingDeletion` | Deletion requested by Claude, awaiting approval | `entityRef`, `entityTitle`, `requestedAt`, `sourceRaw`, `reason`, `statusRaw`, `resolvedAt`, `remoteCommandID` | — |
+
+`HealthSnapshot` and `UserPreference` from the original specification are
+deliberately **not** SwiftData entities:
+
+* `HealthSnapshot` is a value type (`StandardCore.HealthDaySummary`) computed
+  from HealthKit on demand and cached only in the local App Group widget
+  snapshot. It is never synced to iCloud or uploaded unless Claude health
+  access is explicitly enabled.
+* `UserPreferences` is a Codable value stored by `PreferencesStore`
+  (App Group `UserDefaults` + iCloud key-value store).
+
+## Entity references
+
+Cross-module links (note ↔ goal, journal ↔ habit, …) use `EntityRef`
+(`StandardCore`): a string `"<kind>:<uuid>"`, e.g. `task:2F1C…`. This keeps
+links CloudKit-friendly (no self-referential many-to-many) and lets the
+Claude bridge refer to any entity uniformly.
+
+## Value types in StandardCore (selection)
+
+| Type | Purpose |
+|---|---|
+| `RecurrenceRule` | daily/weekly/monthly/yearly, interval, weekdays, end (date/count); occurrence expansion |
+| `HabitSchedule` | daily, specific weekdays, N times per week |
+| `TaskSnapshot`, `TaskQuery` | Task views (today, upcoming, scheduled, overdue, completed, all), search, sort |
+| `DateInterval` helpers, `FreeSlotFinder`, `ConflictDetector`, `DayPlanner` | Time blocking and plan suggestions |
+| `EventColumnLayout` | Overlap layout for the day/week timeline |
+| `HabitStreakCalculator` | current/longest streak, completion rate respecting schedules |
+| `FocusTimer` | Focus/pomodoro state machine |
+| `SleepAnalyzer` | Sleep duration, stages, bedtime consistency from samples |
+| `InsightsCalculator` | Weekly/monthly summaries, every metric tagged recorded vs estimate |
+| `CollectorStatistics` | Counts per category, recorded purchase totals per currency |
+| `ClaudePermissions`, `ToolCatalog`, `ToolAuthorizer` | Claude permission policy |
+| `WidgetSnapshot`, `WidgetIntentAction` | App ↔ widget contract |
+| `BridgeRecord`, `BridgeCommand` | App ↔ backend bridge contract |
+
+## Schema versioning
+
+`StandardSchemaV1` + `StandardMigrationPlan`. New attributes must be optional or
+defaulted (CloudKit cannot remove or rename fields once deployed to the
+production CloudKit environment — deprecate instead).

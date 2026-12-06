@@ -1,0 +1,263 @@
+# STANDARD — Architecture
+
+> YOUR LIFE. ORGANIZED.
+
+This document describes how STANDARD is structured, why, and where each
+responsibility lives. It is the reference for every implementation decision.
+
+## 1. System overview
+
+```
+┌──────────────────────────────── Apple devices (iPhone first) ───────────────────────────────┐
+│                                                                                              │
+│  STANDARD app (SwiftUI)                         Widget extension (WidgetKit + App Intents)   │
+│  ├─ Feature modules (Home, Planner, Tasks, …)    ├─ Home/Lock Screen widgets                   │
+│  ├─ StandardData (SwiftData + repositories)     ├─ Interactive intents (complete/check/start) │
+│  ├─ StandardIntegrations (EventKit, HealthKit,  └─ Focus Live Activity (ActivityKit)          │
+│  │   Notifications, Keychain, Backend client)          ▲                                     │
+│  └─ StandardCore (pure Swift domain logic)             │ App Group: snapshot + intent queue  │
+│            │                                           ▼                                     │
+│            │  SwiftData ⇄ CloudKit private DB (iCloud sync between the user's devices)       │
+└────────────┼─────────────────────────────────────────────────────────────────────────────────┘
+             │ HTTPS (session token in Keychain)
+             ▼
+┌──────────────────────────── STANDARD backend (TypeScript / Node) ───────────────────────────┐
+│  /v1/auth       Sign in with Apple → session tokens                                          │
+│  /v1/assistant  In-app Claude: stateless tool loop, server-held conversation, Anthropic API  │
+│  /v1/bridge     Authorised mirror upload, command queue, pending deletions, audit log        │
+│  /mcp           Remote MCP server (Streamable HTTP) protected by OAuth 2.1 + PKCE            │
+│  /authorize, /token, /register, /.well-known/*   OAuth authorization server                  │
+│  SQLite (node:sqlite) — users, tokens, permissions, encrypted mirror, commands, audit        │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+             │                                              ▲
+             ▼                                              │ OAuth 2.1 + MCP
+      Anthropic Messages API                  Claude Desktop / claude.ai custom connector
+```
+
+Key principle: **the device is the source of truth.** STANDARD works fully
+offline and without the backend. The backend only exists for things that need a
+server: keeping the Anthropic API key secret, and letting external Claude
+clients reach STANDARD while the phone is in someone's pocket.
+
+## 2. Repository layout
+
+```
+docs/                         Architecture, data model, design system, security, plan, log
+shared/tool-catalog.json      Single source of truth for every Claude tool (name, module, access, schema)
+ios/
+  project.yml                 XcodeGen spec → STANDARD.xcodeproj (app + widget extension)
+  Config/                     xcconfig, entitlements, Info.plist templates
+  App/                        App target: entry point, dependency container, root navigation
+  Widgets/                    Widget extension: widgets, Live Activity UI
+  Packages/StandardCore/      Pure Swift domain logic. No Apple-only frameworks. Builds and tests on Linux.
+  Packages/StandardKit/       Apple-only modules:
+     StandardDesign           Design system (tokens, typography, components)
+     StandardData             SwiftData models, repositories, container factory, widget snapshot store
+     StandardIntegrations     EventKit, HealthKit, notifications, Keychain, backend + assistant client
+     StandardIntents          App Intents shared by app and widget extension
+     StandardFeatures         Feature UIs (one folder per module)
+backend/                      TypeScript backend (assistant proxy, bridge, MCP, OAuth)
+scripts/                      Tooling (catalog sync, Linux Swift test runner, parse check)
+```
+
+### Why two Swift packages
+
+`StandardCore` contains every rule that can be expressed without UI or Apple
+frameworks: recurrence, scheduling and time-blocking, conflict detection,
+habit streaks, task queries, insights maths, sleep analysis, focus timer state
+machine, calendar layout, Claude permission policy and the tool catalog. It is
+compiled and unit-tested on Linux (Docker `swift:latest`) in CI-like fashion,
+which matters because the cloud development environment has no Xcode.
+
+`StandardKit` depends on `StandardCore` and contains everything that needs
+SwiftUI, SwiftData, EventKit, HealthKit, WidgetKit, ActivityKit or App Intents.
+
+## 3. App layering
+
+```
+Feature views (SwiftUI)          ── read through view models / @Query, never touch frameworks directly
+   │
+View models (@Observable)        ── orchestrate repositories + services, map to StandardCore types
+   │
+Repositories (protocols)         ── TaskRepository, HabitRepository, JournalRepository, …
+   │                                implemented with SwiftData (SwiftData*Repository)
+Services (protocols)             ── CalendarService (EventKit), HealthService (HealthKit),
+   │                                NotificationService, AssistantService, BridgeSyncService
+StandardCore                     ── pure domain logic used by all layers above
+```
+
+* **Dependency injection.** `AppEnvironment` (in `App/`) constructs the
+  concrete repositories and services once and injects them through the SwiftUI
+  environment (`.environment(appEnvironment)`). Previews and tests can inject
+  in-memory containers and fake services.
+* **Repositories hide SwiftData/CloudKit.** Feature code depends on protocols.
+  Swapping persistence (e.g. to a custom CloudKit sync engine, see §5.3) does
+  not touch features.
+* **`@Query` is allowed in leaf list views** for live updates; mutations always
+  go through repositories so that side effects (widget snapshot refresh,
+  reminders, Claude bridge upload, audit logging) are applied consistently.
+
+### 3.1 Change propagation
+
+Every repository mutation calls `ChangeCoordinator.didChange(modules:)`, which:
+
+1. saves the `ModelContext`,
+2. regenerates the widget snapshot (`WidgetSnapshotStore`) and calls
+   `WidgetCenter.reloadTimelines(ofKind:)` for affected widget kinds,
+3. reschedules local notifications for the changed entity,
+4. marks the module dirty for the Claude bridge (uploaded on the next sync
+   tick if, and only if, the module is authorised for Claude).
+
+The dashboard and lists update automatically through SwiftData observation.
+
+## 4. Navigation
+
+`RootView` uses a `TabView` with five tabs: **Home, Planner, Tasks, Journal,
+More**. More is a `NavigationStack` list of: Health, Habits, Collector,
+Knowledge, Goals, Focus, Insights, Assistant, Settings.
+
+Customisation: the user can choose which four modules occupy the primary tab
+slots after Home (`TabConfiguration` in `StandardCore`, persisted in
+preferences). Every module is reachable through More regardless.
+
+Deep links (`standard://tasks`, `standard://focus/start`, `standard://journal/new`, …)
+are handled by `DeepLinkRouter` and used by widgets and App Intents.
+
+## 5. Data and synchronisation
+
+See `DATA_MODEL.md` for the entity list.
+
+### 5.1 Local persistence
+
+SwiftData with a single schema (`StandardSchemaV1`) and a versioned migration
+plan. The store lives in the App Group container so the widget extension can
+locate shared files.
+
+### 5.2 iCloud
+
+`ModelConfiguration(cloudKitDatabase: .private("iCloud.<prefix>.standard"))`.
+The schema obeys CloudKit's rules:
+
+* no `@Attribute(.unique)`,
+* every attribute optional or defaulted,
+* every relationship optional, no `.deny` delete rules,
+* enums persisted as raw strings / ints,
+* images as `@Attribute(.externalStorage)` (become `CKAsset`s).
+
+Conflicts: CloudKit mirroring uses last-writer-wins per record. To avoid lost
+work we keep entities granular (subtasks, milestones and habit completions are
+separate records) so concurrent edits on different devices rarely touch the
+same record. Habit completions are de-duplicated by `(habitID, day)` in the
+repository (`HabitRepository.normalizeCompletions`) because CloudKit cannot
+enforce uniqueness.
+
+Sync status is surfaced from `NSPersistentCloudKitContainer` event
+notifications (`CloudSyncMonitor`) in Settings → iCloud.
+
+Fallback: if the user is not signed into iCloud, the container is created with
+`cloudKitDatabase: .none` and everything stays local; Settings explains this.
+
+### 5.3 Data that is deliberately *not* stored in SwiftData
+
+| Data | Where | Why |
+|---|---|---|
+| Apple Calendar events | Read live from EventKit | Never duplicate external calendar data |
+| Apple Health samples | Read live from HealthKit | HealthKit is the store; only today's aggregates are cached in the App Group snapshot for widgets, never synced to iCloud |
+| Preferences (appearance, dashboard layout, tab layout) | `PreferencesStore` (App Group `UserDefaults`, mirrored to `NSUbiquitousKeyValueStore`) | Small, synced key-value data |
+| Claude permissions | `PreferencesStore` + backend | Security-relevant; synced to the backend so it can enforce them |
+| Backend session tokens | Keychain (shared access group) | Secrets |
+
+### 5.4 Widgets and the App Group
+
+* The app writes `WidgetSnapshot` (JSON, `StandardCore`) to the App Group after
+  each relevant change. Widgets render only from the snapshot → fast, no
+  CloudKit in the extension, no HealthKit in the extension.
+* Interactive widget buttons run App Intents in the extension. They append a
+  `WidgetIntentAction` to the App Group action queue and optimistically update
+  the snapshot. The app drains the queue into SwiftData on launch and whenever
+  it becomes active (`IntentActionProcessor`), which then syncs via CloudKit.
+  This avoids two processes mirroring the same CloudKit store.
+
+## 6. Claude integration
+
+There are two integrations that share one tool catalog
+(`shared/tool-catalog.json`) and one permission model.
+
+### 6.1 Permission model (enforced in three places)
+
+```
+ClaudePermissions (per module): enabled? → read / create / update allowed.
+delete → never executed; always becomes a PendingDeletion awaiting approval in the app.
+health → requires explicit authorisation in addition to the module toggle.
+journal → independent toggle, off by default.
+```
+
+Enforcement points:
+
+1. **App** (`ToolAuthorizer` in `StandardCore`) before executing any in-app tool.
+2. **Backend assistant** only offers Claude the tools whose module is enabled.
+3. **Backend MCP** registers only tools allowed by *both* the OAuth scopes the
+   user granted and the current in-app permissions; it re-checks on every call
+   because permissions can be revoked at any time.
+
+### 6.2 In-app assistant (Claude inside STANDARD)
+
+```
+App ──POST /v1/assistant/conversations/:id/turns { user text | tool results }──▶ Backend
+Backend: append to server-held conversation → Anthropic Messages API (manual tool loop)
+Backend ◀── assistant content (may contain tool_use)
+App ◀── { text, toolCalls[] }
+App executes read tools locally (it has EventKit/HealthKit/SwiftData),
+shows create/update calls as a proposal the user approves, turns delete into a
+PendingDeletion, logs every call to AIActionLog, then sends tool results back.
+```
+
+* Manual tool loop (not the SDK tool runner) because write actions need human
+  approval on the device.
+* The conversation is stored server-side and assistant content is appended
+  verbatim (thinking blocks included) — the client never edits history.
+* Model `claude-opus-5-5`, adaptive thinking, explicit effort, server-side
+  refusal fallback enabled. See `backend/src/assistant/`.
+* Data leaves the device only as tool results for modules the user enabled.
+
+### 6.3 External Claude via remote MCP
+
+CloudKit private data is not readable by our server, so external access works
+through a **controlled bridge**, not a second independent database:
+
+* **Authorised mirror.** For modules the user enabled for external Claude
+  access, the app uploads compact records (`BridgeRecord`) to the backend,
+  encrypted at rest (AES-256-GCM). Disabling a module purges its mirror
+  immediately. Health and journal are never uploaded unless explicitly enabled.
+* **Command queue.** MCP write tools do not mutate the device data directly.
+  They validate input, update the mirror optimistically (so Claude sees a
+  consistent state) and enqueue a `BridgeCommand`. The app pulls commands,
+  re-validates them with the same `ToolAuthorizer`, applies them through the
+  repositories, logs them in `AIActionLog` and acknowledges them.
+* **Deletes** become `PendingDeletion` commands that the user must approve
+  inside STANDARD; nothing is deleted on the server's say-so.
+* **Calendar writes to external (Apple) calendars** always arrive as proposals
+  that the user confirms in the app.
+
+The MCP server uses the official TypeScript SDK with Streamable HTTP transport.
+Authentication is OAuth 2.1 with PKCE (S256), dynamic client registration and
+protected-resource metadata. The user approves a client on a consent page by
+entering a short-lived pairing code generated in STANDARD → Settings → Claude.
+
+## 7. Backend
+
+TypeScript on Node ≥ 22.13, Express 5, `@modelcontextprotocol/sdk`,
+`@anthropic-ai/sdk`, `zod`, `jose`, built-in `node:sqlite`. Single process,
+single SQLite file on a persistent volume — intentionally small. All secrets
+come from environment variables (`backend/.env.example`). See
+`backend/README.md` for configuration and deployment.
+
+## 8. Testing strategy
+
+| Layer | How |
+|---|---|
+| StandardCore | XCTest, runs on Linux in Docker (`scripts/test-core.sh`) and in Xcode |
+| StandardKit / App | XCTest + in-memory `ModelContainer` (run in Xcode on macOS) |
+| Swift syntax of all files | `scripts/parse-check.sh` (swiftc -parse in Docker) |
+| Backend | Vitest: permissions, OAuth + PKCE flow, MCP tool authorisation, deletions, bridge, encryption, assistant loop with a fake Anthropic client |
+| Catalog drift | Backend test asserts the Swift resource copy equals `shared/tool-catalog.json` |
