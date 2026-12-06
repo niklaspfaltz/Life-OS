@@ -11,6 +11,8 @@ struct TaskEditor: View {
 
     let task: TaskItem?
     var listID: UUID?
+    /// Due date a new task starts with, e.g. today when created from the Today view.
+    var defaultDue: Date?
 
     @State private var title = ""
     @State private var notes = ""
@@ -29,9 +31,10 @@ struct TaskEditor: View {
     @State private var confirmDelete = false
     @State private var error: String?
 
-    init(task: TaskItem?, listID: UUID? = nil) {
+    init(task: TaskItem?, listID: UUID? = nil, defaultDue: Date? = nil) {
         self.task = task
         self.listID = listID
+        self.defaultDue = defaultDue
     }
 
     var body: some View {
@@ -41,6 +44,7 @@ struct TaskEditor: View {
                 Section {
                     TextField("Title", text: $title, axis: .vertical)
                         .font(StandardFont.headline)
+                        .accessibilityIdentifier("task.title")
                     TextField("Notes", text: $notes, axis: .vertical)
                         .lineLimit(2...8)
                 }
@@ -127,7 +131,10 @@ struct TaskEditor: View {
         guard !loaded else { return }
         loaded = true
         selectedListID = listID
-        guard let task else { return }
+        guard let task else {
+            due = defaultDue
+            return
+        }
         title = task.title
         notes = task.notes
         due = task.dueDate

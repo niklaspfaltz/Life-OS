@@ -55,14 +55,25 @@ enum AppLaunch {
     case ready(AppModel)
     case failed(String)
 
+    /// UI tests launch with this argument: in-memory data, fresh preferences, no iCloud.
+    static let uiTestingArgument = "--uitesting"
+
     static func make() -> AppLaunch {
-        let preferences = PreferencesStore(cloud: UbiquitousKeyValueMirror())
+        let uiTesting = ProcessInfo.processInfo.arguments.contains(uiTestingArgument)
+        let preferences: PreferencesStore
+        if uiTesting {
+            let suite = "standard.uitests"
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            preferences = PreferencesStore(defaults: UserDefaults(suiteName: suite))
+        } else {
+            preferences = PreferencesStore(cloud: UbiquitousKeyValueMirror())
+        }
         do {
-            let (container, mode) = try StandardContainer.make(cloudSync: preferences.iCloudSync)
+            let (container, mode) = try StandardContainer.make(cloudSync: preferences.iCloudSync && !uiTesting, inMemory: uiTesting)
             let store = DataStore(container: container, storageMode: mode)
             let calendarProvider = EventKitCalendarProvider(preferences: preferences)
             let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            let model = AppModel(store: store, preferences: preferences, secrets: KeychainStore(),
+            let model = AppModel(store: store, preferences: preferences, secrets: uiTesting ? EphemeralSecretStore() : KeychainStore(),
                                  calendarProvider: calendarProvider, health: HealthKitProvider(),
                                  reminders: NotificationScheduler(), widgets: WidgetCenterReloader(),
                                  liveActivity: FocusLiveActivityPresenter(), stateDirectory: support)
@@ -102,5 +113,19 @@ struct LaunchErrorView: View {
         .padding(StandardSpacing.xxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(StandardColor.background)
+    }
+}
+
+/// Secrets for UI-test runs: kept in memory so tests never touch the simulator keychain.
+private final class EphemeralSecretStore: SecretStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [String: Data] = [:]
+
+    func data(for key: String) -> Data? {
+        lock.withLock { values[key] }
+    }
+
+    func set(_ data: Data?, for key: String) {
+        lock.withLock { values[key] = data }
     }
 }

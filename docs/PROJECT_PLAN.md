@@ -89,10 +89,10 @@ builds it with Xcode on macOS. Nothing has run on a simulator or device yet.
 ## Phase 8 — Quality
 | Item | Status |
 |---|---|
-| CI (StandardCore tests, backend tests, unsigned iOS build) | 🟡 (workflow added; results pending) |
+| CI (StandardCore tests, backend tests, unsigned iOS build) | ✅ (all targets compile on Xcode 26, 0 errors, 0 warnings) |
 | Accessibility pass on device (VoiceOver, Dynamic Type) | ⏳ |
 | Performance profiling (Instruments) | ⏳ |
-| UI tests | ⏳ |
+| UI smoke test in the Simulator (launch, every tab, every More module, Settings pages, create a task) | 🟡 (added; first CI run pending) |
 | App Attest for backend | ⏳ |
 | App icon artwork | ⏳ |
 

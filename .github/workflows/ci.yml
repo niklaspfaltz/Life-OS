@@ -49,12 +49,24 @@ jobs:
       - run: brew install xcodegen
       - run: xcodegen generate
         working-directory: ios
-      - name: Build app and widgets
+      - name: Pick a simulator
+        run: |
+          xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          def version(runtime):
+              return [int(n) for n in re.findall(r"\d+", runtime.split("iOS")[-1])]
+          ios = sorted((r for r in devices if ".iOS-" in r and devices[r]), key=version)
+          phone = next(d for d in devices[ios[-1]] if d["name"].startswith("iPhone"))
+          print(ios[-1], phone["name"], file=sys.stderr)
+          print("SIMULATOR_ID=" + phone["udid"])
+          ' >> "$GITHUB_ENV"
+      - name: Build app, widgets and UI tests
         run: |
           status=0
           xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD \
-            -destination 'generic/platform=iOS Simulator' -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || status=$?
+            -destination "id=$SIMULATOR_ID" -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO build-for-testing > build.log 2>&1 || status=$?
           xcodebuild -version
           echo "== Swift compile steps per target"
           grep -oE "SwiftCompile .*\(in target '[^']+'" build.log | sed -E "s/.*in target '([^']+)'/\1/" | sort | uniq -c
@@ -62,5 +74,28 @@ jobs:
           grep -E "error:" build.log | sort -u | head -300
           echo "== Warnings"
           grep -E "warning:" build.log | sort -u | head -200
-          grep -E "BUILD (SUCCEEDED|FAILED)" build.log
+          grep -E "(BUILD|TEST BUILD) (SUCCEEDED|FAILED)" build.log
           exit $status
+      - name: UI smoke test (launches the app, opens every screen)
+        run: |
+          status=0
+          xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD \
+            -destination "id=$SIMULATOR_ID" -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO test-without-building > test.log 2>&1 || status=$?
+          grep -E "Test (Case|Suite)|error:|XCTAssert|failed|passed" test.log | head -200
+          xcrun xcresulttool get test-results summary --path TestResults.xcresult || true
+          exit $status
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p screenshots
+          [ -d TestResults.xcresult ] && xcrun xcresulttool export attachments \
+            --path TestResults.xcresult --output-path screenshots || true
+          ls screenshots | head -50
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-smoke-screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 14

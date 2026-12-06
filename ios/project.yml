@@ -113,12 +113,30 @@ targets:
       properties:
         com.apple.security.application-groups: [$(STANDARD_APP_GROUP)]
 
+  STANDARDUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: STANDARD
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(STANDARD_APP_BUNDLE_ID).uitests
+        TEST_TARGET_NAME: STANDARD
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+
 schemes:
   STANDARD:
     build:
       targets:
         STANDARD: all
         STANDARDWidgets: all
+    test:
+      config: Debug
+      targets:
+        - STANDARDUITests
     run:
       config: Debug
     archive:

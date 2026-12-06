@@ -94,3 +94,15 @@
   downloaded build tool was not permitted). Added `.github/workflows/ci.yml`,
   whose macOS job generates the project and builds it unsigned for the
   Simulator; its results are the first compiler verification of the UI.
+
+### CI and UI smoke test
+* First CI run: StandardCore, backend and the iOS build green; on Xcode 26.6
+  every target (app, widgets, packages) compiles with 0 errors and 0 warnings.
+* Added `STANDARDUITests`: the app launches with `--uitesting` (in-memory
+  SwiftData, fresh preferences, no iCloud, secrets in memory), the test skips
+  onboarding, opens every tab, every More module and the main Settings pages,
+  and creates a task. CI runs it on the newest iPhone simulator and uploads
+  the screenshots as the `ui-smoke-screenshots` artifact.
+* Found while writing it: a task created in the Tasks → Today view without a
+  date disappeared from that view right after saving. New tasks created there
+  now start due today.

@@ -70,6 +70,7 @@ Config/                Base.xcconfig, Local.xcconfig.example
 App/Sources            Entry point (AppLaunch composes AppModel), notification delegate
 App/Intents            Siri / Shortcuts actions
 App/Resources          Asset catalog, PrivacyInfo.xcprivacy
+UITests                Simulator smoke test (launch argument --uitesting: in-memory data)
 Shared/Intents         Widget and Live Activity intents (app + extension)
 Widgets/Sources        Widgets, focus Live Activity, timeline provider
 Packages/StandardCore  Domain logic, Linux-testable
@@ -81,4 +82,5 @@ Packages/StandardKit   Design, Shared, Data, Integrations, Features
 `../scripts/test-core.sh` runs the StandardCore tests and
 `../scripts/check-ios.sh` type-checks the non-UI StandardKit code and
 syntax-checks every Swift file, both in Docker (`swift:latest`). The CI
-workflow (`.github/workflows/ci.yml`) also builds the app unsigned on macOS.
+workflow (`.github/workflows/ci.yml`) also builds the app unsigned on macOS and
+runs the UI smoke test in the Simulator (screenshots as a build artifact).

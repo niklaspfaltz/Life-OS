@@ -81,7 +81,10 @@ struct TasksView: View {
             ToolbarItem(placement: .topBarLeading) { filterMenu }
             ToolbarItem(placement: .topBarTrailing) { AddButton(label: "New task") { creating = true } }
         }
-        .sheet(isPresented: $creating) { TaskEditor(task: nil, listID: listID) }
+        // A task created while looking at Today is due today, so it does not vanish from the view.
+        .sheet(isPresented: $creating) {
+            TaskEditor(task: nil, listID: listID, defaultDue: view == .today ? Calendar.current.startOfDay(for: Date()) : nil)
+        }
         .sheet(item: $editing) { TaskEditor(task: $0) }
         .sheet(isPresented: $showingLists) { TaskListsView() }
         .confirmationDialog("Delete this task?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
