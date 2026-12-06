@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     container: swift:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: swift test --package-path ios/Packages/StandardCore
 
   backend:
@@ -29,8 +29,8 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -45,7 +45,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: brew install xcodegen
       - run: xcodegen generate
         working-directory: ios
@@ -55,5 +55,12 @@ jobs:
           xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD \
             -destination 'generic/platform=iOS Simulator' -configuration Debug \
             CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || status=$?
-          grep -E "error:|BUILD (SUCCEEDED|FAILED)" build.log | sort -u | head -300
+          xcodebuild -version
+          echo "== Swift compile steps per target"
+          grep -oE "SwiftCompile .*\(in target '[^']+'" build.log | sed -E "s/.*in target '([^']+)'/\1/" | sort | uniq -c
+          echo "== Errors"
+          grep -E "error:" build.log | sort -u | head -300
+          echo "== Warnings"
+          grep -E "warning:" build.log | sort -u | head -200
+          grep -E "BUILD (SUCCEEDED|FAILED)" build.log
           exit $status
