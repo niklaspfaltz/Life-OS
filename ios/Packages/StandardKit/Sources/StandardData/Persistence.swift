@@ -1,0 +1,97 @@
+import Foundation
+import SwiftData
+import StandardCore
+
+/// Version 1 of the schema. New versions are added as `StandardSchemaV2` … with a stage in
+/// `StandardMigrationPlan`; never change V1's models in place once released.
+public enum StandardSchemaV1: VersionedSchema {
+    public static var versionIdentifier: Schema.Version { Schema.Version(1, 0, 0) }
+    public static var models: [any PersistentModel.Type] { StandardSchema.models }
+}
+
+public enum StandardMigrationPlan: SchemaMigrationPlan {
+    public static var schemas: [any VersionedSchema.Type] { [StandardSchemaV1.self] }
+    public static var stages: [MigrationStage] { [] }
+}
+
+/// How the store was opened, shown in Settings → iCloud.
+public enum StorageMode: String, Sendable {
+    /// CloudKit private database (the user is signed into iCloud and sync is on).
+    case iCloud
+    /// Local only: sync is off, the user is not signed into iCloud, or CloudKit failed to open.
+    case local
+    /// In memory: previews and tests.
+    case inMemory
+}
+
+public enum StandardContainer {
+    /// CloudKit container identifier from Info.plist (`StandardCloudKitContainer`, set in
+    /// `ios/Config/Base.xcconfig`). nil disables CloudKit.
+    public static var cloudKitContainerIdentifier: String? {
+        guard let value = Bundle.main.object(forInfoDictionaryKey: "StandardCloudKitContainer") as? String,
+              !value.isEmpty, !value.contains("$(") else { return nil }
+        return value
+    }
+
+    /// Opens the store. With `cloudSync` it tries the CloudKit private database first and
+    /// falls back to a local store at the same location if CloudKit cannot be used, so the
+    /// app never loses access to data that is already on the device.
+    public static func make(cloudSync: Bool, inMemory: Bool = false) throws -> (ModelContainer, StorageMode) {
+        let schema = Schema(versionedSchema: StandardSchemaV1.self)
+        if inMemory {
+            let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+            return (try ModelContainer(for: schema, migrationPlan: StandardMigrationPlan.self, configurations: configuration), .inMemory)
+        }
+        let url = storeURL()
+        if cloudSync, let identifier = cloudKitContainerIdentifier {
+            let configuration = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .private(identifier))
+            if let container = try? ModelContainer(for: schema, migrationPlan: StandardMigrationPlan.self, configurations: configuration) {
+                return (container, .iCloud)
+            }
+        }
+        let configuration = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+        return (try ModelContainer(for: schema, migrationPlan: StandardMigrationPlan.self, configurations: configuration), .local)
+    }
+
+    /// The SQLite file in the App Group container (Application Support as a fallback).
+    public static func storeURL() -> URL {
+        let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: StandardIdentifiersData.appGroup)
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let directory = base.appendingPathComponent("Library/Application Support", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory.appendingPathComponent("STANDARD.store")
+    }
+}
+
+/// App Group identifier as StandardData sees it (StandardShared has the same lookup; kept
+/// separate so StandardData does not depend on UI-facing modules).
+enum StandardIdentifiersData {
+    static var appGroup: String {
+        Bundle.main.object(forInfoDictionaryKey: "StandardAppGroup") as? String ?? "group.com.example.standard"
+    }
+}
+
+/// Idempotent default data and de-duplication of records that CloudKit cannot keep unique.
+@MainActor
+public enum SeedData {
+    /// Creates the built-in collector categories that do not exist yet and merges duplicates
+    /// that appear when two devices seed before their first sync.
+    public static func ensureDefaults(in context: ModelContext) throws {
+        var categories = try context.fetch(FetchDescriptor<CollectorCategory>())
+        for (index, builtIn) in BuiltInCollectorCategory.allCases.enumerated() {
+            let matches = categories.filter { $0.isBuiltIn && $0.name == builtIn.rawValue }
+            if matches.isEmpty {
+                let category = CollectorCategory(name: builtIn.rawValue, symbol: builtIn.symbol, isBuiltIn: true, sortOrder: index)
+                context.insert(category)
+                categories.append(category)
+            } else if matches.count > 1 {
+                let keeper = matches.min { $0.id.uuidString < $1.id.uuidString }!
+                for duplicate in matches where duplicate !== keeper {
+                    for item in duplicate.items ?? [] { item.category = keeper }
+                    context.delete(duplicate)
+                }
+            }
+        }
+        if context.hasChanges { try context.save() }
+    }
+}

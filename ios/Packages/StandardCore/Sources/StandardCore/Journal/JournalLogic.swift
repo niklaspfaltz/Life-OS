@@ -100,3 +100,31 @@ public enum JournalStatistics {
         return Double(moods.reduce(0, +)) / Double(moods.count)
     }
 }
+
+/// Reflection prompts for the journal and its widget. The prompt changes once per day and is
+/// the same on every device for that day.
+public enum JournalPrompts {
+    public static let all: [String] = [
+        "What mattered most today?",
+        "What are you grateful for right now?",
+        "What drained your energy, and what restored it?",
+        "What did you learn today?",
+        "What would make tomorrow a good day?",
+        "Which moment would you like to remember?",
+        "What did you avoid today, and why?",
+        "Who made a difference to you today?",
+        "What are you proud of this week?",
+        "What is on your mind that you have not said out loud?",
+        "What would you do differently if you had today again?",
+        "Where did you spend your attention today?",
+        "What small win can you celebrate?",
+        "What do you need more of right now?",
+    ]
+
+    public static func prompt(for day: Date, calendar: Calendar) -> String {
+        let reference = calendar.date(from: DateComponents(year: 2024, month: 1, day: 1)) ?? Date(timeIntervalSince1970: 0)
+        let ordinal = DayMath.daysBetween(reference, day, calendar: calendar)
+        let count = all.count
+        return all[((ordinal % count) + count) % count]
+    }
+}

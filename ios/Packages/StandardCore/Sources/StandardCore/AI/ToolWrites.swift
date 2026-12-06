@@ -55,6 +55,16 @@ public struct EventDraft: Equatable, Sendable {
     public var location: String?
     public var notes: String?
     public var destination: Destination
+
+    public init(title: String, start: Date, end: Date, isAllDay: Bool, location: String? = nil, notes: String? = nil, destination: Destination) {
+        self.title = title
+        self.start = start
+        self.end = end
+        self.isAllDay = isAllDay
+        self.location = location
+        self.notes = notes
+        self.destination = destination
+    }
 }
 
 public struct EventPatch: Equatable, Sendable {
@@ -64,6 +74,15 @@ public struct EventPatch: Equatable, Sendable {
     public var end: Date?
     public var location: String?
     public var notes: String?
+
+    public init(id: String, title: String? = nil, start: Date? = nil, end: Date? = nil, location: String? = nil, notes: String? = nil) {
+        self.id = id
+        self.title = title
+        self.start = start
+        self.end = end
+        self.location = location
+        self.notes = notes
+    }
 }
 
 public struct TaskDraft: Equatable, Sendable {
@@ -75,6 +94,17 @@ public struct TaskDraft: Equatable, Sendable {
     public var estimatedMinutes: Int?
     public var listName: String?
     public var tags: [String]
+
+    public init(title: String, notes: String? = nil, dueDate: Date? = nil, dueHasTime: Bool, priority: TaskPriority, estimatedMinutes: Int? = nil, listName: String? = nil, tags: [String] = []) {
+        self.title = title
+        self.notes = notes
+        self.dueDate = dueDate
+        self.dueHasTime = dueHasTime
+        self.priority = priority
+        self.estimatedMinutes = estimatedMinutes
+        self.listName = listName
+        self.tags = tags
+    }
 }
 
 public struct TaskPatch: Equatable, Sendable {
@@ -88,6 +118,18 @@ public struct TaskPatch: Equatable, Sendable {
     public var estimatedMinutes: Int?
     public var scheduledStart: Date?
     public var tags: [String]?
+
+    public init(id: String, title: String? = nil, notes: String? = nil, dueDate: Date?? = nil, dueHasTime: Bool? = nil, priority: TaskPriority? = nil, estimatedMinutes: Int? = nil, scheduledStart: Date? = nil, tags: [String]? = nil) {
+        self.id = id
+        self.title = title
+        self.notes = notes
+        self.dueDate = dueDate
+        self.dueHasTime = dueHasTime
+        self.priority = priority
+        self.estimatedMinutes = estimatedMinutes
+        self.scheduledStart = scheduledStart
+        self.tags = tags
+    }
 }
 
 public struct HabitDraft: Equatable, Sendable {
@@ -95,6 +137,13 @@ public struct HabitDraft: Equatable, Sendable {
     public var schedule: HabitSchedule
     public var routine: HabitRoutine
     public var category: String?
+
+    public init(name: String, schedule: HabitSchedule, routine: HabitRoutine, category: String? = nil) {
+        self.name = name
+        self.schedule = schedule
+        self.routine = routine
+        self.category = category
+    }
 }
 
 public struct HabitPatch: Equatable, Sendable {
@@ -103,6 +152,14 @@ public struct HabitPatch: Equatable, Sendable {
     public var schedule: HabitSchedule?
     public var routine: HabitRoutine?
     public var isArchived: Bool?
+
+    public init(id: String, name: String? = nil, schedule: HabitSchedule? = nil, routine: HabitRoutine? = nil, isArchived: Bool? = nil) {
+        self.id = id
+        self.name = name
+        self.schedule = schedule
+        self.routine = routine
+        self.isArchived = isArchived
+    }
 }
 
 public struct JournalDraft: Equatable, Sendable {
@@ -112,6 +169,15 @@ public struct JournalDraft: Equatable, Sendable {
     public var mood: Mood?
     public var gratitude: [String]
     public var tags: [String]
+
+    public init(day: Date, title: String? = nil, body: String, mood: Mood? = nil, gratitude: [String] = [], tags: [String] = []) {
+        self.day = day
+        self.title = title
+        self.body = body
+        self.mood = mood
+        self.gratitude = gratitude
+        self.tags = tags
+    }
 }
 
 public struct JournalPatch: Equatable, Sendable {
@@ -120,6 +186,14 @@ public struct JournalPatch: Equatable, Sendable {
     public var body: String?
     public var mood: Mood?
     public var tags: [String]?
+
+    public init(id: String, title: String? = nil, body: String? = nil, mood: Mood? = nil, tags: [String]? = nil) {
+        self.id = id
+        self.title = title
+        self.body = body
+        self.mood = mood
+        self.tags = tags
+    }
 }
 
 public struct CollectionItemDraft: Equatable, Sendable {
@@ -131,6 +205,17 @@ public struct CollectionItemDraft: Equatable, Sendable {
     public var rating: Int?
     public var notes: String?
     public var isWishlist: Bool
+
+    public init(name: String, brand: String? = nil, category: String, purchaseDate: Date? = nil, purchasePrice: MoneyAmount? = nil, rating: Int? = nil, notes: String? = nil, isWishlist: Bool) {
+        self.name = name
+        self.brand = brand
+        self.category = category
+        self.purchaseDate = purchaseDate
+        self.purchasePrice = purchasePrice
+        self.rating = rating
+        self.notes = notes
+        self.isWishlist = isWishlist
+    }
 }
 
 public struct CollectionItemPatch: Equatable, Sendable {
@@ -141,6 +226,16 @@ public struct CollectionItemPatch: Equatable, Sendable {
     public var notes: String?
     public var isWishlist: Bool?
     public var isFavorite: Bool?
+
+    public init(id: String, name: String? = nil, brand: String? = nil, rating: Int? = nil, notes: String? = nil, isWishlist: Bool? = nil, isFavorite: Bool? = nil) {
+        self.id = id
+        self.name = name
+        self.brand = brand
+        self.rating = rating
+        self.notes = notes
+        self.isWishlist = isWishlist
+        self.isFavorite = isFavorite
+    }
 }
 
 public struct NoteDraft: Equatable, Sendable {
@@ -148,6 +243,13 @@ public struct NoteDraft: Equatable, Sendable {
     public var body: String
     public var kind: KnowledgeKind
     public var tags: [String]
+
+    public init(title: String, body: String, kind: KnowledgeKind, tags: [String] = []) {
+        self.title = title
+        self.body = body
+        self.kind = kind
+        self.tags = tags
+    }
 }
 
 public struct NotePatch: Equatable, Sendable {
@@ -156,6 +258,14 @@ public struct NotePatch: Equatable, Sendable {
     public var body: String?
     public var tags: [String]?
     public var isFavorite: Bool?
+
+    public init(id: String, title: String? = nil, body: String? = nil, tags: [String]? = nil, isFavorite: Bool? = nil) {
+        self.id = id
+        self.title = title
+        self.body = body
+        self.tags = tags
+        self.isFavorite = isFavorite
+    }
 }
 
 public struct GoalDraft: Equatable, Sendable {
@@ -164,6 +274,14 @@ public struct GoalDraft: Equatable, Sendable {
     public var horizon: GoalHorizon
     public var deadline: Date?
     public var milestones: [String]
+
+    public init(title: String, details: String? = nil, horizon: GoalHorizon, deadline: Date? = nil, milestones: [String] = []) {
+        self.title = title
+        self.details = details
+        self.horizon = horizon
+        self.deadline = deadline
+        self.milestones = milestones
+    }
 }
 
 public struct GoalPatch: Equatable, Sendable {
@@ -173,6 +291,15 @@ public struct GoalPatch: Equatable, Sendable {
     public var deadline: Date?
     public var progress: Double?
     public var completeMilestoneID: String?
+
+    public init(id: String, title: String? = nil, details: String? = nil, deadline: Date? = nil, progress: Double? = nil, completeMilestoneID: String? = nil) {
+        self.id = id
+        self.title = title
+        self.details = details
+        self.deadline = deadline
+        self.progress = progress
+        self.completeMilestoneID = completeMilestoneID
+    }
 }
 
 public struct DailyPlanDraft: Equatable, Sendable {
@@ -181,12 +308,25 @@ public struct DailyPlanDraft: Equatable, Sendable {
     public var notes: String?
     /// true for update_daily_plan (replaces an existing plan).
     public var replacesExisting: Bool
+
+    public init(day: Date, blocks: [PlannedBlock] = [], notes: String? = nil, replacesExisting: Bool) {
+        self.day = day
+        self.blocks = blocks
+        self.notes = notes
+        self.replacesExisting = replacesExisting
+    }
 }
 
 public struct DeletionRequest: Equatable, Sendable {
     public var entityType: String
     public var id: String
     public var reason: String?
+
+    public init(entityType: String, id: String, reason: String? = nil) {
+        self.entityType = entityType
+        self.id = id
+        self.reason = reason
+    }
 }
 
 public enum ToolWriteParser {

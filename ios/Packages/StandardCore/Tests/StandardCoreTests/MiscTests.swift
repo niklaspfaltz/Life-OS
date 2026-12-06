@@ -182,3 +182,27 @@ import Testing
         #expect(WikiLinkParser.linkedTitles(in: "broken [[link") == [])
     }
 }
+
+@Suite struct JournalPromptTests {
+    @Test func promptIsStablePerDayAndRotates() {
+        let morning = JournalPrompts.prompt(for: date(2026, 6, 10, 7), calendar: testCalendar)
+        let evening = JournalPrompts.prompt(for: date(2026, 6, 10, 23, 30), calendar: testCalendar)
+        let nextDay = JournalPrompts.prompt(for: date(2026, 6, 11, 7), calendar: testCalendar)
+        #expect(morning == evening)
+        #expect(morning != nextDay)
+        // Works for days before the reference date too (no negative index).
+        #expect(JournalPrompts.all.contains(JournalPrompts.prompt(for: date(2020, 1, 1), calendar: testCalendar)))
+        // Every prompt appears once per cycle.
+        let cycle = (0..<JournalPrompts.all.count).map {
+            JournalPrompts.prompt(for: DayMath.addDays($0, to: date(2026, 1, 1), calendar: testCalendar), calendar: testCalendar)
+        }
+        #expect(Set(cycle).count == JournalPrompts.all.count)
+    }
+
+    @Test func draftsHavePublicMemberwiseInitializers() {
+        let draft = TaskDraft(title: "Book train", dueHasTime: false, priority: .high)
+        #expect(draft.tags.isEmpty && draft.dueDate == nil)
+        let patch = TaskPatch(id: "x", dueDate: .some(nil))
+        #expect(patch.dueDate == .some(nil))
+    }
+}

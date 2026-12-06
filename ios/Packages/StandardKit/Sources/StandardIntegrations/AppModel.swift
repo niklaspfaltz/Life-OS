@@ -1,0 +1,183 @@
+import Foundation
+import Observation
+import StandardCore
+import StandardData
+import StandardShared
+
+/// Composition root: owns the store, preferences and services and connects the side effects
+/// of every data change (widget snapshot, reminders, Claude mirror). Apple-framework
+/// services are passed in by the app target; previews pass the stand-ins.
+@MainActor
+@Observable
+public final class AppModel {
+    public let store: DataStore
+    public let preferences: PreferencesStore
+    public let backend: BackendClient
+    public let account: AccountService
+    public let assistant: AssistantService
+    public let bridge: BridgeSyncService
+    public let focus: FocusController
+    public let calendarProvider: CalendarProviding
+    public let health: HealthProviding
+    public let reminders: ReminderScheduling
+    public let widgets: WidgetReloading
+    public let externalData: ExternalDataLoader
+    public let runner: ClaudeToolRunner
+    public let shared: SharedStore
+
+    /// A link to open (widgets, notifications, App Intents); RootView consumes it.
+    public var pendingDeepLink: DeepLink?
+    /// Set when the bundled tool catalog cannot be loaded; every Claude tool is then denied.
+    public private(set) var catalogError: String?
+    /// Today's Apple Calendar events and recent sleep, refreshed with the widget snapshot.
+    public private(set) var todayAppleEvents: [AgendaEvent] = []
+    public private(set) var recentSleep: [SleepNight]?
+
+    @ObservationIgnored private var snapshotTask: Task<Void, Never>?
+    @ObservationIgnored private var started = false
+
+    public init(store: DataStore, preferences: PreferencesStore, secrets: SecretStore, calendarProvider: CalendarProviding,
+                health: HealthProviding, reminders: ReminderScheduling, widgets: WidgetReloading,
+                liveActivity: FocusActivityPresenting, shared: SharedStore = .shared, stateDirectory: URL) {
+        self.store = store
+        self.preferences = preferences
+        self.calendarProvider = calendarProvider
+        self.health = health
+        self.reminders = reminders
+        self.widgets = widgets
+        self.shared = shared
+        let backend = BackendClient(secrets: secrets)
+        self.backend = backend
+        account = AccountService(backend: backend)
+
+        let catalog: ToolCatalog
+        do {
+            catalog = try ToolCatalog.bundled()
+        } catch {
+            catalog = ToolCatalog(version: 0, modules: [], entityModules: [:], tools: [])
+            catalogError = "Claude's tool list could not be loaded, so Claude cannot access any data."
+        }
+        let external = ExternalDataLoader(calendar: calendarProvider, health: health, preferences: preferences)
+        externalData = external
+        let applier = ToolWriteApplier(store: store, calendarProvider: calendarProvider, preferences: preferences)
+        let runner = ClaudeToolRunner(store: store, preferences: preferences, applier: applier, catalog: catalog)
+        self.runner = runner
+        assistant = AssistantService(backend: backend, runner: runner, store: store, preferences: preferences, external: external)
+        bridge = BridgeSyncService(backend: backend, runner: runner, store: store, preferences: preferences, external: external,
+                                   reminders: reminders, stateDirectory: stateDirectory)
+        focus = FocusController(store: store, shared: shared, reminders: reminders, activity: liveActivity, widgets: widgets,
+                                preferences: preferences)
+    }
+
+    /// Runs once after launch.
+    public func start() {
+        guard !started else { return }
+        started = true
+        store.prepare()
+        store.changes.addObserver { [weak self] domains in
+            self?.dataDidChange(domains)
+        }
+        applyWidgetActions()
+        focus.reload()
+        rescheduleReminders()
+        refreshSnapshot()
+        Task { await bridge.sync(full: true) }
+    }
+
+    /// The scene became active: apply what widgets queued and catch up on external requests.
+    public func becameActive() {
+        applyWidgetActions()
+        focus.reload()
+        refreshSnapshot()
+        account.refresh()
+        Task {
+            await bridge.sync()
+            await bridge.refreshStatus()
+        }
+    }
+
+    public func enteredBackground() {
+        refreshSnapshot(immediately: true)
+        Task { await bridge.sync() }
+    }
+
+    public func open(_ url: URL) {
+        if let link = DeepLink(url: url) { pendingDeepLink = link }
+    }
+
+    /// Notification and calendar preferences changed.
+    public func preferencesDidChange() {
+        rescheduleReminders()
+        refreshSnapshot()
+    }
+
+    /// Rebuilds the widget snapshot (debounced) and reloads widget timelines.
+    public func refreshSnapshot(immediately: Bool = false) {
+        snapshotTask?.cancel()
+        snapshotTask = Task { [weak self] in
+            if !immediately { try? await Task.sleep(nanoseconds: 800_000_000) }
+            guard !Task.isCancelled, let self else { return }
+            await self.writeSnapshot()
+        }
+    }
+
+    /// Every record STANDARD stores, as JSON (Settings → Export data). Apple Calendar and
+    /// Health data are not included: they belong to those apps.
+    public func exportData() throws -> Data {
+        let records = store.exporter.records(for: Set(AIModule.allCases).subtracting([.health]), external: .none, includeHealth: false)
+        struct Export: Encodable {
+            var exportedAt: Date
+            var app = "STANDARD"
+            var formatVersion = 1
+            var records: [BridgeRecord]
+        }
+        let encoder = BridgeJSON.encoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(Export(exportedAt: Date(), records: records))
+    }
+
+    /// Erases all STANDARD data on this device (and, with iCloud sync, on the user's other
+    /// devices), the widget data and the preferences. The server account is separate.
+    public func deleteAllLocalData() throws {
+        if focus.isActive { focus.stop() }
+        try store.deleteAllData()
+        shared.saveSnapshot(.empty)
+        shared.saveFocusState(nil)
+        _ = shared.drainActions()
+        preferences.reset()
+        widgets.reloadAll()
+    }
+
+    // MARK: Private
+
+    private func dataDidChange(_ domains: Set<DataDomain>) {
+        if domains.contains(.tasks) || domains.contains(.habits) { rescheduleReminders() }
+        if !domains.subtracting([.claude, .profile]).isEmpty { refreshSnapshot() }
+        if domains.contains(where: { $0.aiModule != nil }) { bridge.markDirty() }
+    }
+
+    private func applyWidgetActions() {
+        let focusActions = IntentActionProcessor(store: store, shared: shared).drain()
+        if !focusActions.isEmpty { focus.apply(focusActions) }
+    }
+
+    private func rescheduleReminders() {
+        reminders.reschedule(tasks: store.tasks.openTasks(), habits: store.habits.habits(), preferences: preferences.notifications,
+                             calendar: store.tasks.calendar)
+    }
+
+    private func writeSnapshot() async {
+        let now = Date()
+        let calendar = store.tasks.calendar
+        let today = calendar.startOfDay(for: now)
+        let window = DateInterval(start: today, end: DayMath.addDays(2, to: today, calendar: calendar))
+        // Health stays on the device here: the snapshot is only read by STANDARD's widgets.
+        let data = await externalData.load(eventWindow: window, includeHealth: true, healthDays: 8)
+        todayAppleEvents = data.appleEvents
+        recentSleep = data.sleepNights
+        let snapshot = store.snapshots.build(displayName: preferences.displayName, appleEvents: data.appleEvents,
+                                             sleepNights: data.sleepNights, focus: focus.state, now: now)
+        shared.saveSnapshot(snapshot)
+        widgets.reloadAll()
+    }
+}

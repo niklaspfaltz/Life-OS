@@ -1,0 +1,169 @@
+import Foundation
+import StandardCore
+import StandardData
+
+/// Applies a validated, authorised `ToolWrite` to the repositories. Shared by the in-app
+/// assistant (after the user's approval where needed) and the bridge (external commands),
+/// so both paths change data in exactly the same way.
+@MainActor
+public final class ToolWriteApplier {
+    public struct Outcome: Sendable {
+        /// Reference of the created/changed entity, e.g. "task:UUID".
+        public var entityRef: String?
+        /// Short human-readable description for the audit log.
+        public var summary: String
+        /// What Claude sees as the tool result.
+        public var result: JSONValue
+    }
+
+    private let store: DataStore
+    private let calendarProvider: CalendarProviding
+    private let preferences: PreferencesStore
+    public var calendar: Calendar
+
+    public init(store: DataStore, calendarProvider: CalendarProviding, preferences: PreferencesStore, calendar: Calendar = .current) {
+        self.store = store
+        self.calendarProvider = calendarProvider
+        self.preferences = preferences
+        self.calendar = calendar
+    }
+
+    /// Whether the target of an update is an Apple Calendar occurrence (always needs confirmation).
+    public func targetsExternalCalendarEvent(toolName: String, arguments: [String: JSONValue]) -> Bool {
+        guard toolName == "update_calendar_event", let id = arguments["id"]?.stringValue else { return false }
+        return id.hasPrefix("ek-")
+    }
+
+    /// - Parameters:
+    ///   - assignedID: the id the bridge pre-assigned for creates (external commands).
+    ///   - source / clientName / remoteCommandID: recorded with deletion requests.
+    public func apply(_ write: ToolWrite, assignedID: String? = nil, source: AIActionLog.Source, clientName: String,
+                      remoteCommandID: String? = nil) throws -> Outcome {
+        let newID = try assignedID.map { value -> UUID in
+            guard let uuid = UUID(uuidString: value) else { throw ToolWriteError("Invalid assigned id.") }
+            return uuid
+        }
+        switch write {
+        case .createEvent(let draft):
+            if draft.destination == .apple {
+                let event = try calendarProvider.createEvent(draft, calendarID: preferences.planner.defaultAppleCalendarID)
+                return created("external_event", event.id, "Added “\(draft.title)” to Apple Calendar")
+            }
+            let event = try store.planner.createEvent(draft, id: newID)
+            return created("event", event.id.uuidString, "Created event “\(event.title)”")
+
+        case .updateEvent(let patch):
+            if patch.id.hasPrefix("ek-") {
+                guard calendarProvider.containsEvent(externalID: patch.id) else { throw ToolWriteError("Event not found.") }
+                try calendarProvider.updateEvent(externalID: patch.id, patch: patch)
+                return updated("external_event", patch.id, "Updated an Apple Calendar event")
+            }
+            let parts = patch.id.split(separator: "@", maxSplits: 1).map(String.init)
+            guard let uuid = UUID(uuidString: parts[0]), let event = store.planner.event(id: uuid) else {
+                throw ToolWriteError("Event not found.")
+            }
+            if parts.count > 1, patch.start != nil || patch.end != nil {
+                throw ToolWriteError("This is one occurrence of a repeating event. Its time can only be changed in STANDARD.")
+            }
+            try store.planner.apply(patch, to: event)
+            return updated("event", event.id.uuidString, "Updated event “\(event.title)”")
+
+        case .createTask(let draft):
+            let task = try store.tasks.create(draft, id: newID)
+            return created("task", task.id.uuidString, "Created task “\(task.title)”")
+
+        case .updateTask(let patch):
+            let task = try required(store.tasks.task(id: uuid(patch.id)), "Task")
+            try store.tasks.apply(patch, to: task)
+            return updated("task", task.id.uuidString, "Updated task “\(task.title)”")
+
+        case .completeTask(let id):
+            let task = try required(store.tasks.task(id: uuid(id)), "Task")
+            let next = try store.tasks.setCompleted(task, true)
+            var result: [String: JSONValue] = ["status": "applied", "id": .string(task.id.uuidString), "kind": "task"]
+            if let next { result["nextOccurrenceId"] = .string(next.id.uuidString) }
+            return Outcome(entityRef: "task:\(task.id.uuidString)", summary: "Completed task “\(task.title)”", result: .object(result))
+
+        case .createHabit(let draft):
+            let habit = try store.habits.create(draft, id: newID)
+            return created("habit", habit.id.uuidString, "Created habit “\(habit.name)”")
+
+        case .updateHabit(let patch):
+            let habit = try required(store.habits.habit(id: uuid(patch.id)), "Habit")
+            try store.habits.apply(patch, to: habit)
+            return updated("habit", habit.id.uuidString, "Updated habit “\(habit.name)”")
+
+        case .createJournalEntry(let draft):
+            let entry = try store.journal.create(draft, id: newID)
+            return created("journal_entry", entry.id.uuidString, "Wrote a journal entry")
+
+        case .updateJournalEntry(let patch):
+            let entry = try required(store.journal.entry(id: uuid(patch.id)), "Journal entry")
+            try store.journal.apply(patch, to: entry)
+            return updated("journal_entry", entry.id.uuidString, "Updated a journal entry")
+
+        case .addCollectionItem(let draft):
+            let item = try store.collector.create(draft, id: newID)
+            return created("collection_item", item.id.uuidString, "Added “\(item.name)” to the Collector")
+
+        case .updateCollectionItem(let patch):
+            let item = try required(store.collector.item(id: uuid(patch.id)), "Item")
+            try store.collector.apply(patch, to: item)
+            return updated("collection_item", item.id.uuidString, "Updated “\(item.name)”")
+
+        case .createNote(let draft):
+            let note = try store.knowledge.create(draft, id: newID)
+            return created("note", note.id.uuidString, "Created note “\(note.title)”")
+
+        case .updateNote(let patch):
+            let note = try required(store.knowledge.note(id: uuid(patch.id)), "Note")
+            try store.knowledge.apply(patch, to: note)
+            return updated("note", note.id.uuidString, "Updated note “\(note.title)”")
+
+        case .createGoal(let draft):
+            let goal = try store.goals.create(draft, id: newID)
+            return created("goal", goal.id.uuidString, "Created goal “\(goal.title)”")
+
+        case .updateGoal(let patch):
+            let goal = try required(store.goals.goal(id: uuid(patch.id)), "Goal")
+            try store.goals.apply(patch, to: goal)
+            return updated("goal", goal.id.uuidString, "Updated goal “\(goal.title)”")
+
+        case .setDailyPlan(let draft):
+            if !draft.replacesExisting, store.planner.plan(for: draft.day) != nil {
+                throw ToolWriteError("A plan for this day already exists. Use update_daily_plan to replace it.")
+            }
+            let plan = try store.planner.setPlan(day: draft.day, blocks: draft.blocks, notes: draft.notes, source: "claude",
+                                                 replaceExisting: draft.replacesExisting, id: newID)
+            let day = DayMath.dayKey(draft.day, calendar: calendar)
+            return Outcome(entityRef: "daily_plan:\(plan.id.uuidString)", summary: "Planned \(draft.blocks.count) blocks for \(day)",
+                           result: ["status": "applied", "id": .string(plan.id.uuidString), "kind": "daily_plan", "date": .string(day)])
+
+        case .requestDeletion(let request):
+            let pending = try store.claude.requestDeletion(request, source: source, clientName: clientName, remoteCommandID: remoteCommandID)
+            return Outcome(entityRef: pending.entityRef, summary: "Asked to delete “\(pending.entityTitle)”",
+                           result: ["status": "pending_user_approval",
+                                    "message": "The user must approve this deletion in STANDARD. Nothing has been deleted."])
+        }
+    }
+
+    private func uuid(_ value: String) throws -> UUID {
+        guard let id = UUID(uuidString: value) else { throw ToolWriteError("Invalid id \(value).") }
+        return id
+    }
+
+    private func required<T>(_ value: T?, _ name: String) throws -> T {
+        guard let value else { throw ToolWriteError("\(name) not found.") }
+        return value
+    }
+
+    private func created(_ kind: String, _ id: String, _ summary: String) -> Outcome {
+        Outcome(entityRef: "\(kind):\(id)", summary: summary,
+                result: ["status": "applied", "id": .string(id), "kind": .string(kind)])
+    }
+
+    private func updated(_ kind: String, _ id: String, _ summary: String) -> Outcome {
+        Outcome(entityRef: "\(kind):\(id)", summary: summary,
+                result: ["status": "applied", "id": .string(id), "kind": .string(kind)])
+    }
+}

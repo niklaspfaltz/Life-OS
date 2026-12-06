@@ -1,0 +1,115 @@
+import SwiftUI
+import UIKit
+import StandardCore
+
+/// Colour tokens (docs/DESIGN_SYSTEM.md). Every colour is dynamic for light and dark mode.
+public enum StandardColor {
+    static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
+        })
+    }
+
+    // Palette
+    public static let charcoal = dynamic(0x1F1E1C, 0xF2EFE9)
+    public static let warmWhite = dynamic(0xFAF8F4, 0x121211)
+    public static let cream = dynamic(0xF2EDE3, 0x1C1B19)
+    public static let elevated = dynamic(0xFFFFFF, 0x242320)
+    public static let mutedGrey = dynamic(0x8A8680, 0x8F8A83)
+    public static let hairline = dynamic(0xE3DDD2, 0x2E2C29)
+    public static let champagne = dynamic(0xA88B57, 0xC9AE7C)
+    public static let olive = dynamic(0x66704F, 0x9BA383)
+    public static let slateBlue = dynamic(0x4A6382, 0x8099B8)
+    public static let amber = dynamic(0xB0763A, 0xD19A5E)
+    public static let clay = dynamic(0xA24A3F, 0xCC7468)
+
+    // Semantic aliases
+    public static let background = warmWhite
+    public static let surface = cream
+    public static let surfaceElevated = elevated
+    public static let textPrimary = charcoal
+    public static let textSecondary = mutedGrey
+    public static let textTertiary = mutedGrey.opacity(0.7)
+    public static let separator = hairline
+    public static let accent = champagne
+    public static let positive = olive
+    public static let informative = slateBlue
+    public static let warning = amber
+    public static let destructive = clay
+
+    /// Muted category colours for lists, events and habits (hex strings are stored in data).
+    public static let categoryPalette: [String] = ["#A88B57", "#66704F", "#4A6382", "#B0763A", "#7A6A8C", "#5E7F7A", "#8C6B5D", "#6E6A63"]
+
+    public static func category(_ hex: String?) -> Color {
+        guard let hex, let value = UInt32(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) else { return accent }
+        return Color(uiColor: UIColor(hex: value))
+    }
+}
+
+extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+}
+
+/// Typography built on text styles so Dynamic Type scales everything.
+public enum StandardFont {
+    public static let display = Font.system(.largeTitle, design: .default).weight(.semibold)
+    public static let title = Font.system(.title, design: .default).weight(.semibold)
+    public static let headline = Font.system(.headline)
+    public static let body = Font.system(.body)
+    public static let callout = Font.system(.callout)
+    public static let footnote = Font.system(.footnote)
+    public static let caption = Font.system(.caption, design: .default).weight(.medium)
+    public static let metric = Font.system(.title, design: .rounded).weight(.semibold).monospacedDigit()
+    public static let metricLarge = Font.system(size: 64, weight: .light, design: .rounded).monospacedDigit()
+    public static func journal(serif: Bool) -> Font { Font.system(.body, design: serif ? .serif : .default) }
+}
+
+public enum StandardSpacing {
+    public static let xxs: CGFloat = 4
+    public static let xs: CGFloat = 8
+    public static let s: CGFloat = 12
+    public static let m: CGFloat = 16
+    public static let l: CGFloat = 20
+    public static let xl: CGFloat = 24
+    public static let xxl: CGFloat = 32
+    public static let xxxl: CGFloat = 48
+    public static let screenMargin: CGFloat = 20
+}
+
+public enum StandardRadius {
+    public static let small: CGFloat = 8
+    public static let medium: CGFloat = 12
+    public static let large: CGFloat = 18
+    public static let sheet: CGFloat = 26
+}
+
+public enum StandardMotion {
+    public static let spring = Animation.spring(response: 0.35, dampingFraction: 0.86)
+
+    /// Spring, or a plain fade when Reduce Motion is on.
+    public static func animation(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeInOut(duration: 0.15) : spring
+    }
+}
+
+@MainActor
+public enum Haptics {
+    public static func selection() { UISelectionFeedbackGenerator().selectionChanged() }
+    public static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    public static func warning() { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+}
+
+public extension AppModule {
+    /// Accent used for a module's icon in lists.
+    var tint: Color {
+        switch self {
+        case .planner: StandardColor.slateBlue
+        case .habits, .health: StandardColor.olive
+        case .goals, .focus, .insights, .assistant: StandardColor.champagne
+        default: StandardColor.charcoal
+        }
+    }
+}
