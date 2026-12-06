@@ -1,0 +1,533 @@
+import Foundation
+
+/// Answers Claude's read tools from mirror records (docs/BRIDGE.md).
+/// Swift port of backend/src/mcp/reads.ts: the in-app assistant runs these on the device,
+/// external clients get the same answers from the server. Nothing is estimated or invented.
+public struct BridgeReader {
+    public struct ReadError: Error, Equatable, Sendable {
+        public var message: String
+        public init(_ message: String) { self.message = message }
+    }
+
+    public let list: ([EntityKind]) -> [BridgeRecord]
+    public let get: (EntityKind, String) -> BridgeRecord?
+    public let calendar: Calendar
+    public let now: Date
+
+    /// `calendar` must carry the user's time zone; weeks start on Monday regardless of locale,
+    /// matching the server.
+    public init(calendar: Calendar, now: Date, list: @escaping ([EntityKind]) -> [BridgeRecord],
+                get: ((EntityKind, String) -> BridgeRecord?)? = nil) {
+        var calendar = calendar
+        calendar.firstWeekday = 2
+        self.calendar = calendar
+        self.now = now
+        self.list = list
+        self.get = get ?? { kind, id in list([kind]).first { $0.id == id } }
+    }
+
+    /// Convenience over an in-memory record set.
+    public init(calendar: Calendar, now: Date, records: [BridgeRecord]) {
+        self.init(calendar: calendar, now: now, list: { kinds in records.filter { kinds.contains($0.kind) } })
+    }
+
+    public static let toolNames: Set<String> = [
+        "get_calendar_events", "get_available_time", "get_tasks", "get_habits", "get_habit_history",
+        "get_sleep_summary", "get_activity_summary", "search_journal", "get_journal_entry",
+        "search_collection", "get_collection_item", "search_notes", "get_goals", "get_daily_plan",
+        "get_focus_history", "get_weekly_summary", "get_monthly_summary",
+    ]
+
+    /// Kinds a read tool needs, so callers can build only those records.
+    public static func kinds(for toolName: String) -> [EntityKind] {
+        switch toolName {
+        case "get_calendar_events", "get_available_time": [.event, .externalEvent]
+        case "get_tasks": [.task]
+        case "get_habits", "get_habit_history": [.habit]
+        case "get_sleep_summary", "get_activity_summary": [.healthDay]
+        case "search_journal", "get_journal_entry": [.journalEntry]
+        case "search_collection", "get_collection_item": [.collectionItem]
+        case "search_notes": [.note]
+        case "get_goals": [.goal]
+        case "get_daily_plan": [.dailyPlan]
+        case "get_focus_history": [.focusSession]
+        case "get_weekly_summary", "get_monthly_summary": [.periodSummary]
+        default: []
+        }
+    }
+
+    public func run(_ toolName: String, arguments: [String: JSONValue]) throws -> JSONValue {
+        let a = Args(arguments)
+        switch toolName {
+        case "get_calendar_events": return try calendarEvents(a)
+        case "get_available_time": return try availableTime(a)
+        case "get_tasks": return tasks(a)
+        case "get_habits": return habits(a)
+        case "get_habit_history": return try habitHistory(a)
+        case "get_sleep_summary": return sleepSummary(a)
+        case "get_activity_summary": return activitySummary(a)
+        case "search_journal": return try searchJournal(a)
+        case "get_journal_entry": return try single(.journalEntry, a, "journal entry")
+        case "search_collection": return searchCollection(a)
+        case "get_collection_item": return try single(.collectionItem, a, "collection item")
+        case "search_notes": return searchNotes(a)
+        case "get_goals": return goals(a)
+        case "get_daily_plan": return try dailyPlan(a)
+        case "get_focus_history": return focusHistory(a)
+        case "get_weekly_summary": return try weeklySummary(a)
+        case "get_monthly_summary": return try monthlySummary(a)
+        default: throw ReadError("Unknown read tool \(toolName).")
+        }
+    }
+
+    // MARK: Calendar
+
+    private struct EventLike { var record: BridgeRecord; var start: Date; var end: Date; var allDay: Bool }
+
+    private func events() -> [EventLike] {
+        list([.event, .externalEvent]).compactMap { record in
+            guard let start = time(record.payload["start"]), let end = time(record.payload["end"]) else { return nil }
+            return EventLike(record: record, start: start, end: max(start, end), allDay: record.payload["isAllDay"]?.boolValue == true)
+        }
+    }
+
+    private func calendarEvents(_ a: Args) throws -> JSONValue {
+        guard let start = dateTime(a["start"]), let end = dateTime(a["end"]) else {
+            throw ReadError("start and end must be ISO 8601 date-times with a time zone offset.")
+        }
+        guard end > start else { throw ReadError("end must be after start.") }
+        guard end.timeIntervalSince(start) <= 92 * 86_400 else { throw ReadError("The range may span at most 92 days.") }
+        let found = events()
+            .filter { $0.start < end && ($0.end > start || ($0.end == $0.start && $0.start >= start)) }
+            .sorted { $0.start < $1.start }
+            .map { e -> JSONValue in
+                var payload = e.record.payload.objectValue ?? [:]
+                payload["source"] = .string(e.record.kind == .externalEvent ? "apple" : (payload["source"]?.stringValue ?? "standard"))
+                return out(e.record, payload)
+            }
+        return ["timeZone": .string(calendar.timeZone.identifier), "count": int(found.count), "events": .array(found)]
+    }
+
+    private func availableTime(_ a: Args) throws -> JSONValue {
+        let date = try requireDay(a["date"], "date")
+        let dayStart = a["dayStart"] == nil ? 8 * 60 : a["dayStart"]?.stringValue.flatMap(DayMath.parseClockTime)
+        let dayEnd = a["dayEnd"] == nil ? 20 * 60 : a["dayEnd"]?.stringValue.flatMap(DayMath.parseClockTime)
+        guard let dayStart, let dayEnd, dayEnd > dayStart else {
+            throw ReadError("dayStart and dayEnd must be HH:mm with dayStart before dayEnd.")
+        }
+        let minimum = max(5, Int((a["minimumMinutes"]?.doubleValue ?? 15).rounded(.down)))
+        guard let windowStart = wallClock(date, dayStart), let windowEnd = wallClock(date, dayEnd) else {
+            throw ReadError("date must be a date like 2026-03-01.")
+        }
+        let busy = events()
+            .filter { !$0.allDay && $0.start < windowEnd && $0.end > windowStart }
+            .map { (max($0.start, windowStart), min($0.end, windowEnd)) }
+            .sorted { $0.0 < $1.0 }
+        var merged: [(Date, Date)] = []
+        for interval in busy {
+            if let last = merged.last, interval.0 <= last.1 {
+                merged[merged.count - 1].1 = max(last.1, interval.1)
+            } else {
+                merged.append(interval)
+            }
+        }
+        var free: [JSONValue] = []
+        var freeMinutes = 0
+        var cursor = windowStart
+        for (s, e) in merged + [(windowEnd, windowEnd)] {
+            if s.timeIntervalSince(cursor) >= Double(minimum * 60) {
+                let minutes = Int((s.timeIntervalSince(cursor) / 60).rounded())
+                freeMinutes += minutes
+                free.append(["start": iso(cursor), "end": iso(s), "minutes": int(minutes)])
+            }
+            cursor = max(cursor, e)
+        }
+        let busyMinutes = merged.reduce(0.0) { $0 + $1.1.timeIntervalSince($1.0) / 60 }
+        return [
+            "date": .string(date), "timeZone": .string(calendar.timeZone.identifier),
+            "window": ["start": iso(windowStart), "end": iso(windowEnd)],
+            "busyMinutes": int(Int(busyMinutes.rounded())),
+            "freeMinutes": int(freeMinutes),
+            "freeSlots": .array(free),
+            "note": "Based on STANDARD and Apple Calendar events the app has synced. All-day events are not counted as busy.",
+        ]
+    }
+
+    // MARK: Tasks
+
+    private static let priorityRank: [String: Int] = ["none": 0, "low": 1, "medium": 2, "high": 3]
+
+    private func tasks(_ a: Args) -> JSONValue {
+        let view = a["view"]?.stringValue ?? "today"
+        let today = DayMath.dayInterval(containing: now, calendar: calendar)
+        let listName = a["listName"]?.stringValue
+        let query = a["query"]?.stringValue ?? ""
+
+        var found = list([.task]).filter { record in
+            let t = record.payload
+            let completed = t["isCompleted"]?.boolValue == true
+            let due = time(t["dueDate"]), scheduled = time(t["scheduledStart"]), completedAt = time(t["completedAt"])
+            let overdue = !completed && due.map { t["dueHasTime"]?.boolValue == true ? $0 < now : $0 < today.start } == true
+            let inView: Bool
+            switch view {
+            case "today":
+                if completed {
+                    inView = completedAt.map { $0 >= today.start && $0 < today.end } == true && (due == nil || due! < today.end)
+                } else {
+                    inView = due.map { $0 < today.end } == true || scheduled.map { $0 >= today.start && $0 < today.end } == true
+                }
+            case "upcoming":
+                inView = !completed && (due.map { $0 >= today.end } == true || (due == nil && scheduled.map { $0 >= today.end } == true))
+            case "scheduled": inView = !completed && scheduled != nil
+            case "overdue": inView = overdue
+            case "completed": inView = completed
+            default: inView = true
+            }
+            guard inView else { return false }
+            if let listName, TextSearch.normalize(t["listName"]?.stringValue ?? "") != TextSearch.normalize(listName) { return false }
+            return TextSearch.matches(query, fields: [t["title"]?.stringValue, t["notes"]?.stringValue] + strings(t["tags"]))
+        }
+        found.sort { a, b in
+            let pa = a.payload, pb = b.payload
+            if view == "completed" { return (time(pb["completedAt"]) ?? .distantPast) < (time(pa["completedAt"]) ?? .distantPast) }
+            let ca = pa["isCompleted"]?.boolValue == true, cb = pb["isCompleted"]?.boolValue == true
+            if ca != cb { return !ca }
+            let da = time(pa["dueDate"]) ?? .distantFuture, db = time(pb["dueDate"]) ?? .distantFuture
+            if da != db { return da < db }
+            let ra = Self.priorityRank[pa["priority"]?.stringValue ?? "none"] ?? 0
+            let rb = Self.priorityRank[pb["priority"]?.stringValue ?? "none"] ?? 0
+            if ra != rb { return ra > rb }
+            return (pa["title"]?.stringValue ?? "").localizedStandardCompare(pb["title"]?.stringValue ?? "") == .orderedAscending
+        }
+        let limit = limitOf(a, 50)
+        return [
+            "view": .string(view), "timeZone": .string(calendar.timeZone.identifier), "total": int(found.count),
+            "tasks": .array(found.prefix(limit).map { out($0) }),
+        ]
+    }
+
+    // MARK: Habits
+
+    private func habits(_ a: Args) -> JSONValue {
+        let includeArchived = a["includeArchived"]?.boolValue == true
+        let found = list([.habit])
+            .filter { includeArchived || $0.payload["isArchived"]?.boolValue != true }
+            .sorted { name($0, "name") < name($1, "name") }
+            .map { record -> JSONValue in
+                var payload = record.payload.objectValue ?? [:]
+                payload.removeValue(forKey: "completionDays")
+                return out(record, payload)
+            }
+        return ["count": int(found.count), "habits": .array(found)]
+    }
+
+    private func habitHistory(_ a: Args) throws -> JSONValue {
+        let id = a["habitId"]?.stringValue ?? ""
+        guard let habit = get(.habit, id) else { throw ReadError("No habit with id \(id).") }
+        let days = daysOf(a, 30, max: 365)
+        let today = DayMath.dayKey(now, calendar: calendar)
+        let from = DayMath.dayKey(DayMath.addDays(-(days - 1), to: now, calendar: calendar), calendar: calendar)
+        let done = Set(strings(habit.payload["completionDays"]).filter { $0 >= from && $0 <= today }).sorted()
+        var summary: [String: JSONValue] = ["id": .string(habit.id)]
+        summary["name"] = habit.payload["name"]
+        summary["schedule"] = habit.payload["schedule"]
+        return [
+            "habit": .object(summary), "from": .string(from), "to": .string(today),
+            "completedDays": .array(done.map(JSONValue.string)), "completedCount": int(done.count),
+            "note": "Days on which the habit was recorded as done. Whether a day was scheduled depends on the habit schedule.",
+        ]
+    }
+
+    // MARK: Health
+
+    private func healthDays(_ days: Int) -> [(day: String, payload: JSONValue)] {
+        let today = DayMath.dayKey(now, calendar: calendar)
+        let from = DayMath.dayKey(DayMath.addDays(-(days - 1), to: now, calendar: calendar), calendar: calendar)
+        return list([.healthDay])
+            .map { (day: $0.payload["day"]?.stringValue ?? $0.id, payload: $0.payload) }
+            .filter { $0.day >= from && $0.day <= today }
+            .sorted { $0.day < $1.day }
+    }
+
+    private func sleepSummary(_ a: Args) -> JSONValue {
+        let days = daysOf(a, 7)
+        let nights: [[String: JSONValue]] = healthDays(days).compactMap { d in
+            guard var sleep = d.payload["sleep"]?.objectValue, sleep["asleepSeconds"]?.doubleValue != nil else { return nil }
+            sleep["day"] = .string(d.day)
+            return sleep
+        }
+        let hours = nights.map { ($0["asleepSeconds"]?.doubleValue ?? 0) / 3600 }
+        return [
+            "days": int(days), "nightsWithData": int(nights.count),
+            "averageAsleepHours": rounded(average(hours), 1),
+            "nights": .array(nights.map(JSONValue.object)),
+            "note": .string(nights.isEmpty
+                ? "No sleep data was recorded in Apple Health for this period."
+                : "Recorded by Apple Health. This is not medical advice."),
+        ]
+    }
+
+    private func activitySummary(_ a: Args) -> JSONValue {
+        let days = daysOf(a, 7)
+        let entries = healthDays(days).map { d -> [String: JSONValue] in
+            [
+                "day": .string(d.day),
+                "steps": d.payload["steps"]?.doubleValue.map(JSONValue.number) ?? .null,
+                "activeEnergyKcal": d.payload["activeEnergyKcal"]?.doubleValue.map(JSONValue.number) ?? .null,
+                "exerciseMinutes": d.payload["exerciseMinutes"]?.doubleValue.map(JSONValue.number) ?? .null,
+                "standHours": d.payload["standHours"]?.doubleValue.map(JSONValue.number) ?? .null,
+                "workouts": d.payload["workouts"]?.arrayValue.map(JSONValue.array) ?? .array([]),
+            ]
+        }
+        func pick(_ key: String) -> [Double] { entries.compactMap { $0[key]?.doubleValue } }
+        let withData = entries.filter { e in ["steps", "activeEnergyKcal", "exerciseMinutes"].contains { e[$0]?.doubleValue != nil } }
+        return [
+            "days": int(days), "daysWithData": int(withData.count),
+            "averages": [
+                "steps": rounded(average(pick("steps")), 0),
+                "activeEnergyKcal": rounded(average(pick("activeEnergyKcal")), 0),
+                "exerciseMinutes": rounded(average(pick("exerciseMinutes")), 0),
+            ],
+            "entries": .array(entries.map(JSONValue.object)),
+            "note": "Recorded by Apple Health; days without data are omitted from averages. This is not medical advice.",
+        ]
+    }
+
+    // MARK: Journal
+
+    private func searchJournal(_ a: Args) throws -> JSONValue {
+        let query = a["query"]?.stringValue
+        let tag = a["tag"]?.stringValue
+        let from = try a["from"] == nil ? nil : requireDay(a["from"], "from")
+        let to = try a["to"] == nil ? nil : requireDay(a["to"], "to")
+        let entries = list([.journalEntry])
+            .filter { r in
+                let p = r.payload, day = p["day"]?.stringValue ?? ""
+                if let from, day < from { return false }
+                if let to, day > to { return false }
+                if let tag, !strings(p["tags"]).contains(where: { TextSearch.normalize($0) == TextSearch.normalize(tag) }) { return false }
+                return TextSearch.matches(query ?? "", fields: [p["title"]?.stringValue, p["body"]?.stringValue] + strings(p["tags"]) + strings(p["gratitude"]))
+            }
+            .sorted { ($0.payload["day"]?.stringValue ?? "") > ($1.payload["day"]?.stringValue ?? "") }
+        let limit = limitOf(a, 20, max: 100)
+        return [
+            "total": int(entries.count),
+            "entries": .array(entries.prefix(limit).map { r -> JSONValue in
+                [
+                    "id": .string(r.id), "day": r.payload["day"] ?? .null, "title": r.payload["title"] ?? .null,
+                    "mood": r.payload["mood"] ?? .null, "tags": .array(strings(r.payload["tags"]).map(JSONValue.string)),
+                    "excerpt": .string(TextSearch.excerpt(of: r.payload["body"]?.stringValue ?? "", around: query, radius: 120)),
+                ]
+            }),
+            "note": "Use get_journal_entry for the full text of one entry.",
+        ]
+    }
+
+    private func single(_ kind: EntityKind, _ a: Args, _ label: String) throws -> JSONValue {
+        let id = a["id"]?.stringValue ?? ""
+        guard let record = get(kind, id) else { throw ReadError("No \(label) with id \(id).") }
+        return out(record)
+    }
+
+    // MARK: Collector
+
+    private func searchCollection(_ a: Args) -> JSONValue {
+        let query = a["query"]?.stringValue ?? ""
+        let category = a["category"]?.stringValue
+        let wishlist = a["wishlist"]?.boolValue
+        let favoritesOnly = a["favoritesOnly"]?.boolValue == true
+        let items = list([.collectionItem])
+            .filter { r in
+                let p = r.payload
+                if let category, TextSearch.normalize(p["category"]?.stringValue ?? "") != TextSearch.normalize(category) { return false }
+                if let wishlist, (p["isWishlist"]?.boolValue == true) != wishlist { return false }
+                if favoritesOnly && p["isFavorite"]?.boolValue != true { return false }
+                return TextSearch.matches(query, fields: [p["name"]?.stringValue, p["brand"]?.stringValue, p["model"]?.stringValue,
+                                                          p["category"]?.stringValue, p["notes"]?.stringValue] + strings(p["tags"]))
+            }
+            .sorted { name($0, "name") < name($1, "name") }
+        let limit = limitOf(a, 50)
+        return [
+            "total": int(items.count),
+            "items": .array(items.prefix(limit).map { out($0) }),
+            "note": "Prices are the purchase prices the user recorded, not market values.",
+        ]
+    }
+
+    // MARK: Knowledge
+
+    private func searchNotes(_ a: Args) -> JSONValue {
+        let query = a["query"]?.stringValue
+        let kind = a["kind"]?.stringValue
+        let tag = a["tag"]?.stringValue
+        let notes = list([.note])
+            .filter { r in
+                let p = r.payload
+                if let kind, p["kind"]?.stringValue != kind { return false }
+                if let tag, !strings(p["tags"]).contains(where: { TextSearch.normalize($0) == TextSearch.normalize(tag) }) { return false }
+                return TextSearch.matches(query ?? "", fields: [p["title"]?.stringValue, p["body"]?.stringValue, p["source"]?.stringValue] + strings(p["tags"]))
+            }
+            .sorted { (time($0.payload["updatedAt"]) ?? $0.updatedAt) > (time($1.payload["updatedAt"]) ?? $1.updatedAt) }
+        let limit = limitOf(a, 50)
+        return [
+            "total": int(notes.count),
+            "notes": .array(notes.prefix(limit).map { r -> JSONValue in
+                var payload = r.payload.objectValue ?? [:]
+                let body = payload.removeValue(forKey: "body")?.stringValue ?? ""
+                payload["excerpt"] = .string(TextSearch.excerpt(of: body, around: query, radius: 160))
+                return out(r, payload)
+            }),
+        ]
+    }
+
+    // MARK: Goals, planner, focus
+
+    private func goals(_ a: Args) -> JSONValue {
+        let includeCompleted = a["includeCompleted"]?.boolValue == true
+        let found = list([.goal])
+            .filter { includeCompleted || $0.payload["completedAt"] == nil || $0.payload["completedAt"]?.isNull == true }
+            .sorted { (time($0.payload["deadline"]) ?? .distantFuture) < (time($1.payload["deadline"]) ?? .distantFuture) }
+            .map { out($0) }
+        return ["count": int(found.count), "goals": .array(found)]
+    }
+
+    private func dailyPlan(_ a: Args) throws -> JSONValue {
+        let date = try requireDay(a["date"], "date")
+        guard let plan = list([.dailyPlan]).first(where: { $0.payload["date"]?.stringValue == date }) else {
+            return ["date": .string(date), "plan": .null, "note": "No plan has been created for this day."]
+        }
+        return ["date": .string(date), "plan": out(plan)]
+    }
+
+    private func focusHistory(_ a: Args) -> JSONValue {
+        let days = daysOf(a, 7)
+        let from = DayMath.startOfDay(DayMath.addDays(-(days - 1), to: now, calendar: calendar), calendar: calendar)
+        let sessions = list([.focusSession])
+            .filter { (time($0.payload["startedAt"]) ?? .distantPast) >= from }
+            .sorted { (time($0.payload["startedAt"]) ?? .distantPast) > (time($1.payload["startedAt"]) ?? .distantPast) }
+        var byCategory: [String: Int] = [:]
+        var totalSeconds = 0.0
+        for s in sessions {
+            let seconds = s.payload["focusedSeconds"]?.doubleValue ?? 0
+            totalSeconds += seconds
+            byCategory[s.payload["category"]?.stringValue ?? "Uncategorised", default: 0] += Int((seconds / 60).rounded())
+        }
+        return [
+            "days": int(days), "sessionCount": int(sessions.count),
+            "totalFocusMinutes": int(Int((totalSeconds / 60).rounded())),
+            "minutesByCategory": .object(byCategory.mapValues { .number(Double($0)) }),
+            "sessions": .array(sessions.prefix(100).map { out($0) }),
+        ]
+    }
+
+    // MARK: Insights
+
+    private func weeklySummary(_ a: Args) throws -> JSONValue {
+        let referenceKey = try a["weekOf"] == nil ? DayMath.dayKey(now, calendar: calendar) : requireDay(a["weekOf"], "weekOf")
+        guard let reference = DayMath.parseDayKey(referenceKey, calendar: calendar) else { throw ReadError("weekOf must be a date like 2026-03-01.") }
+        let weekday = calendar.component(.weekday, from: reference)
+        let monday = DayMath.addDays(-((weekday + 5) % 7), to: reference, calendar: calendar)
+        return periodSummary("week", start: DayMath.dayKey(monday, calendar: calendar))
+    }
+
+    private func monthlySummary(_ a: Args) throws -> JSONValue {
+        let month = a["month"]?.stringValue ?? String(DayMath.dayKey(now, calendar: calendar).prefix(7))
+        let parts = month.split(separator: "-")
+        guard month.count == 7, parts.count == 2, parts[0].count == 4, Int(parts[0]) != nil,
+              let m = Int(parts[1]), (1...12).contains(m) else {
+            throw ReadError("month must look like 2026-03.")
+        }
+        return periodSummary("month", start: "\(month)-01")
+    }
+
+    private func periodSummary(_ period: String, start: String) -> JSONValue {
+        guard let summary = list([.periodSummary]).first(where: {
+            $0.payload["period"]?.stringValue == period && $0.payload["start"]?.stringValue == start
+        }) else {
+            return [
+                "period": .string(period), "start": .string(start), "summary": .null,
+                "note": "STANDARD has not synced a summary for this period. The app shares the current and recent weeks and months only.",
+            ]
+        }
+        return ["period": .string(period), "start": .string(start), "summary": out(summary)]
+    }
+
+    // MARK: Helpers
+
+    private struct Args {
+        let values: [String: JSONValue]
+        init(_ values: [String: JSONValue]) { self.values = values }
+        /// Absent and explicit null are treated alike.
+        subscript(key: String) -> JSONValue? {
+            guard let value = values[key], !value.isNull else { return nil }
+            return value
+        }
+    }
+
+    private func out(_ record: BridgeRecord, _ payload: [String: JSONValue]? = nil) -> JSONValue {
+        var result = payload ?? record.payload.objectValue ?? [:]
+        result["id"] = .string(record.id)
+        return .object(result)
+    }
+
+    private func time(_ value: JSONValue?) -> Date? {
+        guard let text = value?.stringValue else { return nil }
+        return ISODate.parse(text, calendar: calendar)
+    }
+
+    /// Full date-time with an explicit offset (`Z` or `±hh:mm`), as the server requires.
+    private func dateTime(_ value: JSONValue?) -> Date? {
+        guard let text = value?.stringValue, text.count > 10, text.contains("T") else { return nil }
+        let zone = text.suffix(6)
+        guard text.hasSuffix("Z") || ((zone.first == "+" || zone.first == "-") && zone.dropFirst(3).first == ":") else { return nil }
+        return ISODate.parse(text, calendar: calendar)
+    }
+
+    private func requireDay(_ value: JSONValue?, _ name: String) throws -> String {
+        guard let text = value?.stringValue, text.count == 10, DayMath.parseDayKey(text, calendar: calendar) != nil else {
+            throw ReadError("\(name) must be a date like 2026-03-01.")
+        }
+        return text
+    }
+
+    private func wallClock(_ dayKey: String, _ minutes: Int) -> Date? {
+        let parts = dayKey.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        var components = DateComponents()
+        components.year = parts[0]
+        components.month = parts[1]
+        components.day = parts[2]
+        components.hour = minutes / 60
+        components.minute = minutes % 60
+        return calendar.date(from: components)
+    }
+
+    private func iso(_ date: Date) -> JSONValue { .string(ISODate.format(date, timeZone: calendar.timeZone)) }
+    private func int(_ value: Int) -> JSONValue { .number(Double(value)) }
+
+    private func strings(_ value: JSONValue?) -> [String] { value?.arrayValue?.compactMap(\.stringValue) ?? [] }
+
+    private func name(_ record: BridgeRecord, _ key: String) -> String {
+        TextSearch.normalize(record.payload[key]?.stringValue ?? "")
+    }
+
+    private func limitOf(_ a: Args, _ fallback: Int, max upper: Int = 200) -> Int {
+        guard let value = a["limit"]?.doubleValue, value != 0 else { return fallback }
+        return min(max(1, Int(value.rounded(.down))), upper)
+    }
+
+    private func daysOf(_ a: Args, _ fallback: Int, max upper: Int = 90) -> Int {
+        guard let value = a["days"]?.doubleValue, value != 0 else { return fallback }
+        return min(max(1, Int(value.rounded(.down))), upper)
+    }
+
+    private func average(_ values: [Double]) -> Double? {
+        values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+    }
+
+    private func rounded(_ value: Double?, _ digits: Int) -> JSONValue {
+        guard let value else { return .null }
+        let factor = pow(10, Double(digits))
+        return .number((value * factor).rounded() / factor)
+    }
+}

@@ -1,0 +1,435 @@
+import Foundation
+
+/// Typed form of every Claude write tool. Both the in-app assistant (after the user's
+/// approval) and the bridge command applier turn tool arguments into a `ToolWrite` and hand
+/// it to the repositories, so validation and semantics live in one tested place.
+/// Semantic checks mirror backend/src/mcp/writes.ts `checkSemantics`.
+public enum ToolWrite: Equatable, Sendable {
+    case createEvent(EventDraft)
+    case updateEvent(EventPatch)
+    case createTask(TaskDraft)
+    case updateTask(TaskPatch)
+    case completeTask(id: String)
+    case createHabit(HabitDraft)
+    case updateHabit(HabitPatch)
+    case createJournalEntry(JournalDraft)
+    case updateJournalEntry(JournalPatch)
+    case addCollectionItem(CollectionItemDraft)
+    case updateCollectionItem(CollectionItemPatch)
+    case createNote(NoteDraft)
+    case updateNote(NotePatch)
+    case createGoal(GoalDraft)
+    case updateGoal(GoalPatch)
+    case setDailyPlan(DailyPlanDraft)
+    case requestDeletion(DeletionRequest)
+
+    /// Entity the write targets (updates, completion, deletion); nil for creates.
+    public var targetID: String? {
+        switch self {
+        case .updateEvent(let p): p.id
+        case .updateTask(let p): p.id
+        case .completeTask(let id): id
+        case .updateHabit(let p): p.id
+        case .updateJournalEntry(let p): p.id
+        case .updateCollectionItem(let p): p.id
+        case .updateNote(let p): p.id
+        case .updateGoal(let p): p.id
+        case .requestDeletion(let r): r.id
+        default: nil
+        }
+    }
+}
+
+public struct ToolWriteError: Error, Equatable, Sendable, CustomStringConvertible {
+    public var message: String
+    public init(_ message: String) { self.message = message }
+    public var description: String { message }
+}
+
+public struct EventDraft: Equatable, Sendable {
+    public enum Destination: String, Sendable { case standard, apple }
+    public var title: String
+    public var start: Date
+    public var end: Date
+    public var isAllDay: Bool
+    public var location: String?
+    public var notes: String?
+    public var destination: Destination
+}
+
+public struct EventPatch: Equatable, Sendable {
+    public var id: String
+    public var title: String?
+    public var start: Date?
+    public var end: Date?
+    public var location: String?
+    public var notes: String?
+}
+
+public struct TaskDraft: Equatable, Sendable {
+    public var title: String
+    public var notes: String?
+    public var dueDate: Date?
+    public var dueHasTime: Bool
+    public var priority: TaskPriority
+    public var estimatedMinutes: Int?
+    public var listName: String?
+    public var tags: [String]
+}
+
+public struct TaskPatch: Equatable, Sendable {
+    public var id: String
+    public var title: String?
+    public var notes: String?
+    /// Outer nil: unchanged. Inner nil: due date removed.
+    public var dueDate: Date??
+    public var dueHasTime: Bool?
+    public var priority: TaskPriority?
+    public var estimatedMinutes: Int?
+    public var scheduledStart: Date?
+    public var tags: [String]?
+}
+
+public struct HabitDraft: Equatable, Sendable {
+    public var name: String
+    public var schedule: HabitSchedule
+    public var routine: HabitRoutine
+    public var category: String?
+}
+
+public struct HabitPatch: Equatable, Sendable {
+    public var id: String
+    public var name: String?
+    public var schedule: HabitSchedule?
+    public var routine: HabitRoutine?
+    public var isArchived: Bool?
+}
+
+public struct JournalDraft: Equatable, Sendable {
+    public var day: Date
+    public var title: String?
+    public var body: String
+    public var mood: Mood?
+    public var gratitude: [String]
+    public var tags: [String]
+}
+
+public struct JournalPatch: Equatable, Sendable {
+    public var id: String
+    public var title: String?
+    public var body: String?
+    public var mood: Mood?
+    public var tags: [String]?
+}
+
+public struct CollectionItemDraft: Equatable, Sendable {
+    public var name: String
+    public var brand: String?
+    public var category: String
+    public var purchaseDate: Date?
+    public var purchasePrice: MoneyAmount?
+    public var rating: Int?
+    public var notes: String?
+    public var isWishlist: Bool
+}
+
+public struct CollectionItemPatch: Equatable, Sendable {
+    public var id: String
+    public var name: String?
+    public var brand: String?
+    public var rating: Int?
+    public var notes: String?
+    public var isWishlist: Bool?
+    public var isFavorite: Bool?
+}
+
+public struct NoteDraft: Equatable, Sendable {
+    public var title: String
+    public var body: String
+    public var kind: KnowledgeKind
+    public var tags: [String]
+}
+
+public struct NotePatch: Equatable, Sendable {
+    public var id: String
+    public var title: String?
+    public var body: String?
+    public var tags: [String]?
+    public var isFavorite: Bool?
+}
+
+public struct GoalDraft: Equatable, Sendable {
+    public var title: String
+    public var details: String?
+    public var horizon: GoalHorizon
+    public var deadline: Date?
+    public var milestones: [String]
+}
+
+public struct GoalPatch: Equatable, Sendable {
+    public var id: String
+    public var title: String?
+    public var details: String?
+    public var deadline: Date?
+    public var progress: Double?
+    public var completeMilestoneID: String?
+}
+
+public struct DailyPlanDraft: Equatable, Sendable {
+    public var day: Date
+    public var blocks: [PlannedBlock]
+    public var notes: String?
+    /// true for update_daily_plan (replaces an existing plan).
+    public var replacesExisting: Bool
+}
+
+public struct DeletionRequest: Equatable, Sendable {
+    public var entityType: String
+    public var id: String
+    public var reason: String?
+}
+
+public enum ToolWriteParser {
+    /// Parses already schema-validated arguments (`ToolArgumentValidator`) and applies the
+    /// semantic checks a schema cannot express. `calendar` carries the user's time zone.
+    public static func parse(toolName: String, arguments: [String: JSONValue], calendar: Calendar) throws -> ToolWrite {
+        let a = Reader(values: arguments, calendar: calendar)
+        switch toolName {
+        case "create_calendar_event":
+            let start = try a.dateTime("start", required: true)!
+            let end = try a.dateTime("end", required: true)!
+            guard end >= start else { throw ToolWriteError("end must not be before start.") }
+            return .createEvent(EventDraft(
+                title: try a.requiredString("title"), start: start, end: end, isAllDay: a.bool("isAllDay") ?? false,
+                location: a.string("location"), notes: a.string("notes"),
+                destination: EventDraft.Destination(rawValue: a.string("destination") ?? "standard") ?? .standard))
+        case "update_calendar_event":
+            let start = try a.dateTime("start"), end = try a.dateTime("end")
+            if let start, let end, end < start { throw ToolWriteError("end must not be before start.") }
+            return .updateEvent(EventPatch(id: try a.requiredString("id"), title: a.string("title"), start: start, end: end,
+                                           location: a.string("location"), notes: a.string("notes")))
+        case "create_task":
+            let due = try a.due("dueDate")
+            return .createTask(TaskDraft(
+                title: try a.requiredString("title"), notes: a.string("notes"), dueDate: due?.date ?? nil,
+                dueHasTime: due?.hasTime ?? false, priority: TaskPriority(name: a.string("priority") ?? "none"),
+                estimatedMinutes: a.int("estimatedMinutes"), listName: a.string("listName"), tags: a.strings("tags") ?? []))
+        case "update_task":
+            let due = try a.due("dueDate")
+            return .updateTask(TaskPatch(
+                id: try a.requiredString("id"), title: a.string("title"), notes: a.string("notes"),
+                dueDate: due.map { $0.date }, dueHasTime: due.map { $0.hasTime },
+                priority: a.string("priority").map(TaskPriority.init(name:)), estimatedMinutes: a.int("estimatedMinutes"),
+                scheduledStart: try a.dateTime("scheduledStart"), tags: a.strings("tags")))
+        case "complete_task":
+            return .completeTask(id: try a.requiredString("id"))
+        case "create_habit":
+            return .createHabit(HabitDraft(
+                name: try a.requiredString("name"), schedule: try a.schedule() ?? .daily,
+                routine: HabitRoutine(rawValue: a.string("routine") ?? "") ?? .anytime, category: a.string("category")))
+        case "update_habit":
+            return .updateHabit(HabitPatch(
+                id: try a.requiredString("id"), name: a.string("name"), schedule: try a.schedule(),
+                routine: a.string("routine").flatMap(HabitRoutine.init(rawValue:)), isArchived: a.bool("isArchived")))
+        case "create_journal_entry":
+            let day = try a.day("day") ?? DayMath.startOfDay(Date(), calendar: calendar)
+            return .createJournalEntry(JournalDraft(
+                day: day, title: a.string("title"), body: try a.requiredString("body"),
+                mood: a.int("mood").flatMap(Mood.init(rawValue:)), gratitude: a.strings("gratitude") ?? [], tags: a.strings("tags") ?? []))
+        case "update_journal_entry":
+            return .updateJournalEntry(JournalPatch(
+                id: try a.requiredString("id"), title: a.string("title"), body: a.string("body"),
+                mood: a.int("mood").flatMap(Mood.init(rawValue:)), tags: a.strings("tags")))
+        case "add_collection_item":
+            var price: MoneyAmount?
+            if let amount = a.double("purchasePrice") {
+                guard let currency = a.string("currency") else { throw ToolWriteError("currency is required with purchasePrice.") }
+                price = MoneyAmount(major: amount, currencyCode: currency.uppercased())
+            }
+            return .addCollectionItem(CollectionItemDraft(
+                name: try a.requiredString("name"), brand: a.string("brand"), category: try a.requiredString("category"),
+                purchaseDate: try a.day("purchaseDate"), purchasePrice: price, rating: a.int("rating"),
+                notes: a.string("notes"), isWishlist: a.bool("isWishlist") ?? false))
+        case "update_collection_item":
+            return .updateCollectionItem(CollectionItemPatch(
+                id: try a.requiredString("id"), name: a.string("name"), brand: a.string("brand"), rating: a.int("rating"),
+                notes: a.string("notes"), isWishlist: a.bool("isWishlist"), isFavorite: a.bool("isFavorite")))
+        case "create_note":
+            return .createNote(NoteDraft(
+                title: try a.requiredString("title"), body: a.string("body") ?? "",
+                kind: KnowledgeKind(rawValue: a.string("kind") ?? "") ?? .note, tags: a.strings("tags") ?? []))
+        case "update_note":
+            return .updateNote(NotePatch(id: try a.requiredString("id"), title: a.string("title"), body: a.string("body"),
+                                         tags: a.strings("tags"), isFavorite: a.bool("isFavorite")))
+        case "create_goal":
+            return .createGoal(GoalDraft(
+                title: try a.requiredString("title"), details: a.string("details"),
+                horizon: GoalHorizon(rawValue: a.string("horizon") ?? "") ?? .short, deadline: try a.day("deadline"),
+                milestones: a.strings("milestones") ?? []))
+        case "update_goal":
+            let progress = a.double("progress")
+            if let progress, !(0...1).contains(progress) { throw ToolWriteError("progress must be between 0 and 1.") }
+            return .updateGoal(GoalPatch(id: try a.requiredString("id"), title: a.string("title"), details: a.string("details"),
+                                         deadline: try a.day("deadline"), progress: progress,
+                                         completeMilestoneID: a.string("completeMilestoneId")))
+        case "create_daily_plan", "update_daily_plan":
+            guard let day = try a.day("date") else { throw ToolWriteError("date is required.") }
+            return .setDailyPlan(DailyPlanDraft(day: day, blocks: try a.blocks(), notes: a.string("notes"),
+                                                replacesExisting: toolName == "update_daily_plan"))
+        case "request_deletion":
+            return .requestDeletion(DeletionRequest(entityType: try a.requiredString("entityType"), id: try a.requiredString("id"),
+                                                    reason: a.string("reason")))
+        default:
+            throw ToolWriteError("\(toolName) is not a write tool.")
+        }
+    }
+
+    private struct Reader {
+        let values: [String: JSONValue]
+        let calendar: Calendar
+
+        func value(_ key: String) -> JSONValue? {
+            guard let v = values[key], !v.isNull else { return nil }
+            return v
+        }
+
+        func string(_ key: String) -> String? {
+            guard let text = value(key)?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            return text
+        }
+
+        func requiredString(_ key: String) throws -> String {
+            guard let text = string(key) else { throw ToolWriteError("\(key) is required.") }
+            return text
+        }
+
+        func bool(_ key: String) -> Bool? { value(key)?.boolValue }
+        func int(_ key: String) -> Int? { value(key)?.intValue }
+        func double(_ key: String) -> Double? { value(key)?.doubleValue }
+        func strings(_ key: String) -> [String]? {
+            value(key)?.arrayValue?.compactMap { $0.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        }
+
+        func dateTime(_ key: String, required: Bool = false) throws -> Date? {
+            guard let raw = value(key) else {
+                if required { throw ToolWriteError("\(key) is required.") }
+                return nil
+            }
+            guard let date = Self.parseDateTime(raw.stringValue, calendar: calendar) else {
+                throw ToolWriteError("\(key) must be an ISO 8601 date-time with a time zone offset.")
+            }
+            return date
+        }
+
+        func day(_ key: String) throws -> Date? {
+            guard let raw = value(key) else { return nil }
+            guard let text = raw.stringValue, text.count == 10, let date = DayMath.parseDayKey(text, calendar: calendar) else {
+                throw ToolWriteError("\(key) must be a date like 2026-03-01.")
+            }
+            return date
+        }
+
+        /// `YYYY-MM-DD` (all-day) or a date-time with offset. Explicit null clears the due date.
+        func due(_ key: String) throws -> (date: Date?, hasTime: Bool)? {
+            guard let raw = values[key] else { return nil }
+            if raw.isNull { return (nil, false) }
+            if let text = raw.stringValue, text.count == 10, let date = DayMath.parseDayKey(text, calendar: calendar) {
+                return (date, false)
+            }
+            if let date = Self.parseDateTime(raw.stringValue, calendar: calendar) { return (date, true) }
+            throw ToolWriteError("\(key) must be YYYY-MM-DD or an ISO 8601 date-time with offset.")
+        }
+
+        func schedule() throws -> HabitSchedule? {
+            guard let object = value("schedule")?.objectValue else { return nil }
+            switch object["type"]?.stringValue {
+            case "daily":
+                return .daily
+            case "weekdays":
+                let days = Set(object["weekdays"]?.arrayValue?.compactMap(\.intValue).filter { (1...7).contains($0) } ?? [])
+                guard !days.isEmpty else { throw ToolWriteError("schedule.weekdays is required when schedule.type is weekdays.") }
+                return .weekdays(days)
+            case "timesPerWeek":
+                guard let n = object["timesPerWeek"]?.intValue, (1...7).contains(n) else {
+                    throw ToolWriteError("schedule.timesPerWeek is required when schedule.type is timesPerWeek.")
+                }
+                return .timesPerWeek(n)
+            default:
+                throw ToolWriteError("schedule.type must be daily, weekdays or timesPerWeek.")
+            }
+        }
+
+        func blocks() throws -> [PlannedBlock] {
+            let raw = value("blocks")?.arrayValue ?? []
+            guard !raw.isEmpty else { throw ToolWriteError("blocks must contain at least one block.") }
+            var blocks: [PlannedBlock] = []
+            for (index, item) in raw.enumerated() {
+                guard let title = item["title"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
+                      let start = Self.parseDateTime(item["start"]?.stringValue, calendar: calendar),
+                      let end = Self.parseDateTime(item["end"]?.stringValue, calendar: calendar), end > start else {
+                    throw ToolWriteError("blocks[\(index)] needs a start before its end (ISO 8601 with offset).")
+                }
+                let kind = TimeBlockKind(rawValue: item["kind"]?.stringValue ?? "") ?? .task
+                let taskID = item["taskId"]?.stringValue.flatMap(UUID.init(uuidString:))
+                blocks.append(PlannedBlock(title: title, interval: DateInterval(start: start, end: end), kind: kind, taskID: taskID))
+            }
+            let sorted = blocks.sorted { $0.interval.start < $1.interval.start }
+            for i in sorted.indices.dropFirst() where sorted[i].interval.start < sorted[i - 1].interval.end {
+                throw ToolWriteError("Plan blocks must not overlap.")
+            }
+            return sorted
+        }
+
+        static func parseDateTime(_ text: String?, calendar: Calendar) -> Date? {
+            guard let text, text.count > 10, text.contains("T") else { return nil }
+            let zone = text.suffix(6)
+            guard text.hasSuffix("Z") || ((zone.first == "+" || zone.first == "-") && zone.dropFirst(3).first == ":") else { return nil }
+            return ISODate.parse(text, calendar: calendar)
+        }
+    }
+}
+
+public extension ToolWrite {
+    /// One-line, human-readable description for approval cards and the activity log.
+    func summary(calendar: Calendar) -> String {
+        let day = Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: calendar.timeZone)
+        let time = Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: calendar.timeZone)
+        switch self {
+        case .createEvent(let e):
+            return "Add “\(e.title)” on \(e.start.formatted(e.isAllDay ? day : time))" + (e.destination == .apple ? " to Apple Calendar" : "")
+        case .updateEvent(let p):
+            return "Change event" + (p.title.map { " to “\($0)”" } ?? "") + (p.start.map { ", starting \($0.formatted(time))" } ?? "")
+        case .createTask(let t):
+            return "Add task “\(t.title)”" + (t.dueDate.map { ", due \($0.formatted(t.dueHasTime ? time : day))" } ?? "")
+        case .updateTask(let p):
+            return "Update task" + (p.title.map { " “\($0)”" } ?? "")
+        case .completeTask:
+            return "Mark task as done"
+        case .createHabit(let h):
+            return "Add habit “\(h.name)” (\(h.schedule.summary.lowercased()))"
+        case .updateHabit(let p):
+            return p.isArchived == true ? "Archive habit" : "Update habit" + (p.name.map { " “\($0)”" } ?? "")
+        case .createJournalEntry(let j):
+            return "Add journal entry for \(j.day.formatted(day))"
+        case .updateJournalEntry:
+            return "Update journal entry"
+        case .addCollectionItem(let i):
+            return (i.isWishlist ? "Add to wishlist: “" : "Add to collection: “") + i.name + "”"
+        case .updateCollectionItem(let p):
+            return "Update collection item" + (p.name.map { " “\($0)”" } ?? "")
+        case .createNote(let n):
+            return "Add \(n.kind.title.lowercased()) “\(n.title)”"
+        case .updateNote(let p):
+            return "Update note" + (p.title.map { " “\($0)”" } ?? "")
+        case .createGoal(let g):
+            return "Add goal “\(g.title)”" + (g.milestones.isEmpty ? "" : " with \(g.milestones.count) milestones")
+        case .updateGoal(let p):
+            if p.completeMilestoneID != nil { return "Complete a goal milestone" }
+            return "Update goal" + (p.progress.map { " to \(Int(($0 * 100).rounded())) %" } ?? "")
+        case .setDailyPlan(let plan):
+            return (plan.replacesExisting ? "Replace plan for " : "Plan ") + plan.day.formatted(day) + " (\(plan.blocks.count) blocks)"
+        case .requestDeletion(let r):
+            return "Delete \(r.entityType.replacingOccurrences(of: "_", with: " "))" + (r.reason.map { " — \($0)" } ?? "")
+        }
+    }
+}

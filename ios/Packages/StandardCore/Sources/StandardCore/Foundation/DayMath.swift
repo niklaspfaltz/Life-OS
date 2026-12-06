@@ -110,9 +110,16 @@ public enum ISODate {
         return try? Date(text, strategy: Date.ISO8601FormatStyle())
     }
 
+    /// `2026-06-10T12:00:00+02:00` (or `…Z` for UTC), whole seconds. Deterministic on every platform.
     public static func format(_ date: Date, timeZone: TimeZone) -> String {
-        var style = Date.ISO8601FormatStyle()
-        style.timeZone = timeZone
-        return date.formatted(style)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        let base = String(format: "%04d-%02d-%02dT%02d:%02d:%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0,
+                          c.hour ?? 0, c.minute ?? 0, c.second ?? 0)
+        let offset = timeZone.secondsFromGMT(for: date)
+        if offset == 0 { return base + "Z" }
+        let magnitude = abs(offset)
+        return base + (offset < 0 ? "-" : "+") + String(format: "%02d:%02d", magnitude / 3600, (magnitude % 3600) / 60)
     }
 }

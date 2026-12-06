@@ -16,7 +16,8 @@ let package = Package(
         ),
         .testTarget(
             name: "StandardCoreTests",
-            dependencies: ["StandardCore"]
+            dependencies: ["StandardCore"],
+            resources: [.copy("Fixtures/read-parity.json")]
         ),
     ]
 )
