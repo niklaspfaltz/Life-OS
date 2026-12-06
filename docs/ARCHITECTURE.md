@@ -45,19 +45,25 @@ clients reach STANDARD while the phone is in someone's pocket.
 docs/                         Architecture, data model, design system, security, plan, log
 shared/tool-catalog.json      Single source of truth for every Claude tool (name, module, access, schema)
 ios/
-  project.yml                 XcodeGen spec → STANDARD.xcodeproj (app + widget extension)
-  Config/                     xcconfig, entitlements, Info.plist templates
-  App/                        App target: entry point, dependency container, root navigation
-  Widgets/                    Widget extension: widgets, Live Activity UI
+  project.yml                 XcodeGen spec → STANDARD.xcodeproj (app + widget extension,
+                              Info.plist keys and entitlements are generated from it)
+  Config/                     Base.xcconfig (team, bundle prefix, App Group, CloudKit, backend URL)
+  App/                        App target: entry point (composition root), notification delegate,
+                              Siri/Shortcuts intents, assets, privacy manifest
+  Widgets/                    Widget extension: 12 widgets, focus Live Activity + Dynamic Island
+  Shared/                     Intents compiled into both targets (widget buttons, focus start/stop)
   Packages/StandardCore/      Pure Swift domain logic. No Apple-only frameworks. Builds and tests on Linux.
   Packages/StandardKit/       Apple-only modules:
      StandardDesign           Design system (tokens, typography, components)
-     StandardData             SwiftData models, repositories, container factory, widget snapshot store
-     StandardIntegrations     EventKit, HealthKit, notifications, Keychain, backend + assistant client
-     StandardIntents          App Intents shared by app and widget extension
-     StandardFeatures         Feature UIs (one folder per module)
+     StandardShared           App Group files (widget snapshot, intent queue, focus state), deep links,
+                              Live Activity attributes; used by the app and the widget extension
+     StandardData             SwiftData models, repositories, container factory, preferences
+     StandardIntegrations     AppModel (composition), EventKit, HealthKit, notifications, Keychain,
+                              WidgetKit/ActivityKit adapters, backend client, assistant, bridge sync
+     StandardFeatures         Feature UIs (one folder per module), settings, onboarding
 backend/                      TypeScript backend (assistant proxy, bridge, MCP, OAuth)
-scripts/                      Tooling (catalog sync, Linux Swift test runner, parse check)
+scripts/                      Tooling (catalog sync, Linux Swift test runner, iOS type/syntax check)
+.github/workflows/ci.yml      CI: StandardCore tests, backend tests, unsigned iOS build on macOS
 ```
 
 ### Why two Swift packages
@@ -75,53 +81,56 @@ SwiftUI, SwiftData, EventKit, HealthKit, WidgetKit, ActivityKit or App Intents.
 ## 3. App layering
 
 ```
-Feature views (SwiftUI)          ── read through view models / @Query, never touch frameworks directly
+Feature views (SwiftUI)          ── read through repositories, write only through repositories
    │
-View models (@Observable)        ── orchestrate repositories + services, map to StandardCore types
+AppModel (@Observable)           ── composition root: store, preferences, services, side effects
    │
-Repositories (protocols)         ── TaskRepository, HabitRepository, JournalRepository, …
-   │                                implemented with SwiftData (SwiftData*Repository)
-Services (protocols)             ── CalendarService (EventKit), HealthService (HealthKit),
-   │                                NotificationService, AssistantService, BridgeSyncService
+Repositories (DataStore)         ── TaskRepository, HabitRepository, JournalRepository, … (concrete
+   │                                @MainActor classes over one SwiftData ModelContext)
+Providers (protocols)            ── CalendarProviding (EventKit), HealthProviding (HealthKit),
+   │                                ReminderScheduling, WidgetReloading, FocusActivityPresenting,
+   │                                SecretStore (Keychain), KeyValueMirror (iCloud key-value)
 StandardCore                     ── pure domain logic used by all layers above
 ```
 
-* **Dependency injection.** `AppEnvironment` (in `App/`) constructs the
-  concrete repositories and services once and injects them through the SwiftUI
-  environment (`.environment(appEnvironment)`). Previews and tests can inject
-  in-memory containers and fake services.
-* **Repositories hide SwiftData/CloudKit.** Feature code depends on protocols.
-  Swapping persistence (e.g. to a custom CloudKit sync engine, see §5.3) does
-  not touch features.
-* **`@Query` is allowed in leaf list views** for live updates; mutations always
-  go through repositories so that side effects (widget snapshot refresh,
-  reminders, Claude bridge upload, audit logging) are applied consistently.
+* **Dependency injection.** `AppLaunch.make()` (in `App/Sources`) builds the
+  `AppModel` once with the Apple adapters and injects it with
+  `.environment(model)`; App Intents get it through `AppDependencyManager`.
+  The protocols have stand-ins (`Providers.swift`) for previews and tests.
+* **Repositories are concrete classes.** They are the only write path and
+  hide SwiftData from features; Apple frameworks are behind the provider
+  protocols, which is where the seams are needed.
+* **Views re-render on a data revision.** Every committed change increments
+  `ChangeCoordinator.revision`; views read it and then query repositories,
+  so side effects (widget snapshot, reminders, Claude mirror, audit log) are
+  applied in one place.
 
 ### 3.1 Change propagation
 
-Every repository mutation calls `ChangeCoordinator.didChange(modules:)`, which:
+Every repository mutation ends with `ChangeCoordinator.commit(_ domains:)`,
+which saves the `ModelContext`, increments `revision` and notifies
+`AppModel.dataDidChange`, which:
 
-1. saves the `ModelContext`,
-2. regenerates the widget snapshot (`WidgetSnapshotStore`) and calls
-   `WidgetCenter.reloadTimelines(ofKind:)` for affected widget kinds,
-3. reschedules local notifications for the changed entity,
-4. marks the module dirty for the Claude bridge (uploaded on the next sync
-   tick if, and only if, the module is authorised for Claude).
-
-The dashboard and lists update automatically through SwiftData observation.
+1. rebuilds the widget snapshot (debounced) and reloads widget timelines,
+2. reschedules local notifications when tasks, habits or events changed,
+3. marks the Claude mirror dirty (uploaded a few seconds later if, and only
+   if, the module is authorised and this device handles Claude's requests).
 
 ## 4. Navigation
 
 `RootView` uses a `TabView` with five tabs: **Home, Planner, Tasks, Journal,
 More**. More is a `NavigationStack` list of: Health, Habits, Collector,
-Knowledge, Goals, Focus, Insights, Assistant, Settings.
+Knowledge, Goals, Focus, Insights, Assistant, Settings (plus Claude requests
+when something waits for approval).
 
-Customisation: the user can choose which four modules occupy the primary tab
-slots after Home (`TabConfiguration` in `StandardCore`, persisted in
-preferences). Every module is reachable through More regardless.
+Customisation: the user can choose which three modules occupy the tab slots
+between Home and More (`TabConfiguration` in `StandardCore`, Settings → Tab
+bar). Every other module is reachable through More.
 
-Deep links (`standard://tasks`, `standard://focus/start`, `standard://journal/new`, …)
-are handled by `DeepLinkRouter` and used by widgets and App Intents.
+Deep links (`standard://tasks/new`, `standard://focus/start?minutes=25`,
+`standard://journal/new`, `standard://claude/requests`, …) are parsed by
+`DeepLink` (StandardShared) and routed by `RootView`; widgets, notifications
+and App Intents use them.
 
 ## 5. Data and synchronisation
 
@@ -165,7 +174,7 @@ Fallback: if the user is not signed into iCloud, the container is created with
 | Apple Health samples | Read live from HealthKit | HealthKit is the store; only today's aggregates are cached in the App Group snapshot for widgets, never synced to iCloud |
 | Preferences (appearance, dashboard layout, tab layout) | `PreferencesStore` (App Group `UserDefaults`, mirrored to `NSUbiquitousKeyValueStore`) | Small, synced key-value data |
 | Claude permissions | `PreferencesStore` + backend | Security-relevant; synced to the backend so it can enforce them |
-| Backend session tokens | Keychain (shared access group) | Secrets |
+| Backend session token | Keychain (this device only, not synced) | Secret; the widget extension never needs it |
 
 ### 5.4 Widgets and the App Group
 
@@ -177,6 +186,11 @@ Fallback: if the user is not signed into iCloud, the container is created with
   the snapshot. The app drains the queue into SwiftData on launch and whenever
   it becomes active (`IntentActionProcessor`), which then syncs via CloudKit.
   This avoids two processes mirroring the same CloudKit store.
+* When an intent runs in the app's process (focus start/stop are
+  `LiveActivityIntent`s, so they always do), `WidgetActionSink.drainNow`
+  applies the queue immediately, which also starts or ends the Live Activity.
+  A task completed or habit checked in a widget reaches the database (and
+  its reminders are cancelled) the next time the app becomes active.
 
 ## 6. Claude integration
 
@@ -238,6 +252,14 @@ through a **controlled bridge**, not a second independent database:
   inside STANDARD; nothing is deleted on the server's say-so.
 * **Calendar writes to external (Apple) calendars** always arrive as proposals
   that the user confirms in the app.
+* **One device answers.** Uploading the mirror and applying commands runs only
+  on the device where "This device answers Claude" is on (Settings → Claude →
+  Claude apps; set when the user turns external access on). The result reaches
+  the user's other devices through iCloud. Two devices answering at once could
+  apply the same command twice, so the switch is per device and not synced.
+* **No push yet.** The device picks up commands when the app launches, becomes
+  active, or after a local change; a command can therefore wait until the user
+  opens STANDARD. Silent push from the backend is a planned improvement.
 
 Wire contract, payload shapes per kind and ack semantics: [`BRIDGE.md`](BRIDGE.md).
 Reads are answered from the mirror: health questions from app-computed
@@ -250,7 +272,8 @@ The MCP server uses the official TypeScript SDK with Streamable HTTP transport
 connection may use right now).
 Authentication is OAuth 2.1 with PKCE (S256), dynamic client registration and
 protected-resource metadata. The user approves a client on a consent page by
-entering a short-lived pairing code generated in STANDARD → Settings → Claude.
+entering a short-lived pairing code generated in STANDARD → Settings → Claude →
+Claude apps.
 
 ## 7. Backend
 
@@ -278,7 +301,8 @@ backend/src
 | Layer | How |
 |---|---|
 | StandardCore | XCTest, runs on Linux in Docker (`scripts/test-core.sh`) and in Xcode |
-| StandardKit / App | XCTest + in-memory `ModelContainer` (run in Xcode on macOS) |
-| Swift syntax of all files | `scripts/parse-check.sh` (swiftc -parse in Docker) |
+| StandardKit (non-UI) | `scripts/check-ios.sh`: type-checks every StandardKit file that does not import an Apple-only framework against Linux shims of SwiftData/SwiftUI/Observation (Docker) |
+| All Swift files | `scripts/check-ios.sh`: `swiftc -parse` syntax check of everything under `ios/` |
+| App, widgets, UI | CI job `ios` (`.github/workflows/ci.yml`): XcodeGen + unsigned `xcodebuild` for the Simulator on macOS. No UI tests yet |
 | Backend | Vitest: permissions, OAuth + PKCE flow, MCP tool authorisation, deletions, bridge, encryption, assistant loop with a fake Anthropic client |
 | Catalog drift | Backend test asserts the Swift resource copy equals `shared/tool-catalog.json` |

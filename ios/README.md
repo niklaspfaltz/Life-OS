@@ -1,0 +1,84 @@
+# STANDARD — iOS app
+
+iPhone app (iPad runs it too), widget extension and the two Swift packages.
+Requirements: macOS with Xcode 16 or later (iOS 18 SDK), an Apple Developer
+account for iCloud, HealthKit, Sign in with Apple and App Groups, and
+[XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+## 1. Configure
+
+```sh
+cd ios
+cp Config/Local.xcconfig.example Config/Local.xcconfig   # git-ignored
+```
+
+In `Config/Local.xcconfig` set:
+
+| Setting | Meaning |
+|---|---|
+| `DEVELOPMENT_TEAM` | Your team ID (Xcode → Settings → Accounts) |
+| `STANDARD_BUNDLE_PREFIX` | A reverse-DNS prefix you own, e.g. `com.yourname` |
+| `STANDARD_BACKEND_URL` | Optional. The STANDARD backend for Claude features. xcconfig treats `//` as a comment, so write `https:/$()/standard.example.com`. Empty = Claude off, everything else works |
+
+Everything else follows the prefix:
+
+| Derived | Value |
+|---|---|
+| App bundle ID | `<prefix>.standard` |
+| Widget extension | `<prefix>.standard.widgets` |
+| App Group | `group.<prefix>.standard` |
+| iCloud container | `iCloud.<prefix>.standard` |
+
+## 2. Generate and build
+
+```sh
+brew install xcodegen
+xcodegen generate
+open STANDARD.xcodeproj
+```
+
+Choose the **STANDARD** scheme and a device or simulator. With automatic
+signing Xcode registers the bundle IDs, the App Group and the iCloud
+container. If it does not, create them in the developer portal and enable for
+the app ID: App Groups, iCloud (CloudKit), HealthKit, Sign in with Apple,
+Push Notifications (CloudKit sync uses silent pushes). The widget extension
+needs only the App Group.
+
+The project file is generated: change `project.yml`, not the `.xcodeproj`.
+
+## 3. Things to know
+
+* **iCloud sync** needs an iCloud account on the device. Without one, or with
+  Settings → Sync off, data stays on the device (`StorageMode.local`). Turning
+  sync on or off takes effect after a restart. Before the first App Store
+  release, deploy the CloudKit schema to production in the CloudKit console.
+* **App icon**: `App/Resources/Assets.xcassets/AppIcon.appiconset` has no
+  image yet; add a 1024×1024 icon before distributing.
+* **Claude**: run the backend (`backend/README.md`). In the Simulator a
+  debug build offers "Developer sign-in" against a backend started with
+  `DEV_AUTH=1`; real devices use Sign in with Apple, which needs
+  `APPLE_BUNDLE_ID` on the backend set to the app bundle ID.
+* **Widgets** read a snapshot the app writes after each change. Buttons in
+  widgets apply their change in the app the next time it becomes active
+  (focus start/stop applies at once).
+
+## 4. Layout
+
+```
+project.yml            XcodeGen spec (targets, Info.plist keys, entitlements)
+Config/                Base.xcconfig, Local.xcconfig.example
+App/Sources            Entry point (AppLaunch composes AppModel), notification delegate
+App/Intents            Siri / Shortcuts actions
+App/Resources          Asset catalog, PrivacyInfo.xcprivacy
+Shared/Intents         Widget and Live Activity intents (app + extension)
+Widgets/Sources        Widgets, focus Live Activity, timeline provider
+Packages/StandardCore  Domain logic, Linux-testable
+Packages/StandardKit   Design, Shared, Data, Integrations, Features
+```
+
+## 5. Checks without a Mac
+
+`../scripts/test-core.sh` runs the StandardCore tests and
+`../scripts/check-ios.sh` type-checks the non-UI StandardKit code and
+syntax-checks every Swift file, both in Docker (`swift:latest`). The CI
+workflow (`.github/workflows/ci.yml`) also builds the app unsigned on macOS.

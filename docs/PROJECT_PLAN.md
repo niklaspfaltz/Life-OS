@@ -1,11 +1,14 @@
 # STANDARD — Project Plan
 
-Status legend: ✅ done & verified (tests) · 🟡 implemented, not yet verified on device/Xcode · ⏳ not implemented yet
+Status legend: ✅ done & verified (tests or compiler) · 🟡 implemented, not yet
+verified in Xcode / on a device · ⏳ not implemented yet
 
-Verification note: development so far happened in a Linux cloud environment
-without Xcode. `StandardCore` and the backend are compiled and tested there.
-All other Swift code is syntax-checked (`swiftc -parse`) but has **not** been
-type-checked or run until it is built in Xcode on macOS.
+Verification note: development happened in a Linux cloud environment without
+Xcode. `StandardCore` and the backend are compiled and tested there. The
+non-UI part of `StandardKit` (data layer, Claude services, bridge sync) is
+type-checked against Linux shims. SwiftUI, EventKit, HealthKit, WidgetKit,
+ActivityKit and App Intents code is only syntax-checked here; the CI job `ios`
+builds it with Xcode on macOS. Nothing has run on a simulator or device yet.
 
 ## Phase 0 — Inspection & planning
 | Item | Status |
@@ -16,53 +19,60 @@ type-checked or run until it is built in Xcode on macOS.
 ## Phase 1 — Foundation
 | Item | Status |
 |---|---|
-| XcodeGen project (app + widget extension, entitlements, App Group, iCloud) | ⏳ |
-| App entry, dependency container, tab navigation, deep links | ⏳ |
-| Design system | ⏳ |
-| Preferences / theme management | ⏳ |
-| SwiftData schema + repositories | ⏳ |
-| StandardCore domain package + tests | ✅ |
+| XcodeGen project (app + widget extension, entitlements, App Group, iCloud, privacy manifest) | 🟡 |
+| App entry, composition root, tab navigation, deep links, onboarding | 🟡 |
+| Design system | 🟡 |
+| Preferences / theme management (synced cosmetic prefs via iCloud KV) | ✅ type-checked · 🟡 UI |
+| SwiftData schema + repositories + change coordinator | ✅ type-checked |
+| StandardCore domain package + tests | ✅ (97 tests) |
 
 ## Phase 2 — Core productivity
 | Item | Status |
 |---|---|
-| Home dashboard (customisable sections) | ⏳ |
-| Planner: day / week / month / agenda, event editor | ⏳ |
-| Time blocking, conflict detection, free time, plan suggestion, reschedule | ✅ logic · ⏳ UI |
-| Tasks: lists, views, subtasks, recurrence, search/filter/sort | ✅ logic · ⏳ UI |
-| Habits: schedules, streaks, history, routines | ✅ logic · ⏳ UI |
+| Home dashboard (customisable sections) | 🟡 |
+| Planner: day timeline, week strip, event + time-block editors, Plan my day | 🟡 |
+| Time blocking, conflict detection, free time, plan suggestion, reschedule | ✅ logic · 🟡 UI |
+| Tasks: lists, views, subtasks, recurrence, search/filter/sort | ✅ logic · 🟡 UI |
+| Habits: schedules, streaks, history, routines | ✅ logic · 🟡 UI |
 
 ## Phase 3 — Personal modules
 | Item | Status |
 |---|---|
-| Journal (mood, gratitude, photos, tags, search, calendar browsing, lock) | ⏳ |
-| Collector (categories, items, photos, grid/list, wishlist, stats) | ✅ stats · ⏳ UI |
-| Knowledge (notes, kinds, tags, links, favorites) | ⏳ |
-| Goals (milestones, progress, check-ins, linked tasks) | ⏳ |
-| Focus (timer, pomodoro, history, categories) | ✅ state machine · ⏳ UI |
+| Journal (mood, gratitude, photos, tags, search) | 🟡 |
+| Journal app lock (Face ID) | ⏳ |
+| Collector (categories, items, photos, grid/list, wishlist, stats) | ✅ stats · 🟡 UI |
+| Knowledge (notes, kinds, tags, favorites) | 🟡 |
+| Goals (milestones, progress modes, linked tasks, pace) | ✅ logic · 🟡 UI |
+| Focus (timer, pomodoro, history, categories) | ✅ state machine · 🟡 UI |
+| Insights (week / month) | ✅ logic · 🟡 UI |
 
 ## Phase 4 — Apple integrations
 | Item | Status |
 |---|---|
-| EventKit calendars (read, create, edit with confirmation, calendar selection) | ⏳ |
+| EventKit calendars (read, create, edit one occurrence with confirmation, hide calendars, default calendar) | 🟡 |
 | EventKit reminders (optional display) | ⏳ |
-| HealthKit (sleep, steps, heart rate, workouts) | ✅ sleep maths · ⏳ integration |
-| CloudKit via SwiftData | ⏳ (needs Apple developer team + container) |
-| Notifications (task/habit reminders, focus end) | ⏳ |
+| HealthKit (sleep, steps, distance, energy, heart rate, workouts; read only) | ✅ sleep maths · 🟡 integration |
+| CloudKit via SwiftData (local fallback, account status in Settings) | 🟡 (needs team + container) |
+| Notifications (task, event, habit, routine reminders, focus phase end, Claude requests) | 🟡 |
+| Data export (JSON) and delete-all with confirmation | 🟡 |
 
-## Phase 5 — Widgets
+## Phase 5 — Widgets & intents
 | Item | Status |
 |---|---|
-| 10 Home Screen widgets, Lock Screen accessories | ⏳ |
-| Interactive intents (complete task, check habit, start focus) | ⏳ |
-| Focus Live Activity + Dynamic Island | ⏳ |
+| 11 Home Screen widgets + Lock Screen widget (inline, rectangular, circular) | 🟡 |
+| Interactive intents (complete task, check habit, start/stop focus) | 🟡 |
+| Focus Live Activity + Dynamic Island | 🟡 |
+| Siri / Shortcuts (add task, start/stop focus, plan my day, journal, assistant) | 🟡 |
 
 ## Phase 6 — Claude in STANDARD
 | Item | Status |
 |---|---|
 | Backend assistant endpoint (Anthropic SDK, manual tool loop) | ✅ (tested with a fake model client; no live API call made) |
-| In-app assistant UI, local tool execution, approvals, audit | ⏳ |
-| Permissions UI | ⏳ |
+| Assistant service (on-device tool execution, approvals, audit) | ✅ type-checked |
+| Assistant UI, proposal cards, Claude requests screen | 🟡 |
+| Permissions UI (per module, separate health consent, journal confirmation, auto-apply) | 🟡 |
+| Activity log (device + server) | 🟡 |
+| Sign in with Apple; debug-only developer sign-in | 🟡 |
 
 ## Phase 7 — External MCP
 | Item | Status |
@@ -71,24 +81,31 @@ type-checked or run until it is built in Xcode on macOS.
 | OAuth 2.1 + PKCE + DCR + pairing-code consent | ✅ (tested) |
 | Scoped permissions, audit log, pending deletions | ✅ (tested) |
 | Bridge wire contract (Swift ↔ TS, docs/BRIDGE.md) | ✅ (tested on both sides) |
-| App bridge sync (mirror upload, command apply) | ⏳ |
+| App bridge sync (mirror upload, command apply, acks) | ✅ type-checked |
+| Claude apps screen (pairing code, connected apps, revoke, disconnect all) | 🟡 |
+| Silent push so commands are applied without opening the app | ⏳ |
 | Backend Docker image | ✅ runtime stage verified · build stage not run here (no npm access inside docker build) |
 
 ## Phase 8 — Quality
 | Item | Status |
 |---|---|
-| Accessibility pass on device | ⏳ |
+| CI (StandardCore tests, backend tests, unsigned iOS build) | 🟡 (workflow added; results pending) |
+| Accessibility pass on device (VoiceOver, Dynamic Type) | ⏳ |
 | Performance profiling (Instruments) | ⏳ |
 | UI tests | ⏳ |
 | App Attest for backend | ⏳ |
+| App icon artwork | ⏳ |
 
 ## Next recommended steps
 
-1. On a Mac: `brew install xcodegen && cd ios && xcodegen generate`, set the
-   development team and bundle prefix in `ios/Config/Base.xcconfig`, build,
-   and fix any compile errors (the Swift UI layer has never been type-checked).
-2. Run the app on a device; enable iCloud + HealthKit capabilities in the
-   developer portal; verify CloudKit sync between two devices.
+1. Fix whatever the CI `ios` job reports, then on a Mac:
+   `cp ios/Config/Local.xcconfig.example ios/Config/Local.xcconfig`, set team
+   and bundle prefix, `cd ios && xcodegen generate`, run on a device
+   (details in `ios/README.md`).
+2. Walk through every screen on a device; verify CloudKit sync between two
+   devices, Apple Calendar edits, Health reads, widgets and the Live Activity.
 3. Deploy the backend (see `backend/README.md`), set `ANTHROPIC_API_KEY`,
-   `DATA_ENCRYPTION_KEY`, `APPLE_BUNDLE_ID`, `PUBLIC_BASE_URL`.
-4. Connect Claude Desktop / claude.ai to `<PUBLIC_BASE_URL>/mcp`.
+   `DATA_ENCRYPTION_KEY`, `APPLE_BUNDLE_ID`, `PUBLIC_BASE_URL`, and put the
+   URL in `STANDARD_BACKEND_URL`.
+4. Connect Claude to `<PUBLIC_BASE_URL>/mcp` with a pairing code from
+   Settings → Claude → Claude apps.

@@ -61,3 +61,36 @@
   Docker runtime stage verified (healthy, OAuth metadata, dev sign-in
   disabled in production). `npm ci` cannot reach the registry from inside
   `docker build` in this sandbox, so the build stage was not executed here.
+
+### StandardKit (data layer, services)
+* SwiftData schema (versioned), concrete `@MainActor` repositories over one
+  `ModelContext`, `ChangeCoordinator` (single write path, `revision` for
+  re-rendering), preferences in App Group `UserDefaults` with cosmetic keys
+  mirrored to iCloud key-value storage.
+* `AppModel` as composition root; providers behind protocols with stand-ins.
+* Claude: `ClaudeToolRunner` (authorizer → validator → read engine / write
+  applier → audit log), `AssistantService` (server conversation, on-device
+  tools, approvals), `BridgeSyncService` (permission push, command apply,
+  hashed incremental mirror upload, acks).
+* New tool: `scripts/check-ios.sh` type-checks every StandardKit file that
+  imports no Apple-only framework against small Linux shims (Docker), then
+  syntax-checks all Swift under `ios/`. Files marked `// typecheck: apple-only`
+  are excluded from the type-check.
+
+### Apple adapters, UI, app target
+* Adapters: EventKit (full access, one-occurrence edits, refuses read-only
+  calendars), HealthKit (read only), notifications (budgeted to 60 pending
+  requests over 7 days), Keychain, iCloud key-value, WidgetKit, ActivityKit,
+  CloudKit account status.
+* Screens for every module plus Settings (profile, tab bar, planner hours,
+  calendars, notifications, Health, Claude access with separate health
+  consent and journal confirmation, Claude apps pairing/revocation, activity
+  log, account, iCloud, JSON export, delete all) and onboarding.
+* App target via XcodeGen, widget extension with 12 widgets and the focus
+  Live Activity, widget/Live Activity intents, Siri/Shortcuts actions.
+* Fixed while reviewing: reminders for STANDARD events with a reminder time
+  were never scheduled (now part of `ReminderScheduling.reschedule`).
+* Not possible here: building XcodeGen or the app (no macOS; running a
+  downloaded build tool was not permitted). Added `.github/workflows/ci.yml`,
+  whose macOS job generates the project and builds it unsigned for the
+  Simulator; its results are the first compiler verification of the UI.
