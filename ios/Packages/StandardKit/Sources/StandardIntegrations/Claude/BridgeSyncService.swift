@@ -24,6 +24,9 @@ public final class BridgeSyncService {
     @ObservationIgnored private let stateURL: URL
     @ObservationIgnored private var state: MirrorState
     @ObservationIgnored private var debounce: Task<Void, Never>?
+    /// Asks the system for an APNs token (the app target calls registerForRemoteNotifications).
+    @ObservationIgnored public var requestDeviceToken: (() -> Void)?
+    @ObservationIgnored private var deviceToken: (token: String, environment: String)?
 
     /// Records per mirror request (the server accepts 5000).
     static let batchSize = 2000
@@ -33,6 +36,8 @@ public final class BridgeSyncService {
         var hashes: [String: String] = [:]
         var lastFullSync: Date?
         var pushedPermissions: ClaudePermissions?
+        /// APNs token the server has for this device (nil: none registered).
+        var registeredPushToken: String?
     }
 
     public init(backend: BackendClient, runner: ClaudeToolRunner, store: DataStore, preferences: PreferencesStore,
@@ -73,7 +78,11 @@ public final class BridgeSyncService {
     /// Pushes permissions, applies open commands, then uploads the mirror.
     /// A full sync replaces every allowed module on the server (launch, or after permission changes).
     public func sync(full: Bool = false) async {
-        guard isActive, !isSyncing else { return }
+        guard !isSyncing else { return }
+        guard isActive else {
+            await updatePushRegistration()
+            return
+        }
         isSyncing = true
         defer { isSyncing = false }
         do {
@@ -86,6 +95,53 @@ public final class BridgeSyncService {
             lastError = nil
         } catch {
             lastError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+        await updatePushRegistration()
+    }
+
+    /// A push said commands are waiting: sync once any sync already running has finished
+    /// (the system gives a background launch about 30 seconds).
+    public func syncAfterPush() async {
+        let deadline = Date().addingTimeInterval(20)
+        while isSyncing, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        await sync()
+    }
+
+    // MARK: Push
+
+    /// The system delivered the APNs token. `environment` is "development" for builds run
+    /// from Xcode and "production" otherwise.
+    public func didReceiveDeviceToken(_ token: Data, environment: String) async {
+        deviceToken = (token.map { String(format: "%02x", $0) }.joined(), environment)
+        await updatePushRegistration()
+    }
+
+    /// Only the device that answers Claude has its token on the server; any other state removes it.
+    private func updatePushRegistration() async {
+        guard backend.isConfigured, backend.currentSession != nil else { return }
+        if isActive {
+            guard let deviceToken else {
+                requestDeviceToken?()
+                return
+            }
+            guard state.registeredPushToken != deviceToken.token else { return }
+            do {
+                try await backend.registerPushToken(deviceToken.token, environment: deviceToken.environment)
+                state.registeredPushToken = deviceToken.token
+                save()
+            } catch {
+                // Not fatal: commands still arrive when the app opens. Retried at the next sync.
+            }
+        } else if state.registeredPushToken != nil {
+            do {
+                try await backend.removePushToken()
+                state.registeredPushToken = nil
+                save()
+            } catch {
+                // Retried at the next sync.
+            }
         }
     }
 
@@ -113,9 +169,10 @@ public final class BridgeSyncService {
     public func disconnectAll() async throws {
         try await backend.disconnectExternalClients()
         preferences.claudePermissions.externalAccessEnabled = false
-        state = MirrorState(pushedPermissions: preferences.claudePermissions)
+        state = MirrorState(pushedPermissions: preferences.claudePermissions, registeredPushToken: state.registeredPushToken)
         awaiting = []
         save()
+        await updatePushRegistration()
         await refreshStatus()
     }
 

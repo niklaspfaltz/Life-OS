@@ -88,8 +88,10 @@ Settings → Claude → Activity.
 * Rate limiting is in-process (single instance). Use a shared store if scaled out.
 * Mirror encryption uses a single server key without rotation tooling;
   per-user key wrapping would limit blast radius further.
-* No silent push: queued MCP commands are applied when the app is opened or
-  refreshes in the background, so external writes can take a while to land.
+* Background pushes are best effort: iOS may defer them (Low Power Mode) and
+  does not deliver them to a force-quit app; commands then wait until the app
+  opens. The push carries no data, only a marker; the APNs device token is
+  stored encrypted and only for the device that answers Claude.
 * Server-side refusal fallback is enabled for the in-app assistant
   (`fallbacks: "default"`): if the primary model declines, the API may answer
   with its fallback model; the response reports which model answered.

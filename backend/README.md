@@ -44,6 +44,13 @@ each one. Required:
 | `APPLE_BUNDLE_ID` | The app's bundle id. It is the audience checked on Sign in with Apple tokens. Required in production. |
 | `ANTHROPIC_API_KEY` | Enables the in-app assistant. Without it `/v1/assistant` answers `503` and everything else works. |
 
+Optional:
+
+| Variable | Purpose |
+|---|---|
+| `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY` | An APNs auth key (Apple Developer → Keys → Apple Push Notifications service). With it the server wakes the device that answers Claude with a background push when a Claude app queues a change. `APNS_PRIVATE_KEY` is the `.p8` file's contents (newlines as `\n`) or its base64. Set all three or none. |
+| `APNS_TOPIC` | Push topic, defaults to `APPLE_BUNDLE_ID`. |
+
 The assistant defaults to `ANTHROPIC_MODEL=claude-opus-5-5` with adaptive thinking
 and `ASSISTANT_EFFORT=medium`. Requests opt into the server-side refusal fallback
 (`fallbacks: "default"`). If the primary model declines a request, the API may
@@ -117,6 +124,6 @@ Each of these is covered by tests in `test/`:
   journal data are mirrored only when explicitly authorised.
 - The audit log records tool names and outcomes, never content.
 
-Known limitations: there is no silent push yet, so the app applies queued commands
-when it is opened or refreshes in the background. There is a single encryption key
-with no rotation tooling, and no App Attest.
+Known limitations: background pushes are best effort (iOS may defer them), so a
+command can still wait until the app opens. There is a single encryption key with
+no rotation tooling, and no App Attest.

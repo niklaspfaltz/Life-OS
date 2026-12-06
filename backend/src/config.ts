@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalisePrivateKey, type ApnsConfig } from './push/notifier.js';
 
 /** All configuration comes from environment variables. See `.env.example`. */
 
@@ -26,9 +27,16 @@ const schema = z.object({
   /** Number of reverse proxies in front of the server (Express "trust proxy"). */
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   TOOL_CATALOG_PATH: z.string().min(1).optional(),
+  /** APNs auth key (Apple Developer → Keys, with Apple Push Notifications service). All three or none. */
+  APNS_KEY_ID: z.string().min(1).optional(),
+  APNS_TEAM_ID: z.string().min(1).optional(),
+  /** Contents of the .p8 file: PEM (newlines may be written as \n) or base64 of the file. */
+  APNS_PRIVATE_KEY: z.string().min(1).optional(),
+  /** Push topic; defaults to APPLE_BUNDLE_ID. */
+  APNS_TOPIC: z.string().min(1).optional(),
 });
 
-export type Config = z.infer<typeof schema> & { publicBaseUrl: URL; mcpUrl: URL; devAuth: boolean };
+export type Config = z.infer<typeof schema> & { publicBaseUrl: URL; mcpUrl: URL; devAuth: boolean; apns: ApnsConfig | null };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.safeParse(env);
@@ -48,5 +56,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     publicBaseUrl,
     mcpUrl: new URL('/mcp', publicBaseUrl),
     devAuth: config.DEV_AUTH === '1',
+    apns: apnsConfig(config),
   };
+}
+
+function apnsConfig(config: z.infer<typeof schema>): ApnsConfig | null {
+  const parts = [config.APNS_KEY_ID, config.APNS_TEAM_ID, config.APNS_PRIVATE_KEY];
+  if (parts.every((part) => part === undefined)) return null;
+  if (parts.some((part) => part === undefined)) throw new Error('Set APNS_KEY_ID, APNS_TEAM_ID and APNS_PRIVATE_KEY together, or none of them.');
+  const topic = config.APNS_TOPIC ?? config.APPLE_BUNDLE_ID;
+  if (!topic) throw new Error('Push needs APNS_TOPIC or APPLE_BUNDLE_ID (the app bundle identifier).');
+  return { keyId: config.APNS_KEY_ID!, teamId: config.APNS_TEAM_ID!, privateKeyPem: normalisePrivateKey(config.APNS_PRIVATE_KEY!), topic };
 }

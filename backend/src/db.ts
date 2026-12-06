@@ -127,6 +127,14 @@ const MIGRATIONS: string[] = [
     state_sealed TEXT NOT NULL
   );
   `,
+  `
+  CREATE TABLE push_tokens (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    token_sealed TEXT NOT NULL,
+    environment TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export type DB = DatabaseSync;

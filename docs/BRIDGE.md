@@ -132,7 +132,8 @@ before it applies anything.
 
 | Route | Purpose |
 |---|---|
-| `GET /v1/bridge/status` | `mirrorSyncedAt`, `commandsPulledAt`, `mirroredRecords` per module, `openCommands`, `connectedClients` |
+| `GET /v1/bridge/status` | `mirrorSyncedAt`, `commandsPulledAt`, `mirroredRecords` per module, `openCommands`, `connectedClients`, `pushEnabled` (APNs configured), `pushRegistered` (a device token is stored) |
+| `PUT /v1/bridge/push-token`, `DELETE /v1/bridge/push-token` | `{ "token": "<hex>", "environment": "development" \| "production" }`: the APNs token of the device that answers Claude. When a command is queued the server sends it one background push (`content-available`, payload `{"standard":"commands"}`), debounced per user |
 | `POST /v1/bridge/pairing-code` | A single-use 8-character code (`ABCD-EFGH`), valid for 10 minutes, for the OAuth consent page |
 | `GET /v1/bridge/clients`, `DELETE /v1/bridge/clients/:grantId` | List or revoke connected MCP clients |
 | `GET /v1/bridge/audit` | Audit entries (tool, module, outcome; never content) and recent commands |

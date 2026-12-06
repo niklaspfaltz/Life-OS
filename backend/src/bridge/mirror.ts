@@ -33,6 +33,9 @@ export function mayMirror(permissions: ClaudePermissions, module: AIModule): boo
 }
 
 export class Mirror {
+  /** Called after a command was queued (wakes the answering device; see PushNotifier). */
+  onEnqueue: ((userId: string) => void) | null = null;
+
   constructor(readonly db: DB, readonly sealer: Sealer, readonly now: () => number = Date.now) {}
 
   private aad(userId: string, kind: string, id: string): string {
@@ -160,6 +163,7 @@ export class Mirror {
       )
       .run(id, userId, input.toolName, input.module, input.access, this.sealer.sealJSON(input.arguments, `command:${userId}:${id}`),
         input.assignedEntityID, input.targetKind, input.clientName, createdAt, input.status);
+    this.onEnqueue?.(userId);
     return {
       id, toolName: input.toolName, module: input.module, access: input.access, arguments: input.arguments,
       assignedEntityID: input.assignedEntityID, clientName: input.clientName, createdAt: new Date(createdAt).toISOString(), status: input.status,

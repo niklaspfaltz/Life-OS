@@ -257,9 +257,14 @@ through a **controlled bridge**, not a second independent database:
   Claude apps; set when the user turns external access on). The result reaches
   the user's other devices through iCloud. Two devices answering at once could
   apply the same command twice, so the switch is per device and not synced.
-* **No push yet.** The device picks up commands when the app launches, becomes
-  active, or after a local change; a command can therefore wait until the user
-  opens STANDARD. Silent push from the backend is a planned improvement.
+* **Background push.** When a Claude app queues a command, the backend sends a
+  background push (no alert, no content) to the answering device, at most one
+  per burst of commands. The app wakes, syncs and, for changes that need
+  approval, posts its own local notification. Only the answering device
+  registers its APNs token; turning the role or external access off removes it.
+  Without APNs settings on the server, or when iOS defers the push (Low Power
+  Mode, app force-quit), commands are picked up when STANDARD next becomes
+  active.
 
 Wire contract, payload shapes per kind and ack semantics: [`BRIDGE.md`](BRIDGE.md).
 Reads are answered from the mirror: health questions from app-computed

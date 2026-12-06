@@ -18,6 +18,9 @@ struct STANDARDApp: App {
         if case .ready(let model) = launch {
             AppDependencyManager.shared.add(dependency: model)
             WidgetActionSink.drainNow = { [weak model] in model?.applyWidgetActions() }
+            // Background pushes can launch the app without a window, so the delegate gets the model here.
+            AppDelegate.model = model
+            model.bridge.requestDeviceToken = { UIApplication.shared.registerForRemoteNotifications() }
         }
         _launch = State(initialValue: launch)
     }
@@ -29,7 +32,7 @@ struct STANDARDApp: App {
                 RootView()
                     .environment(model)
                     .onOpenURL { model.open($0) }
-                    .onAppear { delegate.attach(model) }
+                    .onAppear { delegate.deliverPendingLink() }
             case .failed(let message):
                 LaunchErrorView(message: message)
             }

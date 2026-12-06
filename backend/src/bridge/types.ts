@@ -82,3 +82,9 @@ export const bridgeAckSchema = z.object({
     )
     .max(500),
 });
+
+/** APNs device token (hex) of the device that answers Claude requests. */
+export const pushTokenSchema = z.object({
+  token: z.string().regex(/^[0-9a-fA-F]{64,200}$/),
+  environment: z.enum(['development', 'production']),
+});

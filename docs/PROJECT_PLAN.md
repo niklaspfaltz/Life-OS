@@ -43,7 +43,7 @@ widgets or Live Activity at runtime.
 | Item | Status |
 |---|---|
 | Journal (mood, gratitude, photos, tags, search) | 🟡 |
-| Journal app lock (Face ID) | ⏳ |
+| Journal app lock (Face ID / passcode, locks in background, guards export) | 🟡 |
 | Collector (categories, items, photos, grid/list, wishlist, stats) | ✅ stats · 🟡 UI |
 | Knowledge (notes, kinds, tags, favorites) | 🟡 |
 | Goals (milestones, progress modes, linked tasks, pace) | ✅ logic · 🟡 UI |
@@ -54,7 +54,7 @@ widgets or Live Activity at runtime.
 | Item | Status |
 |---|---|
 | EventKit calendars (read, create, edit one occurrence with confirmation, hide calendars, default calendar) | 🟡 |
-| EventKit reminders (optional display) | ⏳ |
+| Apple Reminders in the planner (optional, read only) | 🟡 |
 | HealthKit (sleep, steps, distance, energy, heart rate, workouts; read only) | ✅ sleep maths · 🟡 integration |
 | CloudKit via SwiftData (local fallback, account status in Settings) | 🟡 (needs team + container) |
 | Notifications (task, event, habit, routine reminders, focus phase end, Claude requests) | 🟡 |
@@ -87,7 +87,7 @@ widgets or Live Activity at runtime.
 | Bridge wire contract (Swift ↔ TS, docs/BRIDGE.md) | ✅ (tested on both sides) |
 | App bridge sync (mirror upload, command apply, acks) | ✅ type-checked |
 | Claude apps screen (pairing code, connected apps, revoke, disconnect all) | 🟡 |
-| Silent push so commands are applied without opening the app | ⏳ |
+| Background push so commands are applied without opening the app (APNs, debounced, token only for the answering device) | ✅ backend (tested) · 🟡 app |
 | Backend Docker image | ✅ runtime stage verified · build stage not run here (no npm access inside docker build) |
 
 ## Phase 8 — Quality

@@ -2,16 +2,17 @@ import express, { type Request, type Response, type Router } from 'express';
 import { parsePermissions } from '../lib/permissions.js';
 import { RateLimiter } from '../lib/rateLimit.js';
 import type { StandardOAuthProvider } from '../oauth/provider.js';
+import type { PushNotifier } from '../push/notifier.js';
 import type { Store } from '../store.js';
 import type { Mirror } from './mirror.js';
-import { bridgeAckSchema, bridgeUploadSchema } from './types.js';
+import { bridgeAckSchema, bridgeUploadSchema, pushTokenSchema } from './types.js';
 
 /**
  * Endpoints the STANDARD app uses to control external Claude access:
  * permissions, the authorised mirror, the command queue, pairing, connected clients and audit.
  * All routes require a device session (mounted behind `requireDevice`).
  */
-export function bridgeRouter(store: Store, mirror: Mirror, oauth: StandardOAuthProvider): Router {
+export function bridgeRouter(store: Store, mirror: Mirror, oauth: StandardOAuthProvider, push: PushNotifier): Router {
   const router = express.Router();
   const limiter = new RateLimiter({ capacity: 60, refillPerMinute: 60 });
   router.use((req, res, next) => (limiter.take(req.userId!) ? next() : void res.status(429).json({ error: 'rate_limited' })));
@@ -66,7 +67,22 @@ export function bridgeRouter(store: Store, mirror: Mirror, oauth: StandardOAuthP
       mirroredRecords: mirror.counts(userId),
       openCommands: mirror.openCommands(userId).length,
       connectedClients: oauth.listGrants(userId).length,
+      pushEnabled: push.enabled,
+      pushRegistered: push.hasToken(userId),
     });
+  });
+
+  /** The device that answers Claude requests registers its APNs token so it can be woken. */
+  router.put('/push-token', (req: Request, res: Response) => {
+    const body = pushTokenSchema.safeParse(req.body);
+    if (!body.success) return void res.status(400).json({ error: 'invalid_push_token' });
+    push.registerToken(req.userId!, body.data.token.toLowerCase(), body.data.environment);
+    res.json({ pushEnabled: push.enabled });
+  });
+
+  router.delete('/push-token', (req: Request, res: Response) => {
+    push.removeToken(req.userId!);
+    res.status(204).end();
   });
 
   /** Short-lived single-use code the user types on the consent page to link an external client. */

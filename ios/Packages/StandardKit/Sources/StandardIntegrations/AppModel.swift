@@ -105,6 +105,12 @@ public final class AppModel {
         }
     }
 
+    /// A background push said Claude commands are waiting (the app may have been launched for it).
+    public func handleCommandsPush() async {
+        start()
+        await bridge.syncAfterPush()
+    }
+
     public func enteredBackground() {
         journalLock.lock()
         refreshSnapshot(immediately: true)

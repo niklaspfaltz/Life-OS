@@ -83,6 +83,10 @@ public struct BridgeStatus: Codable, Hashable, Sendable {
     public var mirroredRecords: [String: Int]
     public var openCommands: Int
     public var connectedClients: Int
+    /// The server can wake this device with a push (APNs configured on the server).
+    public var pushEnabled: Bool?
+    /// The server has this account's device token.
+    public var pushRegistered: Bool?
 }
 
 public struct PairingCode: Codable, Hashable, Sendable {
@@ -239,6 +243,16 @@ public final class BackendClient: @unchecked Sendable {
         struct Body: Decodable { var entries: [ServerAuditEntry] }
         let body: Body = try await send("GET", "/v1/bridge/audit?limit=\(limit)", body: Optional<String>.none)
         return body.entries
+    }
+
+    /// Registers the APNs token of the device that answers Claude requests.
+    public func registerPushToken(_ token: String, environment: String) async throws {
+        struct Body: Encodable { var token: String; var environment: String }
+        try await sendEmpty("PUT", "/v1/bridge/push-token", body: Body(token: token, environment: environment))
+    }
+
+    public func removePushToken() async throws {
+        try await sendEmpty("DELETE", "/v1/bridge/push-token", body: Optional<String>.none)
     }
 
     /// Turns external access off, revokes every client, purges the mirror and rejects open commands.

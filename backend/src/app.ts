@@ -13,6 +13,7 @@ import { SUPPORTED_SCOPES } from './lib/scopes.js';
 import { mcpRouter } from './mcp/server.js';
 import { consentRouter } from './oauth/consent.js';
 import { StandardOAuthProvider } from './oauth/provider.js';
+import { PushNotifier, type ApnsConfig, type PushTransport } from './push/notifier.js';
 import { Store } from './store.js';
 
 export const VERSION = '0.1.0';
@@ -23,6 +24,10 @@ export interface AppDeps {
   catalog: ToolCatalog;
   apple?: AppleTokenVerifier;
   model: AssistantModel | null;
+  /** APNs settings; null or absent turns push off. */
+  apns?: ApnsConfig | null;
+  pushTransport?: PushTransport;
+  pushDebounceMs?: number;
   now?: () => number;
 }
 
@@ -32,6 +37,7 @@ export interface AppContext {
   mirror: Mirror;
   oauth: StandardOAuthProvider;
   assistant: AssistantService;
+  push: PushNotifier;
 }
 
 export function createApp(deps: AppDeps): AppContext {
@@ -39,6 +45,8 @@ export function createApp(deps: AppDeps): AppContext {
   const sealer = new Sealer(deps.config.DATA_ENCRYPTION_KEY);
   const store = new Store(deps.db, now);
   const mirror = new Mirror(deps.db, sealer, now);
+  const push = new PushNotifier(deps.db, sealer, deps.apns ?? null, deps.pushTransport, now, deps.pushDebounceMs);
+  mirror.onEnqueue = (userId) => push.commandsQueued(userId);
   const oauth = new StandardOAuthProvider(deps.db, sealer, deps.config.mcpUrl, '/oauth/consent', now);
   const assistant = new AssistantService(deps.db, sealer, store, deps.catalog, deps.model, {
     model: deps.config.ANTHROPIC_MODEL, effort: deps.config.ASSISTANT_EFFORT, maxTokens: deps.config.ASSISTANT_MAX_TOKENS,
@@ -73,7 +81,7 @@ export function createApp(deps: AppDeps): AppContext {
   // STANDARD app APIs.
   app.use('/v1/auth', deviceAuthRouter(store, { ...(deps.apple ? { apple: deps.apple } : {}), devAuth: deps.config.devAuth }));
   const device = requireDevice(store);
-  app.use('/v1/bridge', device, bridgeRouter(store, mirror, oauth));
+  app.use('/v1/bridge', device, bridgeRouter(store, mirror, oauth, push));
   app.use('/v1/assistant', device, assistantRouter(assistant));
   app.delete('/v1/account', device, (req, res) => {
     oauth.revokeAllGrants(req.userId!);
@@ -89,5 +97,5 @@ export function createApp(deps: AppDeps): AppContext {
     if (!res.headersSent) res.status(status).json({ error: status >= 500 ? 'internal_error' : 'bad_request' });
   });
 
-  return { app, store, mirror, oauth, assistant };
+  return { app, store, mirror, oauth, assistant, push };
 }

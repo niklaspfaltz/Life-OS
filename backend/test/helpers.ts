@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createApp, type AppContext } from '../src/app.js';
 import type { AssistantModel } from '../src/assistant/service.js';
+import type { ApnsConfig, PushTransport } from '../src/push/notifier.js';
 import { openDatabase } from '../src/db.js';
 import { loadCatalog } from '../src/lib/catalog.js';
 import { defaultPermissions, type ClaudePermissions } from '../src/lib/permissions.js';
@@ -16,7 +17,9 @@ export interface TestServer extends AppContext {
   clock: { now: number };
 }
 
-export async function startServer(options: { model?: AssistantModel | null } = {}): Promise<TestServer> {
+export async function startServer(
+  options: { model?: AssistantModel | null; apns?: ApnsConfig | null; pushTransport?: PushTransport; pushDebounceMs?: number } = {},
+): Promise<TestServer> {
   // The SDK's bearer middleware checks expiry against the real clock, so tests start at real time.
   const clock = { now: Date.now() };
   const db = openDatabase(':memory:');
@@ -24,7 +27,12 @@ export async function startServer(options: { model?: AssistantModel | null } = {
   const server = createServer((req, res) => handler!(req, res));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const ctx = createApp({ config: config(url), db, catalog, model: options.model ?? null, now: () => clock.now });
+  const ctx = createApp({
+    config: config(url), db, catalog, model: options.model ?? null, now: () => clock.now,
+    apns: options.apns ?? null,
+    ...(options.pushTransport ? { pushTransport: options.pushTransport } : {}),
+    ...(options.pushDebounceMs !== undefined ? { pushDebounceMs: options.pushDebounceMs } : {}),
+  });
   handler = ctx.app;
   let closed: Promise<void> | null = null;
   return {

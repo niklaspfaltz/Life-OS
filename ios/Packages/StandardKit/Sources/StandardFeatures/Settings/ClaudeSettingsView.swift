@@ -201,9 +201,15 @@ struct ClaudeConnectionsView: View {
                     Toggle("Allow Claude apps", isOn: externalBinding)
                     if preferences.claudePermissions.externalAccessEnabled {
                         Toggle("This device answers Claude", isOn: $preferences.handlesClaudeRequests)
+                            .onChange(of: preferences.handlesClaudeRequests) {
+                                Task {
+                                    await app.bridge.sync(full: true)
+                                    await app.bridge.refreshStatus()
+                                }
+                            }
                     }
                 } footer: {
-                    Text("Claude on the web, desktop or phone connects through the STANDARD server and sees only the modules you allow. The server keeps an encrypted copy of that data so Claude can read it while this device is offline. Changes Claude makes are applied here the next time this device syncs. Turn on “This device answers Claude” on one device only.")
+                    Text("Claude on the web, desktop or phone connects through the STANDARD server and sees only the modules you allow. The server keeps an encrypted copy of that data so Claude can read it while this device is offline. Changes Claude makes are applied on this device: right away when the server can wake it, otherwise when STANDARD next opens. Turn on “This device answers Claude” on one device only.")
                 }
 
                 if preferences.claudePermissions.externalAccessEnabled {
@@ -320,12 +326,23 @@ struct ClaudeConnectionsView: View {
         }
     }
 
+    private func pushSummary(_ status: BridgeStatus) -> String {
+        switch (status.pushEnabled ?? false, status.pushRegistered ?? false) {
+        case (true, true): "On"
+        case (true, false): "Waiting for this device"
+        case (false, _): "Off · applied when STANDARD opens"
+        }
+    }
+
     @ViewBuilder private var syncSection: some View {
         Section {
             LabeledContent("Last sync", value: app.bridge.lastSync.map { DayText.relative($0) } ?? "Not yet")
             if let status = app.bridge.status {
                 LabeledContent("Shared records", value: "\(status.mirroredRecords.values.reduce(0, +))")
                 LabeledContent("Waiting requests", value: "\(status.openCommands)")
+                if app.preferences.handlesClaudeRequests {
+                    LabeledContent("Instant delivery", value: pushSummary(status))
+                }
             }
             if !app.preferences.handlesClaudeRequests {
                 Text("Another device answers Claude's requests. Turn on “This device answers Claude” to use this one instead.")
