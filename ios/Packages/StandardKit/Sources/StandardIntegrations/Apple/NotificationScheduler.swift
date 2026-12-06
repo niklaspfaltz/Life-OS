@@ -4,7 +4,7 @@ import StandardData
 import StandardShared
 import UserNotifications
 
-/// Local notifications for task due times, habit and routine reminders, focus phases and
+/// Local notifications for task due times, event, habit and routine reminders, focus phases and
 /// Claude requests. iOS keeps at most 64 pending requests per app, so reminders are planned
 /// for the next 7 days, earliest first, and re-planned whenever data changes or the app opens.
 @MainActor
@@ -16,6 +16,7 @@ public final class NotificationScheduler: ReminderScheduling {
     private enum Prefix {
         static let task = "task."
         static let habit = "habit."
+        static let event = "event."
         static let routine = "routine."
         static let focus = "focus.phase"
         static let claude = "claude.request"
@@ -30,7 +31,8 @@ public final class NotificationScheduler: ReminderScheduling {
         (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
-    public func reschedule(tasks: [TaskItem], habits: [Habit], preferences: NotificationPreferences, calendar: Calendar) {
+    public func reschedule(tasks: [TaskItem], habits: [Habit], events: [EventReminder], preferences: NotificationPreferences,
+                           calendar: Calendar) {
         let now = Date()
         let horizon = calendar.date(byAdding: .day, value: Self.horizonDays, to: now)!
         var planned: [(date: Date, request: UNNotificationRequest)] = []
@@ -46,6 +48,21 @@ public final class NotificationScheduler: ReminderScheduling {
                                            link: .task(task.id), category: "TASK")
                 planned.append((fire, request(Prefix.task + task.id.uuidString, content, fire, calendar)))
             }
+        }
+
+        // Event reminders were set on the event itself, so they do not depend on a preference.
+        for event in events {
+            let base = event.isAllDay
+                ? DayMath.date(on: event.start, minutesSinceMidnight: 9 * 60, calendar: calendar)
+                : event.start
+            let fire = base.addingTimeInterval(-Double(event.minutesBefore) * 60)
+            guard fire > now, fire < horizon else { continue }
+            let body = event.isAllDay
+                ? "All day · \(event.start.formatted(date: .abbreviated, time: .omitted))"
+                : "Starts \(event.start.formatted(date: .omitted, time: .shortened))"
+            let content = Self.content(title: event.title, body: body, link: .module(.planner), category: "EVENT")
+            let id = Prefix.event + event.eventID.uuidString + "." + String(Int(event.start.timeIntervalSince1970))
+            planned.append((fire, request(id, content, fire, calendar)))
         }
 
         if preferences.habitReminders {
@@ -80,7 +97,7 @@ public final class NotificationScheduler: ReminderScheduling {
         pendingWork = Task { [center] in
             guard await Self.isAuthorized(center), !Task.isCancelled else { return }
             let existing = await center.pendingNotificationRequests().map(\.identifier)
-                .filter { $0.hasPrefix(Prefix.task) || $0.hasPrefix(Prefix.habit) || $0.hasPrefix(Prefix.routine) }
+                .filter { id in [Prefix.task, Prefix.habit, Prefix.event, Prefix.routine].contains { id.hasPrefix($0) } }
             center.removePendingNotificationRequests(withIdentifiers: existing)
             for request in requests where !Task.isCancelled {
                 try? await center.add(request)

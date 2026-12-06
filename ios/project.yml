@@ -1,0 +1,125 @@
+# XcodeGen spec for STANDARD. Generate the Xcode project with:
+#   brew install xcodegen && cd ios && xcodegen generate
+name: STANDARD
+options:
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+packages:
+  StandardCore:
+    path: Packages/StandardCore
+  StandardKit:
+    path: Packages/StandardKit
+targets:
+  STANDARD:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/Sources
+      - path: App/Intents
+      - path: App/Resources
+      - path: Shared
+    dependencies:
+      - package: StandardCore
+      - package: StandardKit
+        products: [StandardDesign, StandardShared, StandardData, StandardIntegrations, StandardFeatures]
+      - target: STANDARDWidgets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(STANDARD_APP_BUNDLE_ID)
+        PRODUCT_NAME: STANDARD
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SUPPORTS_MACCATALYST: NO
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: STANDARD
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: AccentColor
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIBackgroundModes: [remote-notification]
+        NSSupportsLiveActivities: true
+        CFBundleURLTypes:
+          - CFBundleURLName: $(STANDARD_APP_BUNDLE_ID)
+            CFBundleURLSchemes: [standard]
+        NSCalendarsFullAccessUsageDescription: STANDARD shows your Apple Calendar events next to your plan. It changes an event only when you save a change or approve one.
+        NSHealthShareUsageDescription: STANDARD reads sleep, activity, heart rate and workouts to show them in Health, Home and Insights. Health data is never written or stored by STANDARD.
+        StandardBackendURL: $(STANDARD_BACKEND_URL)
+        StandardAppGroup: $(STANDARD_APP_GROUP)
+        StandardCloudKitContainer: $(STANDARD_CLOUDKIT_CONTAINER)
+    entitlements:
+      path: App/STANDARD.entitlements
+      properties:
+        com.apple.security.application-groups: [$(STANDARD_APP_GROUP)]
+        com.apple.developer.icloud-container-identifiers: [$(STANDARD_CLOUDKIT_CONTAINER)]
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.developer.applesignin: [Default]
+        aps-environment: development
+
+  STANDARDWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets/Sources
+      - path: Shared
+    dependencies:
+      - package: StandardCore
+      - package: StandardKit
+        products: [StandardDesign, StandardShared]
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(STANDARD_APP_BUNDLE_ID).widgets
+        PRODUCT_NAME: STANDARDWidgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: STANDARD
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        StandardAppGroup: $(STANDARD_APP_GROUP)
+    entitlements:
+      path: Widgets/STANDARDWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [$(STANDARD_APP_GROUP)]
+
+schemes:
+  STANDARD:
+    build:
+      targets:
+        STANDARD: all
+        STANDARDWidgets: all
+    run:
+      config: Debug
+    archive:
+      config: Release

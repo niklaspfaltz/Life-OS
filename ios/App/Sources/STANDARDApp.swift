@@ -1,0 +1,106 @@
+import AppIntents
+import StandardCore
+import StandardData
+import StandardDesign
+import StandardFeatures
+import StandardIntegrations
+import StandardShared
+import SwiftUI
+
+@main
+struct STANDARDApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var launch: AppLaunch
+
+    init() {
+        let launch = AppLaunch.make()
+        if case .ready(let model) = launch {
+            AppDependencyManager.shared.add(dependency: model)
+            WidgetActionSink.drainNow = { [weak model] in model?.applyWidgetActions() }
+        }
+        _launch = State(initialValue: launch)
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            switch launch {
+            case .ready(let model):
+                RootView()
+                    .environment(model)
+                    .onOpenURL { model.open($0) }
+                    .onAppear { delegate.attach(model) }
+            case .failed(let message):
+                LaunchErrorView(message: message)
+            }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard case .ready(let model) = launch else { return }
+            switch phase {
+            case .active:
+                model.start()
+                model.becameActive()
+            case .background:
+                model.enteredBackground()
+            default:
+                break
+            }
+        }
+    }
+}
+
+/// Builds the app's object graph once at launch.
+@MainActor
+enum AppLaunch {
+    case ready(AppModel)
+    case failed(String)
+
+    static func make() -> AppLaunch {
+        let preferences = PreferencesStore(cloud: UbiquitousKeyValueMirror())
+        do {
+            let (container, mode) = try StandardContainer.make(cloudSync: preferences.iCloudSync)
+            let store = DataStore(container: container, storageMode: mode)
+            let calendarProvider = EventKitCalendarProvider(preferences: preferences)
+            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            let model = AppModel(store: store, preferences: preferences, secrets: KeychainStore(),
+                                 calendarProvider: calendarProvider, health: HealthKitProvider(),
+                                 reminders: NotificationScheduler(), widgets: WidgetCenterReloader(),
+                                 liveActivity: FocusLiveActivityPresenter(), stateDirectory: support)
+            // Apple Calendar changed outside STANDARD: refresh Home, widgets and the Claude mirror.
+            calendarProvider.onChange = { [weak model] in
+                model?.refreshSnapshot()
+                model?.bridge.markDirty()
+            }
+            return .ready(model)
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+    }
+}
+
+/// Shown when the database cannot be opened. Nothing is deleted or reset automatically.
+struct LaunchErrorView: View {
+    let message: String
+
+    var body: some View {
+        VStack(spacing: StandardSpacing.m) {
+            Image(systemName: "externaldrive.badge.exclamationmark")
+                .font(.system(size: 40, weight: .light))
+                .foregroundStyle(StandardColor.warning)
+            Text("STANDARD could not open your data")
+                .font(StandardFont.title)
+                .multilineTextAlignment(.center)
+            Text("Your data has not been changed or deleted. Restart the app; if this keeps happening, make sure your iPhone has free storage and is updated.")
+                .font(StandardFont.callout)
+                .foregroundStyle(StandardColor.textSecondary)
+                .multilineTextAlignment(.center)
+            Text(message)
+                .font(.system(.footnote, design: .monospaced))
+                .foregroundStyle(StandardColor.textTertiary)
+                .textSelection(.enabled)
+        }
+        .padding(StandardSpacing.xxl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(StandardColor.background)
+    }
+}

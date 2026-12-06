@@ -151,19 +151,36 @@ public final class AppModel {
     // MARK: Private
 
     private func dataDidChange(_ domains: Set<DataDomain>) {
-        if domains.contains(.tasks) || domains.contains(.habits) { rescheduleReminders() }
+        if domains.contains(.tasks) || domains.contains(.habits) || domains.contains(.events) { rescheduleReminders() }
         if !domains.subtracting([.claude, .profile]).isEmpty { refreshSnapshot() }
         if domains.contains(where: { $0.aiModule != nil }) { bridge.markDirty() }
     }
 
-    private func applyWidgetActions() {
+    /// Applies what widgets and App Intents queued in the App Group (also called directly by
+    /// intents that run in the app's process).
+    public func applyWidgetActions() {
         let focusActions = IntentActionProcessor(store: store, shared: shared).drain()
         if !focusActions.isEmpty { focus.apply(focusActions) }
     }
 
     private func rescheduleReminders() {
-        reminders.reschedule(tasks: store.tasks.openTasks(), habits: store.habits.habits(), preferences: preferences.notifications,
-                             calendar: store.tasks.calendar)
+        reminders.reschedule(tasks: store.tasks.openTasks(), habits: store.habits.habits(), events: upcomingEventReminders(),
+                             preferences: preferences.notifications, calendar: store.tasks.calendar)
+    }
+
+    /// Occurrences in the next 8 days of STANDARD events that have a reminder.
+    func upcomingEventReminders(now: Date = Date()) -> [EventReminder] {
+        let calendar = store.planner.calendar
+        let window = DateInterval(start: now, end: now.addingTimeInterval(8 * 86_400))
+        var result: [EventReminder] = []
+        for event in store.planner.allEvents() {
+            guard let minutes = event.reminderMinutes else { continue }
+            for occurrence in event.occurrences(in: window, calendar: calendar) where occurrence.start > now || occurrence.isAllDay {
+                result.append(EventReminder(eventID: event.id, title: occurrence.title, start: occurrence.start,
+                                            isAllDay: occurrence.isAllDay, minutesBefore: minutes))
+            }
+        }
+        return result
     }
 
     private func writeSnapshot() async {
