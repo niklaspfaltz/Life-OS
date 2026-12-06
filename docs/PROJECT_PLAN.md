@@ -8,7 +8,11 @@ Xcode. `StandardCore` and the backend are compiled and tested there. The
 non-UI part of `StandardKit` (data layer, Claude services, bridge sync) is
 type-checked against Linux shims. SwiftUI, EventKit, HealthKit, WidgetKit,
 ActivityKit and App Intents code is only syntax-checked here; the CI job `ios`
-builds it with Xcode on macOS. Nothing has run on a simulator or device yet.
+builds it with Xcode on macOS (0 errors, 0 warnings) and runs a UI smoke test
+in the iOS 26 Simulator: the app launches, every tab, every module and the
+main Settings pages open, and a task can be created. Beyond that nothing has
+been exercised: no device, no signed build, no iCloud, Health, Calendar,
+widgets or Live Activity at runtime.
 
 ## Phase 0 — Inspection & planning
 | Item | Status |
@@ -92,13 +96,13 @@ builds it with Xcode on macOS. Nothing has run on a simulator or device yet.
 | CI (StandardCore tests, backend tests, unsigned iOS build) | ✅ (all targets compile on Xcode 26, 0 errors, 0 warnings) |
 | Accessibility pass on device (VoiceOver, Dynamic Type) | ⏳ |
 | Performance profiling (Instruments) | ⏳ |
-| UI smoke test in the Simulator (launch, every tab, every More module, Settings pages, create a task) | 🟡 (added; first CI run pending) |
+| UI smoke test in the Simulator (launch, every tab, every More module, Settings pages, create a task) | ✅ (passes in CI, iPhone 17 Pro, iOS 26.5) |
 | App Attest for backend | ⏳ |
 | App icon artwork | ⏳ |
 
 ## Next recommended steps
 
-1. Fix whatever the CI `ios` job reports, then on a Mac:
+1. On a Mac:
    `cp ios/Config/Local.xcconfig.example ios/Config/Local.xcconfig`, set team
    and bundle prefix, `cd ios && xcodegen generate`, run on a device
    (details in `ios/README.md`).

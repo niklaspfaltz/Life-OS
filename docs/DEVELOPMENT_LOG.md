@@ -106,3 +106,12 @@
 * Found while writing it: a task created in the Tasks → Today view without a
   date disappeared from that view right after saving. New tasks created there
   now start due today.
+* First run: the app terminated a few seconds after launch. Cause: onboarding
+  asks CloudKit for the account status, and CloudKit terminates an app that
+  uses a container it is not entitled to; the CI build is unsigned and so has
+  no entitlements. Signed builds carry the iCloud entitlement. CI now builds
+  the test app with an empty container ID (the app then shows iCloud as
+  unavailable) and prints any crash report from the result bundle. With that,
+  both tests pass on iPhone 17 Pro / iOS 26.5.
+* Screenshots of every screen are in the run's `ui-smoke-screenshots`
+  artifact; they could not be viewed from this environment.
