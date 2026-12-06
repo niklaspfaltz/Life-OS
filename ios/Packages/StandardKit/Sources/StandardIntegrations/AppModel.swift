@@ -18,12 +18,14 @@ public final class AppModel {
     public let bridge: BridgeSyncService
     public let focus: FocusController
     public let calendarProvider: CalendarProviding
+    public let appleReminders: AppleRemindersProviding
     public let health: HealthProviding
     public let reminders: ReminderScheduling
     public let widgets: WidgetReloading
     public let externalData: ExternalDataLoader
     public let runner: ClaudeToolRunner
     public let shared: SharedStore
+    public let journalLock: JournalLock
 
     /// A link to open (widgets, notifications, App Intents); RootView consumes it.
     public var pendingDeepLink: DeepLink?
@@ -32,20 +34,27 @@ public final class AppModel {
     /// Today's Apple Calendar events and recent sleep, refreshed with the widget snapshot.
     public private(set) var todayAppleEvents: [AgendaEvent] = []
     public private(set) var recentSleep: [SleepNight]?
+    /// Bumped when Apple Calendar or Reminders changed outside STANDARD, so screens that show
+    /// them reload.
+    public private(set) var externalChangeCount = 0
 
     @ObservationIgnored private var snapshotTask: Task<Void, Never>?
     @ObservationIgnored private var started = false
 
     public init(store: DataStore, preferences: PreferencesStore, secrets: SecretStore, calendarProvider: CalendarProviding,
                 health: HealthProviding, reminders: ReminderScheduling, widgets: WidgetReloading,
-                liveActivity: FocusActivityPresenting, shared: SharedStore = .shared, stateDirectory: URL) {
+                liveActivity: FocusActivityPresenting, appleReminders: AppleRemindersProviding? = nil,
+                authenticator: DeviceAuthenticating? = nil,
+                shared: SharedStore = .shared, stateDirectory: URL) {
         self.store = store
         self.preferences = preferences
         self.calendarProvider = calendarProvider
+        self.appleReminders = appleReminders ?? NoAppleReminders()
         self.health = health
         self.reminders = reminders
         self.widgets = widgets
         self.shared = shared
+        journalLock = JournalLock(authenticator: authenticator ?? UnavailableAuthenticator(), preferences: preferences)
         let backend = BackendClient(secrets: secrets)
         self.backend = backend
         account = AccountService(backend: backend)
@@ -97,8 +106,17 @@ public final class AppModel {
     }
 
     public func enteredBackground() {
+        journalLock.lock()
         refreshSnapshot(immediately: true)
         Task { await bridge.sync() }
+    }
+
+    /// Apple Calendar or Reminders changed outside STANDARD: refresh Home, widgets, open
+    /// screens and the Claude mirror.
+    public func externalCalendarDidChange() {
+        externalChangeCount &+= 1
+        refreshSnapshot()
+        bridge.markDirty()
     }
 
     public func open(_ url: URL) {

@@ -8,7 +8,7 @@ import StandardData
 /// and only changed after the user confirmed (callers enforce that; see ToolWriteApplier and
 /// the planner's editors).
 @MainActor
-public final class EventKitCalendarProvider: CalendarProviding {
+public final class EventKitCalendarProvider: CalendarProviding, AppleRemindersProviding {
     private let store = EKEventStore()
     private let preferences: PreferencesStore
     /// External id → (event identifier, occurrence date) for occurrences seen recently, so a
@@ -142,11 +142,57 @@ public final class EventKitCalendarProvider: CalendarProviding {
         }
     }
 
-    private static func hex(_ color: CGColor?) -> String? {
+    nonisolated private static func hex(_ color: CGColor?) -> String? {
         guard let color, let srgb = CGColorSpace(name: CGColorSpace.sRGB),
               let converted = color.converted(to: srgb, intent: .defaultIntent, options: nil),
               let c = converted.components, c.count >= 3 else { return nil }
         let value = { (x: CGFloat) in Int((min(max(x, 0), 1) * 255).rounded()) }
         return String(format: "#%02X%02X%02X", value(c[0]), value(c[1]), value(c[2]))
+    }
+}
+
+// MARK: Apple Reminders (read only)
+
+extension EventKitCalendarProvider {
+    public var remindersAccess: CalendarAccess {
+        switch EKEventStore.authorizationStatus(for: .reminder) {
+        case .fullAccess: .granted
+        case .notDetermined: .notDetermined
+        default: .denied
+        }
+    }
+
+    public func requestRemindersAccess() async -> CalendarAccess {
+        do {
+            _ = try await store.requestFullAccessToReminders()
+        } catch {
+            return remindersAccess
+        }
+        return remindersAccess
+    }
+
+    public func openReminders(dueFrom start: Date?, to end: Date) async -> [AppleReminder] {
+        guard remindersAccess.canRead else { return [] }
+        return await Self.fetchOpenReminders(dueFrom: start, to: end)
+    }
+
+    /// Runs off the main actor with its own store: EventKit calls back on its own queue, and
+    /// the values are copied out there.
+    nonisolated private static func fetchOpenReminders(dueFrom start: Date?, to end: Date) async -> [AppleReminder] {
+        let store = EKEventStore()
+        let predicate = store.predicateForIncompleteReminders(withDueDateStarting: start, ending: end, calendars: nil)
+        return await withCheckedContinuation { continuation in
+            store.fetchReminders(matching: predicate) { reminders in
+                let calendar = Calendar.current
+                let result = (reminders ?? []).map { reminder -> AppleReminder in
+                    let components = reminder.dueDateComponents
+                    return AppleReminder(id: reminder.calendarItemIdentifier, title: reminder.title ?? "Reminder",
+                                         due: components.flatMap { calendar.date(from: $0) },
+                                         dueHasTime: components?.hour != nil, listTitle: reminder.calendar?.title ?? "",
+                                         listColorHex: reminder.calendar.flatMap { hex($0.cgColor) }, priority: reminder.priority)
+                }
+                continuation.resume(returning: result.sorted { ($0.due ?? .distantFuture, $0.title) < ($1.due ?? .distantFuture, $1.title) })
+            }
+        }
     }
 }

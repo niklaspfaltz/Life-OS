@@ -10,6 +10,55 @@ import StandardIntegrations
 /// allows the Journal module separately (Settings → Claude).
 struct JournalView: View {
     @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if app.journalLock.isOpen {
+            JournalListView()
+        } else {
+            JournalLockedView()
+        }
+    }
+}
+
+/// Shown instead of the journal while the journal lock is on and not unlocked.
+struct JournalLockedView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        let lock = app.journalLock
+        VStack(spacing: StandardSpacing.m) {
+            Spacer()
+            Image(systemName: "lock.fill")
+                .font(.system(size: 34, weight: .light))
+                .foregroundStyle(StandardColor.mutedGrey)
+            Text("Journal locked").font(StandardFont.headline)
+            Text("Unlock with \(lock.availability().methodName) to read and write entries.")
+                .font(StandardFont.callout)
+                .foregroundStyle(StandardColor.textSecondary)
+                .multilineTextAlignment(.center)
+            if let message = lock.lastError {
+                Text(message).font(StandardFont.footnote).foregroundStyle(StandardColor.warning).multilineTextAlignment(.center)
+            }
+            Button("Unlock") { Task { await lock.unlock() } }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(lock.isAuthenticating)
+            Spacer()
+        }
+        .padding(StandardSpacing.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .standardScreen()
+        .navigationTitle("Journal")
+        .task {
+            // Ask right away when the user opens the journal, not while the app is in the background.
+            guard scenePhase == .active else { return }
+            await lock.unlock()
+        }
+    }
+}
+
+struct JournalListView: View {
+    @Environment(AppModel.self) private var app
     @State private var search = ""
     @State private var mood: Mood?
     @State private var editing: JournalEntry?

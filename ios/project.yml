@@ -65,6 +65,8 @@ targets:
           - CFBundleURLName: $(STANDARD_APP_BUNDLE_ID)
             CFBundleURLSchemes: [standard]
         NSCalendarsFullAccessUsageDescription: STANDARD shows your Apple Calendar events next to your plan. It changes an event only when you save a change or approve one.
+        NSRemindersFullAccessUsageDescription: STANDARD can show your Apple Reminders in the planner, read only. It never changes or deletes them.
+        NSFaceIDUsageDescription: STANDARD uses Face ID to unlock your journal when you turn on the journal lock.
         NSHealthShareUsageDescription: STANDARD reads sleep, activity, heart rate and workouts to show them in Health, Home and Insights. Health data is never written or stored by STANDARD.
         StandardBackendURL: $(STANDARD_BACKEND_URL)
         StandardAppGroup: $(STANDARD_APP_GROUP)

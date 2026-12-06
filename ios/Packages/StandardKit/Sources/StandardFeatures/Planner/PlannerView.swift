@@ -10,6 +10,7 @@ struct PlannerView: View {
     @Environment(AppModel.self) private var app
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var appleEvents: [AgendaEvent] = []
+    @State private var reminders: [AppleReminder] = []
     @State private var editor: EventEditorTarget?
     @State private var editingBlock: TimeBlock?
     @State private var newBlock = false
@@ -37,6 +38,12 @@ struct PlannerView: View {
                 }
                 .padding(.horizontal, StandardSpacing.screenMargin)
                 .padding(.vertical, StandardSpacing.xs)
+                Divider()
+            }
+            if !reminders.isEmpty {
+                AppleRemindersStrip(reminders: reminders, calendar: calendar)
+                    .padding(.horizontal, StandardSpacing.screenMargin)
+                    .padding(.vertical, StandardSpacing.xs)
                 Divider()
             }
             loadSummary(timed: timed, blocks: blocks, interval: interval, calendar: calendar)
@@ -71,12 +78,29 @@ struct PlannerView: View {
         .sheet(isPresented: $newBlock) { TimeBlockEditor(block: nil, day: day) }
         .sheet(item: $editingBlock) { TimeBlockEditor(block: $0, day: day) }
         .errorAlert($error)
-        .task(id: TaskKey(day: day, revision: app.store.changes.revision)) { loadAppleEvents(calendar: calendar) }
+        .task(id: TaskKey(day: day, revision: app.store.changes.revision, external: app.externalChangeCount,
+                          showReminders: app.preferences.showAppleReminders)) {
+            loadAppleEvents(calendar: calendar)
+            await loadReminders(calendar: calendar)
+        }
     }
 
     private struct TaskKey: Equatable {
         var day: Date
         var revision: Int
+        var external: Int
+        var showReminders: Bool
+    }
+
+    /// Open Apple Reminders due on the selected day; on today also the overdue ones.
+    private func loadReminders(calendar: Calendar) async {
+        guard app.preferences.showAppleReminders else {
+            reminders = []
+            return
+        }
+        let start = calendar.startOfDay(for: day)
+        let end = DayMath.addDays(1, to: start, calendar: calendar)
+        reminders = await app.appleReminders.openReminders(dueFrom: calendar.isDateInToday(day) ? nil : start, to: end)
     }
 
     private func loadAppleEvents(calendar: Calendar) {
@@ -293,5 +317,61 @@ extension TimeBlockKind {
         case .break: "Break"
         case .personal: "Personal"
         }
+    }
+}
+
+/// Apple Reminders due on the planner's day (read only), collapsed to one line by default.
+struct AppleRemindersStrip: View {
+    let reminders: [AppleReminder]
+    let calendar: Calendar
+    @State private var expanded = false
+
+    var body: some View {
+        let now = Date()
+        let overdue = reminders.filter { $0.isOverdue(now: now, calendar: calendar) }.count
+        DisclosureGroup(isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: StandardSpacing.xs) {
+                ForEach(reminders) { reminder in
+                    HStack(spacing: StandardSpacing.s) {
+                        Image(systemName: "circle").foregroundStyle(StandardColor.textTertiary).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(reminder.title).font(StandardFont.callout).lineLimit(2)
+                            HStack(spacing: StandardSpacing.xxs) {
+                                CategoryDot(reminder.listColorHex)
+                                Text(detail(for: reminder, now: now))
+                                    .font(StandardFont.caption)
+                                    .foregroundStyle(reminder.isOverdue(now: now, calendar: calendar) ? StandardColor.warning : StandardColor.textSecondary)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                Text("From Apple Reminders · read only").font(StandardFont.caption).foregroundStyle(StandardColor.textTertiary)
+            }
+            .padding(.top, StandardSpacing.xs)
+        } label: {
+            HStack(spacing: StandardSpacing.xs) {
+                Image(systemName: "checklist").foregroundStyle(StandardColor.textSecondary)
+                Text(reminders.count == 1 ? "1 reminder" : "\(reminders.count) reminders").font(StandardFont.footnote.weight(.medium))
+                if overdue > 0 {
+                    Text("· \(overdue) overdue").font(StandardFont.footnote).foregroundStyle(StandardColor.warning)
+                }
+            }
+        }
+        .tint(StandardColor.textSecondary)
+    }
+
+    private func detail(for reminder: AppleReminder, now: Date) -> String {
+        var parts: [String] = []
+        if !reminder.listTitle.isEmpty { parts.append(reminder.listTitle) }
+        if let due = reminder.due {
+            if reminder.isOverdue(now: now, calendar: calendar) {
+                parts.append(calendar.isDateInToday(due) ? "Overdue \(due.formatted(date: .omitted, time: .shortened))" : "Overdue since \(due.formatted(.dateTime.day().month()))")
+            } else if reminder.dueHasTime {
+                parts.append(due.formatted(date: .omitted, time: .shortened))
+            }
+        }
+        return parts.joined(separator: " · ")
     }
 }

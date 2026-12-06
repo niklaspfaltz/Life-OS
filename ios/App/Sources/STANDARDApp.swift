@@ -76,12 +76,11 @@ enum AppLaunch {
             let model = AppModel(store: store, preferences: preferences, secrets: uiTesting ? EphemeralSecretStore() : KeychainStore(),
                                  calendarProvider: calendarProvider, health: HealthKitProvider(),
                                  reminders: NotificationScheduler(), widgets: WidgetCenterReloader(),
-                                 liveActivity: FocusLiveActivityPresenter(), stateDirectory: support)
-            // Apple Calendar changed outside STANDARD: refresh Home, widgets and the Claude mirror.
-            calendarProvider.onChange = { [weak model] in
-                model?.refreshSnapshot()
-                model?.bridge.markDirty()
-            }
+                                 liveActivity: FocusLiveActivityPresenter(), appleReminders: calendarProvider,
+                                 authenticator: LocalAuthenticator(),
+                                 stateDirectory: support)
+            // Apple Calendar or Reminders changed outside STANDARD.
+            calendarProvider.onChange = { [weak model] in model?.externalCalendarDidChange() }
             return .ready(model)
         } catch {
             return .failed(error.localizedDescription)

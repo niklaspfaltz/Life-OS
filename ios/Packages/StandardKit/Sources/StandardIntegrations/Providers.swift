@@ -100,6 +100,80 @@ public protocol FocusActivityPresenting: AnyObject {
     func end(_ state: FocusTimerState?)
 }
 
+/// An open reminder from Apple Reminders, shown read-only in the planner.
+public struct AppleReminder: Hashable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    public var due: Date?
+    /// False for reminders due on a day without a time.
+    public var dueHasTime: Bool
+    public var listTitle: String
+    public var listColorHex: String?
+    /// EventKit priority: 0 none, 1–4 high, 5 medium, 6–9 low.
+    public var priority: Int
+
+    public init(id: String, title: String, due: Date?, dueHasTime: Bool, listTitle: String, listColorHex: String?, priority: Int) {
+        self.id = id
+        self.title = title
+        self.due = due
+        self.dueHasTime = dueHasTime
+        self.listTitle = listTitle
+        self.listColorHex = listColorHex
+        self.priority = priority
+    }
+
+    public func isOverdue(now: Date, calendar: Calendar) -> Bool {
+        guard let due else { return false }
+        return dueHasTime ? due < now : due < calendar.startOfDay(for: now)
+    }
+}
+
+/// Apple Reminders through EventKit, read only: STANDARD never changes or deletes them.
+@MainActor
+public protocol AppleRemindersProviding: AnyObject {
+    var remindersAccess: CalendarAccess { get }
+    func requestRemindersAccess() async -> CalendarAccess
+    /// Open reminders due before `end`; with `start` nil, overdue ones are included.
+    func openReminders(dueFrom start: Date?, to end: Date) async -> [AppleReminder]
+}
+
+/// What the device can use to confirm the owner (LocalAuthentication).
+public enum DeviceAuthAvailability: Equatable, Sendable {
+    case faceID, touchID, opticID
+    /// No biometrics enrolled; the device passcode works.
+    case passcode
+    /// No passcode set (or the capability is missing): a lock cannot be offered.
+    case unavailable(String)
+
+    public var isAvailable: Bool {
+        if case .unavailable = self { return false }
+        return true
+    }
+
+    /// "Face ID", "Touch ID", "Optic ID" or "passcode".
+    public var methodName: String {
+        switch self {
+        case .faceID: "Face ID"
+        case .touchID: "Touch ID"
+        case .opticID: "Optic ID"
+        case .passcode, .unavailable: "passcode"
+        }
+    }
+}
+
+public enum DeviceAuthResult: Equatable, Sendable {
+    case success
+    case cancelled
+    case failed(String)
+}
+
+/// Confirms the device owner with biometrics, falling back to the device passcode.
+@MainActor
+public protocol DeviceAuthenticating: AnyObject {
+    func availability() -> DeviceAuthAvailability
+    func authenticate(reason: String) async -> DeviceAuthResult
+}
+
 // MARK: Stand-ins (previews, tests, devices without the capability)
 
 @MainActor
@@ -136,6 +210,21 @@ public final class SilentReminders: ReminderScheduling {
     public func scheduleFocusPhaseEnd(at date: Date, title: String, body: String) {}
     public func cancelFocusAlerts() {}
     public func notifyClaudeRequest(title: String, body: String) {}
+}
+
+@MainActor
+public final class NoAppleReminders: AppleRemindersProviding {
+    public init() {}
+    public var remindersAccess: CalendarAccess { .denied }
+    public func requestRemindersAccess() async -> CalendarAccess { .denied }
+    public func openReminders(dueFrom start: Date?, to end: Date) async -> [AppleReminder] { [] }
+}
+
+@MainActor
+public final class UnavailableAuthenticator: DeviceAuthenticating {
+    public init() {}
+    public func availability() -> DeviceAuthAvailability { .unavailable("This device cannot confirm its owner.") }
+    public func authenticate(reason: String) async -> DeviceAuthResult { .failed("This device cannot confirm its owner.") }
 }
 
 @MainActor

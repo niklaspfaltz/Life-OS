@@ -45,7 +45,7 @@ public final class PreferencesStore {
     private enum Key: String, CaseIterable {
         case displayName, appearance, dashboardLayout, tabConfiguration, planner, focus, journalSerif, notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
-        case assistantSuggestionsEnabled
+        case assistantSuggestionsEnabled, journalLockEnabled, showAppleReminders
 
         /// Synced through iCloud key-value storage.
         var isSynced: Bool {
@@ -75,6 +75,10 @@ public final class PreferencesStore {
     public var healthConnected: Bool { didSet { store(healthConnected, .healthConnected) } }
     public var calendarConnected: Bool { didSet { store(calendarConnected, .calendarConnected) } }
     public var assistantSuggestionsEnabled: Bool { didSet { store(assistantSuggestionsEnabled, .assistantSuggestionsEnabled) } }
+    /// The journal needs Face ID / passcode to open (this device only; see JournalLock).
+    public var journalLockEnabled: Bool { didSet { store(journalLockEnabled, .journalLockEnabled) } }
+    /// Show Apple Reminders in the planner (needs Reminders access on this device).
+    public var showAppleReminders: Bool { didSet { store(showAppleReminders, .showAppleReminders) } }
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let cloud: KeyValueMirror?
@@ -103,6 +107,8 @@ public final class PreferencesStore {
         healthConnected = load(Bool.self, .healthConnected) ?? false
         calendarConnected = load(Bool.self, .calendarConnected) ?? false
         assistantSuggestionsEnabled = load(Bool.self, .assistantSuggestionsEnabled) ?? true
+        journalLockEnabled = load(Bool.self, .journalLockEnabled) ?? false
+        showAppleReminders = load(Bool.self, .showAppleReminders) ?? false
         cloud?.onExternalChange = { [weak self] keys in
             MainActor.assumeIsolated { self?.applyRemote(keys) }
         }
@@ -131,6 +137,9 @@ public final class PreferencesStore {
         handlesClaudeRequests = false
         healthConnected = false
         calendarConnected = false
+        assistantSuggestionsEnabled = true
+        journalLockEnabled = false
+        showAppleReminders = false
     }
 
     private func store<T: Encodable>(_ value: T, _ key: Key) {

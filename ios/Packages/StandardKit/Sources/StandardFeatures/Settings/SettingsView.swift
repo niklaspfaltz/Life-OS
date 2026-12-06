@@ -72,6 +72,8 @@ struct SettingsView: View {
                 Text("Your data syncs through your private iCloud database. Nothing is lost when sync is off: it stays on this device.")
             }
 
+            JournalLockSection()
+
             Section {
                 Button("Export data") { export() }
                 Button("Delete all data", role: .destructive) { confirmDeleteAll = true }
@@ -138,9 +140,16 @@ struct SettingsView: View {
     }
 
     private func export() {
-        perform($error) {
-            exportDocument = JSONExportDocument(data: try app.exportData())
-            showExporter = true
+        Task {
+            // The export contains the journal: with the journal lock on, confirm the owner first.
+            guard await app.journalLock.confirmAccess(reason: "Export your data, including your journal") else {
+                if let message = app.journalLock.lastError { error = message }
+                return
+            }
+            perform($error) {
+                exportDocument = JSONExportDocument(data: try app.exportData())
+                showExporter = true
+            }
         }
     }
 
@@ -222,6 +231,7 @@ struct TabBarSettingsView: View {
 struct PlannerSettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var access: CalendarAccess = .notDetermined
+    @State private var remindersAccess: CalendarAccess = .notDetermined
     @State private var calendars: [CalendarInfo] = []
 
     var body: some View {
@@ -256,6 +266,23 @@ struct PlannerSettingsView: View {
                 Text("Apple Calendar")
             } footer: {
                 Text("STANDARD shows your Apple Calendar events next to its own. It changes an Apple Calendar event only when you save it in STANDARD, or approve a change Claude proposes.")
+            }
+
+            Section {
+                Toggle("Show in planner", isOn: Binding(get: { preferences.showAppleReminders }, set: setShowReminders))
+                if preferences.showAppleReminders || remindersAccess == .denied {
+                    switch remindersAccess {
+                    case .denied, .writeOnly:
+                        Text("Allow access in the Settings app → Privacy & Security → Reminders → STANDARD.")
+                            .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+                    default:
+                        EmptyView()
+                    }
+                }
+            } header: {
+                Text("Apple Reminders")
+            } footer: {
+                Text("Open reminders due on a day appear above its timeline, overdue ones on today. STANDARD only reads them; it never changes or deletes them.")
             }
 
             if access.canRead, !calendars.isEmpty {
@@ -316,7 +343,23 @@ struct PlannerSettingsView: View {
 
     private func reload() {
         access = app.calendarProvider.access
+        remindersAccess = app.appleReminders.remindersAccess
         calendars = access.canRead ? app.calendarProvider.calendars() : []
+    }
+
+    /// Turning reminders on asks for Reminders access the first time; without access the
+    /// setting stays off.
+    private func setShowReminders(_ show: Bool) {
+        guard show else {
+            app.preferences.showAppleReminders = false
+            return
+        }
+        Task {
+            var current = app.appleReminders.remindersAccess
+            if current == .notDetermined { current = await app.appleReminders.requestRemindersAccess() }
+            remindersAccess = current
+            app.preferences.showAppleReminders = current.canRead
+        }
     }
 
     private func visibility(of calendar: CalendarInfo) -> Binding<Bool> {
@@ -542,3 +585,34 @@ enum DevInstallation {
     }
 }
 #endif
+
+/// Settings → Privacy: the journal lock.
+struct JournalLockSection: View {
+    @Environment(AppModel.self) private var app
+    @State private var error: String?
+
+    var body: some View {
+        let lock = app.journalLock
+        let availability = lock.availability()
+        Section {
+            Toggle(isOn: Binding(get: { lock.isEnabled }, set: { enabled in
+                Task {
+                    if !(await lock.setEnabled(enabled)), let message = lock.lastError { error = message }
+                }
+            })) {
+                Label("Lock Journal", systemImage: "lock")
+            }
+            .disabled(lock.isAuthenticating || (!availability.isAvailable && !lock.isEnabled))
+        } header: {
+            Text("Privacy")
+        } footer: {
+            switch availability {
+            case .unavailable(let reason):
+                Text(reason)
+            default:
+                Text("The journal opens with \(availability.methodName) and locks again when you leave STANDARD. Exporting your data asks too. What Claude may read is set separately in Claude settings.")
+            }
+        }
+        .errorAlert($error)
+    }
+}
