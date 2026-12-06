@@ -127,6 +127,9 @@ public final class BackendClient: @unchecked Sendable {
 
     public var isConfigured: Bool { baseURL != nil }
 
+    /// The remote MCP endpoint the user adds to Claude as a custom connector.
+    public var mcpServerURL: URL? { baseURL?.appendingPathComponent("mcp") }
+
     // MARK: Session
 
     public var currentSession: DeviceSession? {

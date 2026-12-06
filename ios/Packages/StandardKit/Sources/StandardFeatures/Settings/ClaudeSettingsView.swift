@@ -1,0 +1,526 @@
+import StandardCore
+import StandardData
+import StandardDesign
+import StandardIntegrations
+import SwiftUI
+import UIKit
+
+extension ModuleAccessLevel {
+    var title: String {
+        switch self {
+        case .off: "Off"
+        case .readOnly: "Read only"
+        case .readWrite: "Read & write"
+        }
+    }
+}
+
+/// What Claude may use. Changes are sent to the server right away so it can enforce them
+/// (narrowing access purges the shared data there).
+struct ClaudeSettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var sensitiveRequest: SensitiveRequest?
+    @State private var confirmHealth = false
+    @State private var pushTask: Task<Void, Never>?
+    @State private var pushMessage: String?
+
+    struct SensitiveRequest: Identifiable {
+        var module: AIModule
+        var level: ModuleAccessLevel
+        var id: String { module.rawValue }
+    }
+
+    var body: some View {
+        @Bindable var preferences = app.preferences
+        Form {
+            if let catalogError = app.catalogError {
+                Section {
+                    Text(catalogError).font(StandardFont.footnote).foregroundStyle(StandardColor.warning)
+                }
+            }
+
+            Section {
+                ForEach(AIModule.allCases) { module in
+                    moduleRow(module)
+                }
+            } header: {
+                Text("What Claude may use")
+            } footer: {
+                Text("Read only: Claude can look but not change anything. Read & write: Claude can add and edit. Deleting always waits for your approval. Journal is off until you turn it on.")
+            }
+
+            Section {
+                Toggle("Share Health data with Claude", isOn: healthBinding)
+            } header: {
+                Text("Health")
+            } footer: {
+                Text("Off by default. When on, the Health summaries STANDARD reads (sleep, activity, heart rate, workouts) are sent to Claude through the STANDARD server whenever Claude needs them.")
+            }
+
+            Section {
+                Toggle("Apply Assistant changes without asking", isOn: $preferences.claudePermissions.autoApplyInAppChanges)
+            } header: {
+                Text("Assistant")
+            } footer: {
+                Text("When off, you review every change the Assistant proposes. Deletions, daily plans and Apple Calendar changes always ask first.")
+            }
+
+            Section {
+                NavigationLink {
+                    ClaudeConnectionsView()
+                } label: {
+                    LabeledContent("Claude apps", value: preferences.claudePermissions.externalAccessEnabled ? "On" : "Off")
+                }
+                NavigationLink("Activity log") { ClaudeActivityView() }
+            } footer: {
+                if let pushMessage { Text(pushMessage) }
+            }
+
+            Section {
+                Button("Turn off all access", role: .destructive) {
+                    var permissions = ClaudePermissions.none
+                    permissions.externalAccessEnabled = preferences.claudePermissions.externalAccessEnabled
+                    preferences.claudePermissions = permissions
+                }
+            } footer: {
+                Text("Claude keeps no access to any module. Connected Claude apps stay connected but see nothing; disconnect them in Claude apps.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("Claude")
+        .onChange(of: app.preferences.claudePermissions) { schedulePush() }
+        .alert(item: $sensitiveRequest) { request in
+            Alert(title: Text("Let Claude use your \(request.module.title)?"),
+                  message: Text("\(request.module.title) entries are private. Claude will be able to \(request.level == .readWrite ? "read and write" : "read") them, and they are sent to Claude through the STANDARD server when Claude needs them."),
+                  primaryButton: .default(Text("Allow")) { app.preferences.claudePermissions.setLevel(request.level, for: request.module) },
+                  secondaryButton: .cancel())
+        }
+        .alert("Share Health data with Claude?", isPresented: $confirmHealth) {
+            Button("Share") {
+                app.preferences.claudePermissions.healthDataAuthorized = true
+                if app.preferences.claudePermissions.modules[.health] ?? .off == .off {
+                    app.preferences.claudePermissions.setLevel(.readOnly, for: .health)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Health data is sensitive. When you allow this, sleep, activity, heart rate and workout summaries leave this device and are processed by Claude (Anthropic) through the STANDARD server. You can turn this off at any time.")
+        }
+    }
+
+    @ViewBuilder
+    private func moduleRow(_ module: AIModule) -> some View {
+        let permissions = app.preferences.claudePermissions
+        let levels: [ModuleAccessLevel] = module == .health ? [.off, .readOnly] : ModuleAccessLevel.allCases
+        Picker(selection: binding(for: module)) {
+            ForEach(levels, id: \.self) { Text($0.title).tag($0) }
+        } label: {
+            Label {
+                Text(module.title)
+            } icon: {
+                Image(systemName: module.isSensitive ? "lock" : "circle.grid.2x2")
+                    .foregroundStyle(module.isSensitive ? StandardColor.warning : StandardColor.accent)
+            }
+        }
+        .disabled(module == .health && !permissions.healthDataAuthorized)
+    }
+
+    private func binding(for module: AIModule) -> Binding<ModuleAccessLevel> {
+        Binding {
+            app.preferences.claudePermissions.level(for: module)
+        } set: { level in
+            let current = app.preferences.claudePermissions.level(for: module)
+            if module == .journal, current == .off, level != .off {
+                sensitiveRequest = SensitiveRequest(module: module, level: level)
+            } else {
+                app.preferences.claudePermissions.setLevel(level, for: module)
+            }
+        }
+    }
+
+    private var healthBinding: Binding<Bool> {
+        Binding {
+            app.preferences.claudePermissions.healthDataAuthorized
+        } set: { allowed in
+            if allowed {
+                confirmHealth = true
+            } else {
+                app.preferences.claudePermissions.healthDataAuthorized = false
+                app.preferences.claudePermissions.setLevel(.off, for: .health)
+            }
+        }
+    }
+
+    /// Sends the permissions to the server shortly after the last change.
+    private func schedulePush() {
+        pushTask?.cancel()
+        guard app.account.isSignedIn else { return }
+        pushTask = Task {
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            guard !Task.isCancelled else { return }
+            do {
+                try await app.bridge.pushPermissions()
+                pushMessage = nil
+                if app.bridge.isActive { await app.bridge.sync(full: true) }
+            } catch {
+                pushMessage = "Could not reach the STANDARD server. Your choice applies on this device now and is sent to the server with the next sync."
+            }
+        }
+    }
+}
+
+// MARK: Claude apps (remote MCP)
+
+struct ClaudeConnectionsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var pairing: PairingCode?
+    @State private var clients: [ConnectedClient] = []
+    @State private var loaded = false
+    @State private var error: String?
+    @State private var revoking: ConnectedClient?
+    @State private var confirmDisconnect = false
+    @State private var copied = false
+
+    var body: some View {
+        @Bindable var preferences = app.preferences
+        Form {
+            if !app.backend.isConfigured {
+                Section {
+                    Text("This build has no STANDARD server address, so Claude apps cannot connect.")
+                        .foregroundStyle(StandardColor.textSecondary)
+                }
+            } else if !app.account.isSignedIn {
+                Section {
+                    AccountSignInView().listRowBackground(Color.clear)
+                } footer: {
+                    Text("Sign in to connect Claude apps.")
+                }
+            } else {
+                Section {
+                    Toggle("Allow Claude apps", isOn: externalBinding)
+                    if preferences.claudePermissions.externalAccessEnabled {
+                        Toggle("This device answers Claude", isOn: $preferences.handlesClaudeRequests)
+                    }
+                } footer: {
+                    Text("Claude on the web, desktop or phone connects through the STANDARD server and sees only the modules you allow. The server keeps an encrypted copy of that data so Claude can read it while this device is offline. Changes Claude makes are applied here the next time this device syncs. Turn on “This device answers Claude” on one device only.")
+                }
+
+                if preferences.claudePermissions.externalAccessEnabled {
+                    connectSection
+                    clientsSection
+                    syncSection
+                    Section {
+                        Button("Disconnect all Claude apps", role: .destructive) { confirmDisconnect = true }
+                    } footer: {
+                        Text("Revokes every connected app, deletes the data shared with Claude from the server and declines changes that are still waiting.")
+                    }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("Claude apps")
+        .task { await load() }
+        .refreshable { await load() }
+        .confirmationDialog("Disconnect all Claude apps?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
+            Button("Disconnect", role: .destructive) {
+                Task {
+                    do {
+                        try await app.bridge.disconnectAll()
+                        clients = []
+                        pairing = nil
+                    } catch {
+                        self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    }
+                }
+            }
+        }
+        .confirmationDialog("Disconnect \(revoking?.clientName ?? "this app")?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
+                            titleVisibility: .visible, presenting: revoking) { client in
+            Button("Disconnect", role: .destructive) {
+                Task {
+                    do {
+                        try await app.backend.revokeClient(client.id)
+                        clients.removeAll { $0.id == client.id }
+                    } catch {
+                        self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    }
+                }
+            }
+        } message: { _ in
+            Text("The app loses access immediately. You can connect it again with a new code.")
+        }
+        .errorAlert($error)
+    }
+
+    @ViewBuilder private var connectSection: some View {
+        Section {
+            if let url = app.backend.mcpServerURL {
+                Text(url.absoluteString)
+                    .font(.system(.footnote, design: .monospaced))
+                    .textSelection(.enabled)
+                Button(copied ? "Copied" : "Copy address") {
+                    UIPasteboard.general.string = url.absoluteString
+                    copied = true
+                }
+            }
+        } header: {
+            Text("1 · Add STANDARD to Claude")
+        } footer: {
+            Text("In Claude, open Settings → Connectors → Add custom connector and paste this address.")
+        }
+
+        Section {
+            if let pairing, pairing.expiresAt > Date() {
+                Text(pairing.code)
+                    .font(StandardFont.metric)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                Text("Valid until \(pairing.expiresAt.formatted(date: .omitted, time: .shortened)). It works once.")
+                    .font(StandardFont.footnote)
+                    .foregroundStyle(StandardColor.textSecondary)
+            }
+            Button(pairing == nil ? "Create pairing code" : "Create a new code") {
+                Task {
+                    do {
+                        pairing = try await app.backend.createPairingCode()
+                    } catch {
+                        self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    }
+                }
+            }
+        } header: {
+            Text("2 · Approve with a code")
+        } footer: {
+            Text("When Claude opens the STANDARD approval page, enter this code and choose what the app may do.")
+        }
+    }
+
+    @ViewBuilder private var clientsSection: some View {
+        Section("Connected apps") {
+            if !loaded {
+                ProgressView()
+            } else if clients.isEmpty {
+                Text("No Claude app is connected.").foregroundStyle(StandardColor.textSecondary)
+            } else {
+                ForEach(clients) { client in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(client.clientName).font(StandardFont.body)
+                        Text(clientDetail(client)).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                    }
+                    .swipeActions {
+                        Button("Disconnect", role: .destructive) { revoking = client }
+                    }
+                    .contextMenu {
+                        Button("Disconnect", role: .destructive) { revoking = client }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var syncSection: some View {
+        Section {
+            LabeledContent("Last sync", value: app.bridge.lastSync.map { DayText.relative($0) } ?? "Not yet")
+            if let status = app.bridge.status {
+                LabeledContent("Shared records", value: "\(status.mirroredRecords.values.reduce(0, +))")
+                LabeledContent("Waiting requests", value: "\(status.openCommands)")
+            }
+            if !app.preferences.handlesClaudeRequests {
+                Text("Another device answers Claude's requests. Turn on “This device answers Claude” to use this one instead.")
+                    .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+            }
+            if let message = app.bridge.lastError {
+                Text(message).font(StandardFont.footnote).foregroundStyle(StandardColor.warning)
+            }
+            Button("Sync now") {
+                Task {
+                    await app.bridge.sync(full: true)
+                    await app.bridge.refreshStatus()
+                }
+            }
+            .disabled(!app.bridge.isActive || app.bridge.isSyncing)
+        } header: {
+            Text("Sync")
+        }
+    }
+
+    private var externalBinding: Binding<Bool> {
+        Binding {
+            app.preferences.claudePermissions.externalAccessEnabled
+        } set: { enabled in
+            if enabled {
+                Task {
+                    await app.bridge.enableExternalAccess()
+                    await load()
+                }
+            } else {
+                confirmDisconnect = true
+            }
+        }
+    }
+
+    private func clientDetail(_ client: ConnectedClient) -> String {
+        var parts = ["Connected \(DayText.relative(client.createdAt))"]
+        if let used = client.lastUsedAt { parts.append("last used \(DayText.relative(used))") }
+        let writes = client.scopes.contains { $0.hasSuffix(":write") }
+        parts.append(writes ? "can read and write" : "read only")
+        return parts.joined(separator: " · ")
+    }
+
+    private func load() async {
+        guard app.account.isSignedIn else { return }
+        do {
+            clients = try await app.backend.connectedClients()
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+        loaded = true
+        await app.bridge.refreshStatus()
+    }
+}
+
+// MARK: Activity log
+
+struct ClaudeActivityView: View {
+    enum Scope: String, CaseIterable, Identifiable {
+        case device = "This device"
+        case server = "Server"
+        var id: String { rawValue }
+    }
+
+    @Environment(AppModel.self) private var app
+    @State private var scope: Scope = .device
+    @State private var serverEntries: [ServerAuditEntry] = []
+    @State private var serverLoaded = false
+    @State private var serverError: String?
+    @State private var confirmClear = false
+    @State private var error: String?
+
+    var body: some View {
+        let _ = app.store.changes.revision
+        List {
+            Picker("Log", selection: $scope) {
+                ForEach(Scope.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .listRowBackground(Color.clear)
+
+            switch scope {
+            case .device: deviceLog
+            case .server: serverLog
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("Claude activity")
+        .toolbar {
+            if scope == .device {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Clear") { confirmClear = true }
+                }
+            }
+        }
+        .task(id: scope) {
+            guard scope == .server, app.account.isSignedIn else { return }
+            do {
+                serverEntries = try await app.backend.serverAudit(limit: 200)
+                serverError = nil
+            } catch {
+                serverError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
+            serverLoaded = true
+        }
+        .confirmationDialog("Clear this device's Claude log?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear log", role: .destructive) {
+                perform($error) { try app.store.claude.clearLogs() }
+            }
+        } message: {
+            Text("The server keeps its own log until you delete your account.")
+        }
+        .errorAlert($error)
+    }
+
+    @ViewBuilder private var deviceLog: some View {
+        let logs = app.store.claude.recentLogs(limit: 300)
+        if logs.isEmpty {
+            EmptyStateView(symbol: "list.bullet.rectangle", title: "No activity",
+                           message: "Everything Claude reads or changes on this device is listed here.")
+                .listRowBackground(Color.clear)
+        } else {
+            ForEach(logs, id: \.id) { entry in
+                HStack(alignment: .top, spacing: StandardSpacing.s) {
+                    Image(systemName: entry.status.symbol)
+                        .foregroundStyle(entry.status.tint)
+                        .frame(width: 20)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.summary.isEmpty ? entry.toolName : entry.summary).font(StandardFont.body)
+                        Text("\(entry.status.title) · \(entry.clientName) · \(DayText.relative(entry.timestamp))")
+                            .font(StandardFont.caption)
+                            .foregroundStyle(StandardColor.textSecondary)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var serverLog: some View {
+        if !app.account.isSignedIn {
+            Text("Sign in to see the server's log.").foregroundStyle(StandardColor.textSecondary)
+        } else if let serverError {
+            Text(serverError).font(StandardFont.footnote).foregroundStyle(StandardColor.warning)
+        } else if !serverLoaded {
+            ProgressView()
+        } else if serverEntries.isEmpty {
+            Text("No server activity yet.").foregroundStyle(StandardColor.textSecondary)
+        } else {
+            ForEach(serverEntries) { entry in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.toolName ?? entry.channel).font(StandardFont.body)
+                    Text([entry.outcome, entry.clientName, DayText.relative(entry.at)].compactMap { $0 }.joined(separator: " · "))
+                        .font(StandardFont.caption)
+                        .foregroundStyle(StandardColor.textSecondary)
+                    if let detail = entry.detail, !detail.isEmpty {
+                        Text(detail).font(StandardFont.caption).foregroundStyle(StandardColor.textTertiary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension AIActionLog.Status {
+    var title: String {
+        switch self {
+        case .read: "Read"
+        case .executed: "Applied"
+        case .proposed: "Proposed"
+        case .approved: "Approved"
+        case .rejected: "Declined"
+        case .failed: "Failed"
+        case .pendingDeletion: "Waiting for your approval"
+        case .denied: "Blocked"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .read: "eye"
+        case .executed, .approved: "checkmark.circle"
+        case .proposed, .pendingDeletion: "clock"
+        case .rejected: "xmark.circle"
+        case .failed, .denied: "exclamationmark.triangle"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .read: StandardColor.informative
+        case .executed, .approved: StandardColor.positive
+        case .proposed, .pendingDeletion: StandardColor.accent
+        case .rejected: StandardColor.textSecondary
+        case .failed, .denied: StandardColor.warning
+        }
+    }
+}

@@ -1,0 +1,544 @@
+import StandardCore
+import StandardData
+import StandardDesign
+import StandardIntegrations
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Settings: profile, navigation, planner and calendars, notifications, Health, Claude,
+/// account, iCloud and data export/deletion.
+struct SettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var error: String?
+    @State private var cloudStatus: CloudAccountStatus?
+    @State private var showDashboard = false
+    @State private var exportDocument: JSONExportDocument?
+    @State private var showExporter = false
+    @State private var confirmDeleteAll = false
+    @State private var syncSettingAtLaunch: Bool?
+
+    var body: some View {
+        @Bindable var preferences = app.preferences
+        Form {
+            Section("Profile") {
+                TextField("Your name", text: $preferences.displayName)
+                    .textContentType(.givenName)
+                Picker("Appearance", selection: $preferences.appearance) {
+                    ForEach(AppearancePreference.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Toggle("Serif type in Journal", isOn: $preferences.journalSerif)
+            }
+
+            Section("Layout") {
+                NavigationLink("Tab bar") { TabBarSettingsView() }
+                Button("Customize Home") { showDashboard = true }
+            }
+
+            Section("Planning") {
+                NavigationLink("Planner & calendars") { PlannerSettingsView() }
+                NavigationLink("Notifications") { NotificationSettingsView() }
+                NavigationLink("Apple Health") { HealthSettingsView() }
+            }
+
+            Section {
+                NavigationLink {
+                    ClaudeSettingsView()
+                } label: {
+                    LabeledContent("Claude", value: claudeSummary)
+                }
+                NavigationLink {
+                    AccountSettingsView()
+                } label: {
+                    LabeledContent("Account", value: accountSummary)
+                }
+            } header: {
+                Text("Claude")
+            } footer: {
+                Text("Claude only sees the modules you allow. The STANDARD server holds the Anthropic key; this app never does.")
+            }
+
+            Section {
+                LabeledContent("iCloud", value: cloudStatus?.title ?? "Checking…")
+                LabeledContent("Storage", value: storageTitle)
+                Toggle("Sync with iCloud", isOn: $preferences.iCloudSync)
+                if let initial = syncSettingAtLaunch, initial != preferences.iCloudSync {
+                    Text("Restart STANDARD to apply this change.")
+                        .font(StandardFont.footnote)
+                        .foregroundStyle(StandardColor.warning)
+                }
+            } header: {
+                Text("Sync")
+            } footer: {
+                Text("Your data syncs through your private iCloud database. Nothing is lost when sync is off: it stays on this device.")
+            }
+
+            Section {
+                Button("Export data") { export() }
+                Button("Delete all data", role: .destructive) { confirmDeleteAll = true }
+            } header: {
+                Text("Your data")
+            } footer: {
+                Text("The export is a JSON file of everything STANDARD stores. Apple Calendar events and Health data stay in those apps and are not included.")
+            }
+
+            Section("About") {
+                LabeledContent("Version", value: Self.versionString)
+                Text("STANDARD stores your data on your devices and in your iCloud account. Data reaches Claude only through the access you grant here.")
+                    .font(StandardFont.footnote)
+                    .foregroundStyle(StandardColor.textSecondary)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("Settings")
+        .task {
+            if syncSettingAtLaunch == nil { syncSettingAtLaunch = app.preferences.iCloudSync }
+            cloudStatus = await CloudAccountStatus.current()
+        }
+        .sheet(isPresented: $showDashboard) { DashboardCustomizeView() }
+        .fileExporter(isPresented: $showExporter, document: exportDocument, contentType: .json,
+                      defaultFilename: "STANDARD-export-\(Self.fileDate.string(from: Date()))") { result in
+            if case .failure(let failure) = result { error = failure.localizedDescription }
+            exportDocument = nil
+        }
+        .confirmationDialog("Delete all STANDARD data?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
+            Button("Delete everything", role: .destructive) {
+                perform($error) { try app.deleteAllLocalData() }
+            }
+        } message: {
+            Text(app.store.storageMode == .iCloud
+                 ? "Tasks, journal, habits, goals and every other record are removed from this device and from your other devices through iCloud. This cannot be undone. Export your data first if you want a copy."
+                 : "Tasks, journal, habits, goals and every other record are removed from this device. This cannot be undone. Export your data first if you want a copy.")
+        }
+        .onChange(of: app.preferences.displayName) { app.refreshSnapshot() }
+        .errorAlert($error)
+    }
+
+    private var claudeSummary: String {
+        let permissions = app.preferences.claudePermissions
+        let count = permissions.enabledModules.count
+        let modules = count == 0 ? "No access" : "\(count) module\(count == 1 ? "" : "s")"
+        return permissions.externalAccessEnabled ? modules + " · Apps" : modules
+    }
+
+    private var accountSummary: String {
+        switch app.account.status {
+        case .notConfigured: "Not available"
+        case .signedOut: "Signed out"
+        case .signedIn: "Signed in"
+        }
+    }
+
+    private var storageTitle: String {
+        switch app.store.storageMode {
+        case .iCloud: "iCloud"
+        case .local: "This device"
+        case .inMemory: "Temporary"
+        }
+    }
+
+    private func export() {
+        perform($error) {
+            exportDocument = JSONExportDocument(data: try app.exportData())
+            showExporter = true
+        }
+    }
+
+    static var versionString: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "–"
+        let build = info?["CFBundleVersion"] as? String ?? "–"
+        return "\(version) (\(build))"
+    }
+
+    private static let fileDate: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+}
+
+struct JSONExportDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+// MARK: Tab bar
+
+struct TabBarSettingsView: View {
+    @Environment(AppModel.self) private var app
+
+    private static let choices = AppModule.allCases.filter { $0 != .home && $0 != .settings }
+
+    var body: some View {
+        let primary = app.preferences.tabConfiguration.primary
+        Form {
+            Section {
+                ForEach(Array(primary.enumerated()), id: \.offset) { index, module in
+                    Picker("Tab \(index + 2)", selection: Binding(get: { module }, set: { choose($0, at: index) })) {
+                        ForEach(Self.choices) { choice in
+                            Label(choice.title, systemImage: choice.symbol).tag(choice)
+                        }
+                    }
+                }
+            } footer: {
+                Text("Home is always the first tab and More the last. Everything else is in More.")
+            }
+            Section {
+                Button("Restore default") { app.preferences.tabConfiguration = .default }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("Tab bar")
+    }
+
+    /// Puts `module` in slot `index`; if it already has another slot, the two swap.
+    private func choose(_ module: AppModule, at index: Int) {
+        var primary = app.preferences.tabConfiguration.primary
+        guard primary.indices.contains(index) else { return }
+        if let existing = primary.firstIndex(of: module) {
+            primary.swapAt(existing, index)
+        } else {
+            primary[index] = module
+        }
+        app.preferences.tabConfiguration = TabConfiguration(primary: primary)
+    }
+}
+
+// MARK: Planner and calendars
+
+struct PlannerSettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var access: CalendarAccess = .notDetermined
+    @State private var calendars: [CalendarInfo] = []
+
+    var body: some View {
+        @Bindable var preferences = app.preferences
+        Form {
+            Section {
+                MinutesTimePicker(title: "Day starts", minutes: $preferences.planner.dayStartMinutes)
+                MinutesTimePicker(title: "Day ends", minutes: $preferences.planner.dayEndMinutes)
+                if preferences.planner.dayEndMinutes <= preferences.planner.dayStartMinutes {
+                    Text("The end of the day must be after its start.")
+                        .font(StandardFont.footnote)
+                        .foregroundStyle(StandardColor.warning)
+                }
+            } header: {
+                Text("Working hours")
+            } footer: {
+                Text("Plan my day fills free time inside these hours.")
+            }
+
+            Section("Plan my day") {
+                Stepper("Unestimated tasks: \(preferences.planner.settings.defaultEstimateMinutes) min",
+                        value: $preferences.planner.settings.defaultEstimateMinutes, in: 5...240, step: 5)
+                Stepper("Break after each block: \(preferences.planner.settings.breakMinutes) min",
+                        value: $preferences.planner.settings.breakMinutes, in: 0...60, step: 5)
+                Stepper("Longest block: \(preferences.planner.settings.maxBlockMinutes) min",
+                        value: $preferences.planner.settings.maxBlockMinutes, in: 15...240, step: 15)
+            }
+
+            Section {
+                calendarAccessRow
+            } header: {
+                Text("Apple Calendar")
+            } footer: {
+                Text("STANDARD shows your Apple Calendar events next to its own. It changes an Apple Calendar event only when you save it in STANDARD, or approve a change Claude proposes.")
+            }
+
+            if access.canRead, !calendars.isEmpty {
+                Section("Show calendars") {
+                    ForEach(calendars) { calendar in
+                        Toggle(isOn: visibility(of: calendar)) {
+                            HStack(spacing: StandardSpacing.s) {
+                                CategoryDot(calendar.colorHex)
+                                VStack(alignment: .leading) {
+                                    Text(calendar.title)
+                                    Text(calendar.sourceTitle).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                let writable = calendars.filter(\.allowsModifications)
+                if !writable.isEmpty {
+                    Section {
+                        Picker("New Apple events go to", selection: $preferences.planner.defaultAppleCalendarID) {
+                            Text("System default").tag(String?.none)
+                            ForEach(writable) { calendar in Text(calendar.title).tag(Optional(calendar.id)) }
+                        }
+                    }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("Planner")
+        .onAppear(perform: reload)
+        .onChange(of: app.preferences.planner) { app.preferencesDidChange() }
+    }
+
+    @ViewBuilder private var calendarAccessRow: some View {
+        switch access {
+        case .granted:
+            LabeledContent("Access", value: "Full access")
+        case .writeOnly:
+            LabeledContent("Access", value: "Add only")
+            Text("STANDARD can add events but not read them. Allow full access in the Settings app → Privacy & Security → Calendars.")
+                .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+        case .denied:
+            LabeledContent("Access", value: "Not allowed")
+            Text("Allow access in the Settings app → Privacy & Security → Calendars → STANDARD.")
+                .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+        case .notDetermined:
+            Button("Connect Apple Calendar") {
+                Task {
+                    access = await app.calendarProvider.requestAccess()
+                    app.preferences.calendarConnected = access.canRead
+                    reload()
+                    app.refreshSnapshot()
+                }
+            }
+        }
+    }
+
+    private func reload() {
+        access = app.calendarProvider.access
+        calendars = access.canRead ? app.calendarProvider.calendars() : []
+    }
+
+    private func visibility(of calendar: CalendarInfo) -> Binding<Bool> {
+        Binding {
+            !app.preferences.planner.hiddenCalendarIDs.contains(calendar.id)
+        } set: { visible in
+            if visible {
+                app.preferences.planner.hiddenCalendarIDs.remove(calendar.id)
+            } else {
+                app.preferences.planner.hiddenCalendarIDs.insert(calendar.id)
+            }
+            app.refreshSnapshot()
+        }
+    }
+}
+
+// MARK: Notifications
+
+struct NotificationSettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var authorized: Bool?
+
+    var body: some View {
+        @Bindable var preferences = app.preferences
+        Form {
+            if authorized == false {
+                Section {
+                    Text("Notifications are turned off for STANDARD. Turn them on in the Settings app → Notifications → STANDARD.")
+                        .font(StandardFont.footnote)
+                        .foregroundStyle(StandardColor.warning)
+                }
+            }
+            Section {
+                Toggle("Task reminders", isOn: $preferences.notifications.taskReminders)
+                Toggle("Habit reminders", isOn: $preferences.notifications.habitReminders)
+                Toggle("Focus phase alerts", isOn: $preferences.notifications.focusPhaseAlerts)
+            } footer: {
+                Text("Reminders use the times you set on each task, habit and event.")
+            }
+            Section("Daily routines") {
+                routineRow("Morning planning", minutes: $preferences.notifications.morningPlanMinutes, defaultMinutes: 8 * 60)
+                routineRow("Evening journal", minutes: $preferences.notifications.journalReminderMinutes, defaultMinutes: 21 * 60)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("Notifications")
+        .task { authorized = await app.reminders.requestAuthorization() }
+        .onChange(of: app.preferences.notifications) { app.preferencesDidChange() }
+    }
+
+    @ViewBuilder
+    private func routineRow(_ title: String, minutes: Binding<Int?>, defaultMinutes: Int) -> some View {
+        Toggle(title, isOn: Binding(get: { minutes.wrappedValue != nil },
+                                    set: { minutes.wrappedValue = $0 ? defaultMinutes : nil }))
+        if minutes.wrappedValue != nil {
+            MinutesTimePicker(title: "Time", minutes: Binding(get: { minutes.wrappedValue ?? defaultMinutes },
+                                                             set: { minutes.wrappedValue = $0 }))
+        }
+    }
+}
+
+// MARK: Health
+
+struct HealthSettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            Section {
+                if !app.health.isAvailable {
+                    Text("Apple Health is not available on this device.")
+                        .foregroundStyle(StandardColor.textSecondary)
+                } else if app.preferences.healthConnected {
+                    LabeledContent("Status", value: "Connected")
+                    Text("To change what STANDARD may read, open the Health app → your profile → Apps → STANDARD.")
+                        .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+                } else {
+                    Button("Connect Apple Health") {
+                        Task {
+                            do {
+                                try await app.health.requestAuthorization()
+                                app.preferences.healthConnected = true
+                                app.refreshSnapshot()
+                            } catch {
+                                self.error = error.localizedDescription
+                            }
+                        }
+                    }
+                }
+            } footer: {
+                Text("STANDARD reads sleep, activity, heart rate and workouts to show them in Health, Home and Insights. It never writes to Health and does not store Health data. Claude sees Health data only if you allow it separately in Settings → Claude.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("Apple Health")
+        .errorAlert($error)
+    }
+}
+
+// MARK: Account
+
+struct AccountSettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var confirmDelete = false
+    @State private var confirmSignOut = false
+
+    var body: some View {
+        Form {
+            switch app.account.status {
+            case .notConfigured:
+                Section {
+                    Text("This build has no STANDARD server address, so there is no account. Everything except Claude works without one.")
+                        .foregroundStyle(StandardColor.textSecondary)
+                }
+            case .signedOut:
+                Section {
+                    AccountSignInView()
+                        .listRowBackground(Color.clear)
+                } footer: {
+                    Text("An account is needed only for Claude. STANDARD stores your tasks, journal and other data in iCloud, not on the server.")
+                }
+            case .signedIn(let userID):
+                Section {
+                    LabeledContent("Signed in with Apple", value: String(userID.prefix(8)))
+                    Button("Sign out") { confirmSignOut = true }
+                } footer: {
+                    Text("Signing out stops Claude from reaching your data until you sign in again.")
+                }
+                Section {
+                    Button("Delete server account", role: .destructive) { confirmDelete = true }
+                        .disabled(app.account.isWorking)
+                } footer: {
+                    Text("Deletes your conversations, the data shared with Claude, connected Claude apps and the server's activity log. Your data on this device and in iCloud stays.")
+                }
+            }
+            if let message = app.account.lastError {
+                Section {
+                    Text(message).font(StandardFont.footnote).foregroundStyle(StandardColor.warning)
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("Account")
+        .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            Button("Sign out", role: .destructive) {
+                Task {
+                    await app.assistant.reset()
+                    await app.account.signOut()
+                }
+            }
+        }
+        .confirmationDialog("Delete your STANDARD server account?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete account", role: .destructive) {
+                Task {
+                    await app.assistant.reset()
+                    if await app.account.deleteServerAccount() {
+                        app.preferences.claudePermissions.externalAccessEnabled = false
+                    }
+                }
+            }
+        } message: {
+            Text("Connected Claude apps lose access immediately. This cannot be undone.")
+        }
+    }
+}
+
+/// Sign in with Apple (and, in debug builds, a development sign-in for a local server).
+struct AccountSignInView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var message: String?
+
+    var body: some View {
+        VStack(spacing: StandardSpacing.s) {
+            AppleSignInButton(colorScheme: colorScheme) { result in
+                switch result {
+                case .success(let token):
+                    message = nil
+                    Task { await app.account.signIn(identityToken: token) }
+                case .failure(let failure):
+                    message = failure.message
+                case .cancelled:
+                    break
+                }
+            }
+            .frame(height: 48)
+            .disabled(app.account.isWorking)
+
+            #if DEBUG
+            Button("Developer sign-in (local server)") {
+                Task { await app.account.devSignIn(installationID: DevInstallation.id) }
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(app.account.isWorking)
+            #endif
+
+            if app.account.isWorking {
+                ProgressView()
+            }
+            if let text = message ?? app.account.lastError {
+                Text(text)
+                    .font(StandardFont.footnote)
+                    .foregroundStyle(StandardColor.warning)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+}
+
+#if DEBUG
+/// A random id per installation for the development sign-in.
+enum DevInstallation {
+    static var id: String {
+        let key = "standard.dev-installation-id"
+        if let existing = UserDefaults.standard.string(forKey: key) { return existing }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: key)
+        return id
+    }
+}
+#endif

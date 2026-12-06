@@ -47,7 +47,7 @@ for target in TARGETS:
             path = os.path.join(dirpath, name)
             text = open(path, encoding="utf-8").read()
             imports = set(IMPORT.findall(text))
-            if imports & APPLE_ONLY:
+            if imports & APPLE_ONLY or "// typecheck: apple-only" in text:
                 skipped.append(os.path.relpath(path, ROOT))
                 continue
             rel = os.path.relpath(path, src_dir).replace(os.sep, "_")

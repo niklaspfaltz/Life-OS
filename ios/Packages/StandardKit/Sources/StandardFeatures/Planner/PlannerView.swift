@@ -1,0 +1,297 @@
+import SwiftUI
+import StandardCore
+import StandardData
+import StandardDesign
+import StandardIntegrations
+
+/// Day planner: week strip, all-day events and a timeline of appointments (STANDARD and Apple
+/// Calendar) and time blocks, plus "Plan my day".
+struct PlannerView: View {
+    @Environment(AppModel.self) private var app
+    @State private var day = Calendar.current.startOfDay(for: Date())
+    @State private var appleEvents: [AgendaEvent] = []
+    @State private var editor: EventEditorTarget?
+    @State private var editingBlock: TimeBlock?
+    @State private var newBlock = false
+    @State private var planning = false
+    @State private var error: String?
+
+    var body: some View {
+        let _ = app.store.changes.revision
+        let calendar = app.store.planner.calendar
+        let interval = DayMath.dayInterval(containing: day, calendar: calendar)
+        let events = CalendarGrid.deduplicate(app.store.planner.occurrences(in: interval) + appleEvents.filter { $0.interval.intersects(interval) })
+        let allDay = events.filter(\.isAllDay)
+        let timed = events.filter { !$0.isAllDay }
+        let blocks = app.store.planner.plan(for: day)?.sortedBlocks ?? []
+        VStack(spacing: 0) {
+            WeekStrip(selected: $day, calendar: calendar)
+                .padding(.horizontal, StandardSpacing.screenMargin)
+                .padding(.bottom, StandardSpacing.xs)
+            Divider()
+            if !allDay.isEmpty {
+                VStack(alignment: .leading, spacing: StandardSpacing.xxs) {
+                    ForEach(allDay) { event in
+                        Button { editor = .existing(event) } label: { AgendaRow(event: event) }.buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, StandardSpacing.screenMargin)
+                .padding(.vertical, StandardSpacing.xs)
+                Divider()
+            }
+            loadSummary(timed: timed, blocks: blocks, interval: interval, calendar: calendar)
+            DayTimeline(day: day, events: timed, blocks: blocks, calendar: calendar,
+                        scrollToMinutes: app.preferences.planner.dayStartMinutes,
+                        onEvent: { editor = .existing($0) }, onBlock: { editingBlock = $0 })
+        }
+        .background(StandardColor.background.ignoresSafeArea())
+        .navigationTitle(day.formatted(.dateTime.month(.wide).year()))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Today") { day = calendar.startOfDay(for: Date()) }
+                    .disabled(calendar.isDateInToday(day))
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { planning = true } label: { Image(systemName: "wand.and.stars") }
+                    .accessibilityLabel("Plan my day")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("Event", systemImage: "calendar.badge.plus") { editor = .new(day) }
+                    Button("Time block", systemImage: "rectangle.badge.plus") { newBlock = true }
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("Add")
+            }
+        }
+        .sheet(item: $editor) { EventEditor(target: $0) }
+        .sheet(isPresented: $planning) { PlanDaySheet(day: day, events: timed) }
+        .sheet(isPresented: $newBlock) { TimeBlockEditor(block: nil, day: day) }
+        .sheet(item: $editingBlock) { TimeBlockEditor(block: $0, day: day) }
+        .errorAlert($error)
+        .task(id: TaskKey(day: day, revision: app.store.changes.revision)) { loadAppleEvents(calendar: calendar) }
+    }
+
+    private struct TaskKey: Equatable {
+        var day: Date
+        var revision: Int
+    }
+
+    private func loadAppleEvents(calendar: Calendar) {
+        let start = DayMath.addDays(-7, to: calendar.startOfDay(for: day), calendar: calendar)
+        appleEvents = app.calendarProvider.events(in: DateInterval(start: start, end: DayMath.addDays(14, to: start, calendar: calendar)))
+    }
+
+    private func loadSummary(timed: [AgendaEvent], blocks: [TimeBlock], interval: DateInterval, calendar: Calendar) -> some View {
+        let window = app.preferences.workWindow(on: day, calendar: calendar)
+        let fixed = timed.compactMap { IntervalMath.clamp($0.interval, to: window) }
+        let taskMinutes = blocks.filter { $0.kind == .task || $0.kind == .focus }.reduce(0) { $0 + Int($1.end.timeIntervalSince($1.start) / 60) }
+        let load = DayLoadAnalyzer.analyze(window: window, fixed: fixed, taskMinutes: taskMinutes)
+        return HStack(spacing: StandardSpacing.s) {
+            Text(load.level.title).font(StandardFont.footnote.weight(.medium))
+            Text("·").foregroundStyle(StandardColor.textTertiary)
+            Text("\(DurationText.hoursMinutes(Double(load.freeMinutes) * 60)) free in working hours")
+                .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+            Spacer()
+        }
+        .padding(.horizontal, StandardSpacing.screenMargin)
+        .padding(.vertical, StandardSpacing.xs)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension DayLoad.Level {
+    var title: String {
+        switch self {
+        case .light: "Light day"
+        case .balanced: "Balanced day"
+        case .full: "Full day"
+        case .overloaded: "Overloaded"
+        }
+    }
+}
+
+/// Seven days around the selected one; swipe or tap to change.
+struct WeekStrip: View {
+    @Binding var selected: Date
+    let calendar: Calendar
+
+    var body: some View {
+        let days = CalendarGrid.weekDays(containing: selected, calendar: calendar)
+        HStack(spacing: 0) {
+            Button { selected = DayMath.addDays(-7, to: selected, calendar: calendar) } label: { Image(systemName: "chevron.left") }
+                .frame(width: 32, height: 44)
+                .accessibilityLabel("Previous week")
+            ForEach(days, id: \.self) { day in
+                let isSelected = calendar.isDate(day, inSameDayAs: selected)
+                Button { selected = day } label: {
+                    VStack(spacing: 4) {
+                        Text(day.formatted(.dateTime.weekday(.narrow))).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                        Text(day.formatted(.dateTime.day()))
+                            .font(StandardFont.callout.weight(isSelected ? .semibold : .regular))
+                            .foregroundStyle(isSelected ? StandardColor.background : StandardColor.textPrimary)
+                            .frame(width: 32, height: 32)
+                            .background(isSelected ? StandardColor.charcoal : (calendar.isDateInToday(day) ? StandardColor.surface : .clear), in: Circle())
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+            Button { selected = DayMath.addDays(7, to: selected, calendar: calendar) } label: { Image(systemName: "chevron.right") }
+                .frame(width: 32, height: 44)
+                .accessibilityLabel("Next week")
+        }
+        .foregroundStyle(StandardColor.textPrimary)
+        .gesture(DragGesture(minimumDistance: 30).onEnded { value in
+            if value.translation.width < -50 { selected = DayMath.addDays(7, to: selected, calendar: calendar) }
+            if value.translation.width > 50 { selected = DayMath.addDays(-7, to: selected, calendar: calendar) }
+        })
+    }
+}
+
+/// 24-hour timeline with appointments and time blocks laid out in columns where they overlap.
+struct DayTimeline: View {
+    let day: Date
+    let events: [AgendaEvent]
+    let blocks: [TimeBlock]
+    let calendar: Calendar
+    let scrollToMinutes: Int
+    let onEvent: (AgendaEvent) -> Void
+    let onBlock: (TimeBlock) -> Void
+
+    private let hourHeight: CGFloat = 60
+    private let gutter: CGFloat = 52
+
+    private struct Item: Identifiable {
+        var id: String
+        var title: String
+        var subtitle: String
+        var start: Date
+        var end: Date
+        var colorHex: String?
+        var isBlock: Bool
+        var event: AgendaEvent?
+        var block: TimeBlock?
+    }
+
+    var body: some View {
+        let dayStart = calendar.startOfDay(for: day)
+        let items = events.map { Item(id: $0.id, title: $0.title, subtitle: $0.location ?? $0.calendarName ?? "", start: $0.start, end: $0.end,
+                                      colorHex: $0.colorHex, isBlock: false, event: $0, block: nil) }
+            + blocks.map { Item(id: "block-\($0.id)", title: $0.title, subtitle: $0.kind.title, start: $0.start, end: $0.end,
+                                colorHex: $0.colorHex, isBlock: true, event: nil, block: $0) }
+        let placements = EventColumnLayout.layout(items.map {
+            AgendaEvent(id: $0.id, title: $0.title, start: $0.start, end: max($0.end, $0.start.addingTimeInterval(15 * 60)), source: .standard)
+        })
+        ScrollViewReader { proxy in
+            ScrollView {
+                ZStack(alignment: .topLeading) {
+                    VStack(spacing: 0) {
+                        ForEach(0..<24, id: \.self) { hour in
+                            HStack(alignment: .top, spacing: StandardSpacing.xs) {
+                                Text(DayMath.date(on: dayStart, minutesSinceMidnight: hour * 60, calendar: calendar).formatted(.dateTime.hour()))
+                                    .font(StandardFont.caption).foregroundStyle(StandardColor.textTertiary)
+                                    .frame(width: gutter - StandardSpacing.xs, alignment: .trailing)
+                                    .offset(y: -7)
+                                Rectangle().fill(StandardColor.separator).frame(height: 1)
+                            }
+                            .frame(height: hourHeight, alignment: .top)
+                            .id(hour)
+                        }
+                    }
+                    GeometryReader { geometry in
+                        let width = geometry.size.width - gutter - StandardSpacing.xs
+                        ForEach(items) { item in
+                            let placement = placements[item.id]
+                            let columns = CGFloat(max(placement?.columnCount ?? 1, 1))
+                            let column = CGFloat(placement?.column ?? 0)
+                            let top = minutes(from: dayStart, to: max(item.start, dayStart))
+                            let bottom = minutes(from: dayStart, to: min(item.end, DayMath.addDays(1, to: dayStart, calendar: calendar)))
+                            let height = max(CGFloat(bottom - top) / 60 * hourHeight, 22)
+                            Button {
+                                if let event = item.event { onEvent(event) } else if let block = item.block { onBlock(block) }
+                            } label: {
+                                TimelineCard(title: item.title, subtitle: item.subtitle, time: DayText.timeRange(item.start, item.end),
+                                             colorHex: item.colorHex, isBlock: item.isBlock, compact: height < 44)
+                            }
+                            .buttonStyle(.plain)
+                            .frame(width: width / columns - 2, height: height)
+                            .offset(x: gutter + column * width / columns, y: CGFloat(top) / 60 * hourHeight)
+                        }
+                        if calendar.isDateInToday(day) {
+                            TimelineView(.periodic(from: .now, by: 60)) { context in
+                                let y = CGFloat(minutes(from: dayStart, to: context.date)) / 60 * hourHeight
+                                HStack(spacing: 0) {
+                                    Circle().fill(StandardColor.destructive).frame(width: 7, height: 7)
+                                    Rectangle().fill(StandardColor.destructive).frame(height: 1)
+                                }
+                                .offset(x: gutter - 3, y: y - 3)
+                                .accessibilityHidden(true)
+                            }
+                        }
+                    }
+                }
+                .frame(height: hourHeight * 24)
+                .padding(.trailing, StandardSpacing.m)
+                .padding(.vertical, StandardSpacing.s)
+            }
+            .onAppear { proxy.scrollTo(max(0, scrollToMinutes / 60 - 1), anchor: .top) }
+            .onChange(of: day) { _, _ in proxy.scrollTo(max(0, scrollToMinutes / 60 - 1), anchor: .top) }
+        }
+    }
+
+    private func minutes(from start: Date, to date: Date) -> Int {
+        max(0, Int(date.timeIntervalSince(start) / 60))
+    }
+}
+
+struct TimelineCard: View {
+    let title: String
+    let subtitle: String
+    let time: String
+    let colorHex: String?
+    let isBlock: Bool
+    let compact: Bool
+
+    var body: some View {
+        let tint = StandardColor.category(colorHex ?? (isBlock ? "#A88B57" : nil))
+        HStack(spacing: 0) {
+            Rectangle().fill(tint).frame(width: 3)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(StandardFont.footnote.weight(.medium)).lineLimit(compact ? 1 : 2)
+                if !compact {
+                    Text(time).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                    if !subtitle.isEmpty { Text(subtitle).font(StandardFont.caption).foregroundStyle(StandardColor.textTertiary).lineLimit(1) }
+                }
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            Spacer(minLength: 0)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(tint.opacity(isBlock ? 0.10 : 0.16), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay {
+            if isBlock {
+                RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(tint.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title), \(time)\(isBlock ? ", time block" : "")")
+    }
+}
+
+extension TimeBlockKind {
+    var title: String {
+        switch self {
+        case .task: "Task"
+        case .focus: "Focus"
+        case .break: "Break"
+        case .personal: "Personal"
+        }
+    }
+}
