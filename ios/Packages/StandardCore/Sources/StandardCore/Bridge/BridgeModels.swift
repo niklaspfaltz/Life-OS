@@ -21,15 +21,45 @@ public struct BridgeRecord: Codable, Hashable, Sendable {
     }
 }
 
+/// Identifies a mirrored record. Unlike `EntityRef`, the id may be any stable string
+/// (EventKit identifiers, day keys). Encoded as `"<kind>:<id>"`.
+public struct BridgeRecordKey: Hashable, Codable, Sendable {
+    public var kind: EntityKind
+    public var id: String
+
+    public init(kind: EntityKind, id: String) {
+        self.kind = kind
+        self.id = id
+    }
+
+    public var stringValue: String { "\(kind.rawValue):\(id)" }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        guard let separator = raw.firstIndex(of: ":"),
+              let kind = EntityKind(rawValue: String(raw[..<separator])) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid record key \(raw)")
+        }
+        self.kind = kind
+        self.id = String(raw[raw.index(after: separator)...])
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(stringValue)
+    }
+}
+
 /// Upload of mirror changes for one or more modules.
 public struct BridgeUpload: Codable, Hashable, Sendable {
     /// Modules whose mirror is replaced entirely by `records` (full sync of that module).
     public var replaceModules: [AIModule]
     public var upserts: [BridgeRecord]
-    public var deletions: [EntityRef]
+    public var deletions: [BridgeRecordKey]
     public var timeZoneIdentifier: String
 
-    public init(replaceModules: [AIModule] = [], upserts: [BridgeRecord] = [], deletions: [EntityRef] = [], timeZoneIdentifier: String) {
+    public init(replaceModules: [AIModule] = [], upserts: [BridgeRecord] = [], deletions: [BridgeRecordKey] = [], timeZoneIdentifier: String) {
         self.replaceModules = replaceModules
         self.upserts = upserts
         self.deletions = deletions
@@ -76,6 +106,20 @@ public struct BridgeCommandAck: Codable, Hashable, Sendable {
         self.commandID = commandID
         self.status = status
         self.message = message
+    }
+}
+
+/// `GET /v1/bridge/commands` response.
+public struct BridgeCommandList: Codable, Hashable, Sendable {
+    public var commands: [BridgeCommand]
+}
+
+/// `POST /v1/bridge/commands/ack` body. Only `.applied` and `.rejected` are accepted by the server.
+public struct BridgeAckBatch: Codable, Hashable, Sendable {
+    public var acks: [BridgeCommandAck]
+
+    public init(acks: [BridgeCommandAck]) {
+        self.acks = acks
     }
 }
 

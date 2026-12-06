@@ -1,0 +1,163 @@
+import { randomUUID } from 'node:crypto';
+import type { Mirror, MirrorRecord } from '../bridge/mirror.js';
+import type { EntityKind } from '../bridge/types.js';
+import { authorize } from '../lib/authorizer.js';
+import { moduleFor, toolNamed, type ToolCatalog } from '../lib/catalog.js';
+import { MODULE_TITLES } from '../lib/permissions.js';
+import { scopesAllow } from '../lib/scopes.js';
+import type { Store } from '../store.js';
+import { READ_TOOLS, ToolInputError, type ReadContext } from './reads.js';
+import { DELETION_KINDS, WRITE_TARGETS, checkSemantics, optimisticPayload } from './writes.js';
+
+/**
+ * Runs one MCP tool call for an authenticated external client. Effective rights are the
+ * intersection of the OAuth scopes granted to this connection and the user's current
+ * in-app permissions, re-read on every call so revocation takes effect immediately.
+ */
+
+export interface ExternalCallContext {
+  userId: string;
+  clientName: string;
+  scopes: readonly string[];
+  store: Store;
+  mirror: Mirror;
+  catalog: ToolCatalog;
+  now?: Date;
+}
+
+export interface ToolOutcome {
+  isError: boolean;
+  result: Record<string, unknown>;
+}
+
+const fail = (message: string): ToolOutcome => ({ isError: true, result: { error: message } });
+
+export function executeExternalTool(ctx: ExternalCallContext, toolName: string, rawArgs: unknown): ToolOutcome {
+  const now = ctx.now ?? new Date();
+  const args = (typeof rawArgs === 'object' && rawArgs !== null && !Array.isArray(rawArgs) ? rawArgs : {}) as Record<string, unknown>;
+  const audit = (outcome: string, module: string | null, detail?: string) =>
+    ctx.store.audit({ userId: ctx.userId, channel: 'external', clientName: ctx.clientName, toolName, module, outcome, detail: detail ?? null });
+
+  const tool = toolNamed(ctx.catalog, toolName);
+  if (!tool) {
+    audit('denied', null, 'unknown tool');
+    return fail(`Unknown tool ${toolName}.`);
+  }
+  const module = moduleFor(ctx.catalog, tool, args);
+  if (module && !scopesAllow(ctx.scopes, module, tool.access)) {
+    audit('denied', module, 'scope');
+    return fail(`This connection was not granted ${tool.access === 'read' ? 'read' : 'write'} access to ${MODULE_TITLES[module]}. Reconnect and approve it in STANDARD if you need it.`);
+  }
+
+  const permissions = ctx.store.getPermissions(ctx.userId);
+  const timeZone = ctx.store.getTimeZone(ctx.userId);
+
+  // Resolve the target of updates and deletions so missing items fail early and external
+  // (Apple Calendar) events are recognised.
+  let target: MirrorRecord | null = null;
+  const writeTarget = WRITE_TARGETS[toolName];
+  if (writeTarget?.mode === 'update' && toolName !== 'update_daily_plan') {
+    const id = typeof args.id === 'string' ? args.id : '';
+    const kinds: EntityKind[] = writeTarget.kind === 'event' ? ['event', 'external_event'] : [writeTarget.kind];
+    target = kinds.map((k) => ctx.mirror.get(ctx.userId, k, id)).find((r) => r !== null) ?? null;
+  } else if (tool.access === 'delete') {
+    const kinds = DELETION_KINDS[String(args.entityType)] ?? [];
+    const id = typeof args.id === 'string' ? args.id : '';
+    target = kinds.map((k) => ctx.mirror.get(ctx.userId, k, id)).find((r) => r !== null) ?? null;
+  }
+  const targetIsExternal = target?.kind === 'external_event' || target?.payload.source === 'apple';
+
+  const decision = authorize(ctx.catalog, toolName, args, permissions, 'external', targetIsExternal);
+  if (decision.kind === 'denied') {
+    audit('denied', module, decision.reason);
+    return fail(decision.reason);
+  }
+
+  try {
+    if (tool.access === 'read') {
+      const handler = READ_TOOLS[toolName];
+      if (!handler) return fail(`${toolName} is not available over this connection.`);
+      const readContext: ReadContext = {
+        list: (kinds) => ctx.mirror.list(ctx.userId, kinds),
+        get: (kind, id) => ctx.mirror.get(ctx.userId, kind, id),
+        timeZone, now,
+      };
+      const result = handler(readContext, args) as Record<string, unknown>;
+      audit('read', decision.module);
+      return { isError: false, result };
+    }
+
+    if ((writeTarget?.mode === 'update' && toolName !== 'update_daily_plan') || tool.access === 'delete') {
+      if (!target) {
+        audit('rejected', decision.module, 'not found');
+        return fail(`No ${String(args.entityType ?? writeTarget?.kind ?? 'item').replace('_', ' ')} with id ${String(args.id)} is shared with Claude.`);
+      }
+    }
+    if (toolName === 'update_goal' && typeof args.completeMilestoneId === 'string') {
+      const milestones = Array.isArray(target?.payload.milestones) ? (target!.payload.milestones as Array<Record<string, unknown>>) : [];
+      if (!milestones.some((m) => m.id === args.completeMilestoneId)) return fail(`No milestone with id ${args.completeMilestoneId} in this goal.`);
+    }
+    checkSemantics(toolName, args);
+
+    const assignedEntityID = writeTarget?.mode === 'create' ? randomUUID() : null;
+    const awaitingUser = decision.kind !== 'execute';
+    const command = ctx.mirror.enqueue(ctx.userId, {
+      toolName,
+      module: decision.module,
+      access: tool.access,
+      arguments: args,
+      assignedEntityID,
+      targetKind: writeTarget ? (target?.kind ?? writeTarget.kind) : (target?.kind ?? null),
+      clientName: ctx.clientName,
+      status: awaitingUser ? 'awaitingUser' : 'pending',
+    });
+
+    if (!awaitingUser && writeTarget) {
+      const payload = optimisticPayload(toolName, args, target, now, timeZone);
+      if (payload) {
+        ctx.mirror.put(ctx.userId, {
+          module: decision.module,
+          kind: target?.kind ?? writeTarget.kind,
+          id: assignedEntityID ?? target!.id,
+          updatedAt: now.toISOString(),
+          payload,
+        }, command.id);
+      }
+    }
+
+    if (decision.kind === 'pendingDeletion') {
+      audit('deletion_requested', decision.module);
+      return {
+        isError: false,
+        result: {
+          status: 'awaiting_user_approval', requestId: command.id,
+          message: 'Nothing was deleted. STANDARD will ask the user to approve this deletion.',
+        },
+      };
+    }
+    if (decision.kind === 'requireConfirmation') {
+      audit('awaiting_confirmation', decision.module);
+      return {
+        isError: false,
+        result: {
+          status: 'awaiting_user_confirmation', requestId: command.id, reason: decision.reason,
+          message: 'Proposed. The change is applied only after the user confirms it in STANDARD.',
+        },
+      };
+    }
+    audit('queued', decision.module);
+    return {
+      isError: false,
+      result: {
+        status: 'queued', requestId: command.id, ...(assignedEntityID ? { id: assignedEntityID } : {}),
+        message: 'Accepted. STANDARD applies the change on the user’s device the next time it syncs; reads already reflect it.',
+      },
+    };
+  } catch (error) {
+    if (error instanceof ToolInputError) {
+      audit('rejected', decision.module, 'invalid input');
+      return fail(error.message);
+    }
+    throw error;
+  }
+}

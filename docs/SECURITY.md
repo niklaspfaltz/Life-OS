@@ -41,23 +41,37 @@ Settings → Claude → Activity.
 
 ### Backend
 
-* TLS only (deploy behind HTTPS). HSTS header set.
+* TLS only (deploy behind HTTPS). HSTS is sent when `PUBLIC_BASE_URL` is https;
+  `nosniff` and `no-referrer` are always sent.
 * Anthropic API key only in `ANTHROPIC_API_KEY` env var; never returned to clients.
 * App authentication: Sign in with Apple identity token verified against
   Apple's JWKS (issuer, audience, expiry), then opaque random session tokens
   (32 bytes). Only SHA-256 hashes of tokens are stored.
 * OAuth 2.1 for MCP clients: authorization code + PKCE S256 mandatory,
-  dynamic client registration, exact redirect URI match, short-lived codes
-  (5 min, single use), access tokens 1 h, rotating refresh tokens, revocation.
+  dynamic client registration (https or loopback redirect URIs only), exact
+  redirect URI match, tokens bound to the `/mcp` resource (RFC 8707),
+  short-lived codes (5 min, single use; a replayed code revokes the tokens it
+  issued), access tokens 1 h, refresh tokens 30 days with rotation and reuse
+  detection (reuse revokes the whole token family), revocation endpoint.
   User consent requires a pairing code generated in the app (8 chars,
-  10 minutes, single use, rate-limited).
-* Bridge mirror encrypted at rest with AES-256-GCM (`DATA_ENCRYPTION_KEY`);
-  disabling a module purges its mirror rows; "Disconnect Claude" purges all
-  mirror data, commands and tokens for the user.
+  10 minutes, single use, rate-limited, at most 5 failed attempts per pending
+  request). The consent page forbids framing (CSP `frame-ancestors 'none'`).
+* Mirror records, queued commands, OAuth client data and assistant
+  conversations are encrypted at rest with AES-256-GCM (`DATA_ENCRYPTION_KEY`);
+  the associated data binds each ciphertext to its user and record, so rows
+  cannot be swapped between users. Disabling a module purges its mirror rows
+  and rejects its queued commands; "Disconnect Claude" revokes every grant,
+  purges the mirror and rejects open commands. `DELETE /v1/account` removes
+  everything stored for the user.
 * Every query is scoped by `user_id` derived from the token — never from input.
-* Tool inputs validated with Zod; unknown fields rejected.
-* Rate limiting on auth, pairing and assistant endpoints.
-* Audit log of MCP and assistant tool calls (tool, module, access, outcome, client).
+* Request bodies validated with zod. Tool arguments are validated against the
+  catalog JSON schema with a port of the app's `ToolArgumentValidator`
+  (unknown fields rejected), then by semantic checks (date formats, ranges,
+  non-overlapping plan blocks).
+* Rate limiting on sign-in, consent, bridge (60/min), assistant and MCP
+  (120/min) endpoints.
+* Audit log of MCP and assistant tool calls and of permission/connection
+  changes (tool, module, outcome, client) — never content.
 
 ### Data export and disconnection
 
@@ -72,5 +86,10 @@ Settings → Claude → Activity.
 
 * App Attest / DeviceCheck for backend requests is not yet implemented.
 * Rate limiting is in-process (single instance). Use a shared store if scaled out.
-* Mirror encryption uses a single server key; per-user key wrapping would
-  limit blast radius further.
+* Mirror encryption uses a single server key without rotation tooling;
+  per-user key wrapping would limit blast radius further.
+* No silent push: queued MCP commands are applied when the app is opened or
+  refreshes in the background, so external writes can take a while to land.
+* Server-side refusal fallback is enabled for the in-app assistant
+  (`fallbacks: "default"`): if the primary model declines, the API may answer
+  with its fallback model; the response reports which model answered.

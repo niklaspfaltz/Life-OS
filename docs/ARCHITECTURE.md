@@ -239,7 +239,15 @@ through a **controlled bridge**, not a second independent database:
 * **Calendar writes to external (Apple) calendars** always arrive as proposals
   that the user confirms in the app.
 
-The MCP server uses the official TypeScript SDK with Streamable HTTP transport.
+Wire contract, payload shapes per kind and ack semantics: [`BRIDGE.md`](BRIDGE.md).
+Reads are answered from the mirror: health questions from app-computed
+`health_day` records, weekly/monthly summaries from `period_summary` records
+(`InsightsCalculator` runs on the device), so the server never derives health
+or insight numbers itself.
+
+The MCP server uses the official TypeScript SDK with Streamable HTTP transport
+(stateless, JSON responses; a fresh server per request lists only the tools the
+connection may use right now).
 Authentication is OAuth 2.1 with PKCE (S256), dynamic client registration and
 protected-resource metadata. The user approves a client on a consent page by
 entering a short-lived pairing code generated in STANDARD → Settings → Claude.
@@ -250,7 +258,20 @@ TypeScript on Node ≥ 22.13, Express 5, `@modelcontextprotocol/sdk`,
 `@anthropic-ai/sdk`, `zod`, `jose`, built-in `node:sqlite`. Single process,
 single SQLite file on a persistent volume — intentionally small. All secrets
 come from environment variables (`backend/.env.example`). See
-`backend/README.md` for configuration and deployment.
+`backend/README.md` for configuration and deployment (`backend/Dockerfile`,
+built from the repository root so `shared/tool-catalog.json` is included).
+
+```
+backend/src
+├── index.ts, app.ts, config.ts, db.ts, store.ts
+├── lib/        permissions, catalog, validator, authorizer (ports of StandardCore),
+│               scopes, time (Intl-based, DST-safe), text, crypto, rateLimit
+├── auth/       Sign in with Apple → device sessions; dev sign-in (non-production)
+├── bridge/     mirror + command queue, /v1/bridge routes
+├── mcp/        reads (17 read tools over the mirror), writes (queued), executor, server
+├── oauth/      OAuth 2.1 provider for the SDK's auth router, consent page
+└── assistant/  system prompt, conversation service (manual tool loop), routes
+```
 
 ## 8. Testing strategy
 

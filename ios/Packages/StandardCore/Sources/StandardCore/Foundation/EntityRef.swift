@@ -18,6 +18,10 @@ public enum EntityKind: String, Codable, CaseIterable, Sendable {
     case goal
     case milestone
     case focusSession = "focus_session"
+    /// Bridge-only: one day of Apple Health aggregates (id = day key).
+    case healthDay = "health_day"
+    /// Bridge-only: a weekly or monthly insights summary (id = "week:2026-06-08" / "month:2026-06").
+    case periodSummary = "period_summary"
 }
 
 /// A stable, CloudKit-friendly reference to any entity: `"<kind>:<uuid>"`.

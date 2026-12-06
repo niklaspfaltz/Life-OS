@@ -1,0 +1,84 @@
+import { z } from 'zod';
+import { AI_ACCESS, AI_MODULES } from '../lib/permissions.js';
+
+/**
+ * Wire contract between the app and `/v1/bridge`. Keep in sync with
+ * ios/Packages/StandardCore/Sources/StandardCore/Bridge/BridgeModels.swift
+ * and EntityKind in Foundation/EntityRef.swift. Payload shapes per kind: docs/BRIDGE.md.
+ */
+
+export const ENTITY_KINDS = [
+  'task', 'subtask', 'task_list', 'event', 'external_event', 'daily_plan', 'time_block', 'habit',
+  'journal_entry', 'collection_item', 'collection', 'note', 'goal', 'milestone', 'focus_session',
+  'health_day', 'period_summary',
+] as const;
+export type EntityKind = (typeof ENTITY_KINDS)[number];
+
+/** Module each mirrored kind belongs to; uploads that disagree are rejected. */
+export const KIND_MODULE: Partial<Record<EntityKind, (typeof AI_MODULES)[number]>> = {
+  task: 'tasks',
+  event: 'calendar',
+  external_event: 'calendar',
+  daily_plan: 'planner',
+  habit: 'habits',
+  journal_entry: 'journal',
+  collection_item: 'collector',
+  note: 'knowledge',
+  goal: 'goals',
+  focus_session: 'focus',
+  health_day: 'health',
+  period_summary: 'insights',
+};
+
+const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'must be an ISO 8601 date');
+const uuidLike = z.string().min(1).max(64).regex(/^[A-Za-z0-9._:-]+$/);
+
+export const bridgeRecordSchema = z.object({
+  module: z.enum(AI_MODULES),
+  kind: z.enum(ENTITY_KINDS),
+  id: uuidLike,
+  updatedAt: isoDate,
+  payload: z.record(z.string(), z.unknown()),
+});
+export type BridgeRecord = z.infer<typeof bridgeRecordSchema>;
+
+/** "kind:id" — split at the first colon, so ids may contain colons ("period_summary:week:2026-06-08"). */
+const entityRefSchema = z
+  .string()
+  .regex(/^[a-z_]+:[A-Za-z0-9._:-]{1,64}$/)
+  .refine((v) => (ENTITY_KINDS as readonly string[]).includes(v.slice(0, v.indexOf(':'))), 'unknown entity kind');
+
+export const bridgeUploadSchema = z.object({
+  replaceModules: z.array(z.enum(AI_MODULES)).default([]),
+  upserts: z.array(bridgeRecordSchema).max(5000).default([]),
+  deletions: z.array(entityRefSchema).max(5000).default([]),
+  timeZoneIdentifier: z.string().min(1).max(64),
+});
+export type BridgeUpload = z.infer<typeof bridgeUploadSchema>;
+
+export const COMMAND_STATUSES = ['pending', 'applied', 'rejected', 'awaitingUser'] as const;
+export type CommandStatus = (typeof COMMAND_STATUSES)[number];
+
+export interface BridgeCommand {
+  id: string;
+  toolName: string;
+  module: (typeof AI_MODULES)[number];
+  access: (typeof AI_ACCESS)[number];
+  arguments: Record<string, unknown>;
+  assignedEntityID: string | null;
+  clientName: string;
+  createdAt: string;
+  status: CommandStatus;
+}
+
+export const bridgeAckSchema = z.object({
+  acks: z
+    .array(
+      z.object({
+        commandID: z.string().min(1).max(64),
+        status: z.enum(['applied', 'rejected']),
+        message: z.string().max(500).nullish(),
+      }),
+    )
+    .max(500),
+});

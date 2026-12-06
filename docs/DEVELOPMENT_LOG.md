@@ -23,4 +23,41 @@
 * Claude model `claude-opus-5-5` with adaptive thinking; manual tool loop
   because write tools need on-device approval.
 
-(continued below as work progresses)
+
+### StandardCore
+* Domain logic for scheduling, recurrence, tasks, habits, calendar layout,
+  focus, sleep, insights, collector, goals, journal, knowledge, dashboard,
+  widgets and the Claude policy (permissions, authorizer, argument validator,
+  tool catalog) — 83 tests, Linux (Docker), warnings as errors.
+* Fixed during testing: diacritic folding trimmed excerpts; focus remaining
+  time assertion.
+* Bridge contract: `BridgeRecordKey` ("kind:id", ids may contain colons),
+  `EntityKind.healthDay` / `.periodSummary`, `BridgeCommandList`,
+  `BridgeAckBatch`; JSON parity tests with the backend.
+
+### Backend (TypeScript)
+* Express 5 + `node:sqlite`, no external services besides Anthropic.
+* Policy ported from Swift (permissions, authorizer, validator) with parity
+  tests and a catalog drift check against the Swift resource copy.
+* OAuth 2.1 provider for the MCP SDK's auth router: DCR, PKCE S256, RFC 8707
+  resource binding, pairing-code consent page, refresh rotation with reuse
+  detection, code-replay revocation, grant listing/revocation.
+* Remote MCP: stateless Streamable HTTP; tools = scopes ∩ live permissions;
+  17 read tools answered from the encrypted mirror; writes queued as
+  commands (optimistic mirror for direct ones, `awaitingUser` for daily
+  plans, Apple Calendar and deletions); every call audited.
+* Assistant: server-held encrypted conversation, manual tool loop, frozen
+  system prompt + tool set per conversation (cache-friendly, preserves
+  thinking), adaptive thinking, effort `medium`, server-side refusal
+  fallback, tool input validation before the device runs anything.
+* Problems hit and fixed: `@anthropic-ai/sdk` version (1.x), npm arborist
+  peer bug (`legacy-peer-deps`), the SDK's bearer middleware checks token
+  expiry against the real clock (tests use a real-time clock), server close
+  races in tests, nondeterministic command order (rowid tiebreaker), the
+  `dev` script could not run TS sources with `.js` specifiers (now
+  `tsc --watch` + `node --watch`), deletion refs rejected ids with colons,
+  HSTS was documented but not sent.
+* 42 tests (vitest), `tsc --noEmit` clean, production build smoke-tested;
+  Docker runtime stage verified (healthy, OAuth metadata, dev sign-in
+  disabled in production). `npm ci` cannot reach the registry from inside
+  `docker build` in this sandbox, so the build stage was not executed here.
