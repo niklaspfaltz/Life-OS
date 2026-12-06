@@ -98,7 +98,7 @@ widgets or Live Activity at runtime.
 | Performance profiling (Instruments) | ⏳ |
 | UI smoke test in the Simulator (launch, every tab, every More module, Settings pages, create a task) | ✅ (passes in CI, iPhone 17 Pro, iOS 26.5) |
 | App Attest (attested sign-in, signed assistant requests; `APP_ATTEST` off/optional/required) | ✅ backend (tested with a test CA) · 🟡 app (needs a device) |
-| App icon artwork | ⏳ |
+| App icon (light, dark, tinted; sources in `design/app-icon`) | ✅ (rendered; check on the Home Screen of a device) |
 
 ## Next recommended steps
 

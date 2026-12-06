@@ -115,3 +115,34 @@
   both tests pass on iPhone 17 Pro / iOS 26.5.
 * Screenshots of every screen are in the run's `ui-smoke-screenshots`
   artifact; they could not be viewed from this environment.
+
+### Journal lock, Apple Reminders, background push, App Attest, app icon
+* **Journal lock** (Settings → Privacy): Face ID / Touch ID / Optic ID with the
+  device passcode as fallback (LocalAuthentication). Turning it on or off needs
+  a confirmation; the journal locks again when the app goes to the background,
+  and the JSON export (which contains journal entries) asks for the same
+  confirmation while the lock is on. Type-checked and built in CI; biometrics
+  are not testable in the Simulator smoke test.
+* **Apple Reminders** (Settings → Planner & calendars): off by default; when
+  turned on, the planner shows open reminders for the day (today also lists
+  overdue ones) in a read-only strip. STANDARD never changes or deletes them.
+  Reloads when Apple Reminders changes outside the app.
+* **Background push for Claude requests**: the backend sends a content-free
+  background push (`apns-push-type: background`, priority 5, debounced per user)
+  to the one device that answers Claude, so changes are applied without
+  opening the app. The device token is stored encrypted and removed when that
+  device stops answering, when APNs reports it invalid, or with the account.
+  Off unless `APNS_*` is configured. Backend: 8 tests (ES256 JWT, debounce,
+  token removal on 410, HTTP/2 transport). App: type-checked and built in CI;
+  delivery needs a signed device build.
+* **App Attest** (`APP_ATTEST=off|optional|required`): attested sign-in binds a
+  Secure Enclave key to the session; assistant requests carry assertions over
+  method, path and body with an increasing counter. Apple's root CA is bundled
+  (taken from two independent npm packages with identical bytes, SHA-256
+  fingerprint pinned in a test; apple.com was not reachable from here). The
+  verifier is tested against attestations signed by a throwaway test CA with
+  the same structure (`backend/test/fixtures/make-app-attest.mjs`), not against
+  a real device attestation; the first real check needs an iPhone.
+* **App icon**: light, dark (transparent, iOS draws the backdrop) and tinted
+  variants, rendered from SVG sources in `design/app-icon` (warm white, three
+  planner lines, a champagne "now" dot). The light PNG has no alpha channel.
