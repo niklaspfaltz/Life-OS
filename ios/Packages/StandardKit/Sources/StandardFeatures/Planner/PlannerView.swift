@@ -320,6 +320,8 @@ struct TimelineCard: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .background(tint.opacity(isBlock ? 0.10 : 0.16), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        // Opaque underneath the tint, so the hour lines do not run through the text.
+        .background(StandardColor.background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay {
             if isBlock {
                 RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(tint.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))

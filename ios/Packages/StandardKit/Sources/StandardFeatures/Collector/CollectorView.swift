@@ -17,12 +17,13 @@ struct CollectorView: View {
         let stats = app.store.collector.statistics()
         ScrollView {
             VStack(alignment: .leading, spacing: StandardSpacing.l) {
+                // Counts side by side; the amount gets the full width so it never breaks mid-number.
                 StatRow {
                     StatTile("Owned", value: "\(stats.ownedCount)")
                     StatTile("Wishlist", value: "\(stats.wishlistCount)")
-                    StatTile("Recorded value", value: stats.recordedPurchaseTotals.first.map(MoneyText.format) ?? "—",
-                             footnote: stats.itemsWithoutPrice > 0 ? "\(stats.itemsWithoutPrice) without price" : nil)
                 }
+                StatTile("Recorded value", value: stats.recordedPurchaseTotals.first.map(MoneyText.format) ?? "—",
+                         footnote: stats.itemsWithoutPrice > 0 ? "\(stats.itemsWithoutPrice) without price" : nil)
                 Picker("Show", selection: $filter.ownership) {
                     Text("Collection").tag(CollectorFilter.Ownership.owned)
                     Text("Wishlist").tag(CollectorFilter.Ownership.wishlist)
