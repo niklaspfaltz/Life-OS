@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Shared helpers for the UI tests: launch with in-memory data and move between screens.
@@ -7,9 +8,9 @@ extension XCTestCase {
     static let moreModules = ["Health", "Habits", "Collector", "Knowledge", "Goals", "Focus", "Insights", "Assistant", "Settings"]
 
     @MainActor
-    func launchForUITests() -> XCUIApplication {
+    func launchForUITests(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting"]
+        app.launchArguments = ["--uitesting"] + arguments
         // Nothing here should ask for a permission; decline if something does.
         addUIInterruptionMonitor(withDescription: "System alert") { alert in
             for label in ["Don’t Allow", "Don't Allow", "Not Now", "Cancel"] where alert.buttons[label].exists {
@@ -34,6 +35,28 @@ extension XCTestCase {
     func goBack(_ app: XCUIApplication, to title: String) {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), "Did not return to \(title)")
+    }
+
+    /// Prints a reduced JPEG of the screen to the test log in base64 lines prefixed
+    /// "SCREENSHOT [name] index/count", for CI runs whose result bundle cannot be downloaded.
+    @MainActor
+    func printScreenshot(_ app: XCUIApplication, _ name: String, width: CGFloat = 402) {
+        let image = app.screenshot().image
+        guard image.size.width > 0 else { return }
+        let size = CGSize(width: width, height: (image.size.height * width / image.size.width).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let reduced = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+        guard let data = reduced.jpegData(compressionQuality: 0.6) else { return }
+        let encoded = Array(data.base64EncodedString().utf8)
+        let lineLength = 3000
+        let count = (encoded.count + lineLength - 1) / lineLength
+        for index in 0..<count {
+            let chunk = encoded[(index * lineLength)..<min((index + 1) * lineLength, encoded.count)]
+            print("SCREENSHOT [\(name)] \(index + 1)/\(count) \(String(decoding: chunk, as: UTF8.self))")
+        }
     }
 
     @MainActor

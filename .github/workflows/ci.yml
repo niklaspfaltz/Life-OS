@@ -85,7 +85,7 @@ jobs:
           xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD \
             -destination "id=$SIMULATOR_ID" -resultBundlePath TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO test-without-building > test.log 2>&1 || status=$?
-          grep -E "Test (Case|Suite)|error:|XCTAssert|failed|passed|ACCESSIBILITY" test.log | head -300
+          grep -E "Test (Case|Suite)|error:|XCTAssert|failed|passed|ACCESSIBILITY|SCREENSHOT" test.log | head -2000
           xcrun xcresulttool get test-results summary --path TestResults.xcresult || true
           exit $status
       - name: Export screenshots and crash reports

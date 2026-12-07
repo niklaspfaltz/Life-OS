@@ -55,8 +55,46 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.failures.isEmpty, "\(findings.failures.count) accessibility issue(s):\n\(report)")
     }
 
+    /// The audit's Dynamic Type checks predict from the default text size. This test runs the app
+    /// at the largest accessibility text size and checks that no text is cut off there.
     @MainActor
-    private func audit(_ app: XCUIApplication, screen: String, into findings: inout AuditFindings) {
+    func testLargestTextSizeKeepsTextWhole() throws {
+        let app = launchForUITests(arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        var findings = AuditFindings()
+        let largest = "largest text"
+
+        let skip = app.buttons["Skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 30), "Onboarding did not appear")
+        audit(app, screen: "Onboarding, \(largest)", types: .textClipped, into: &findings)
+        printScreenshot(app, "Onboarding, \(largest)")
+        skip.tap()
+
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 10), "Tab bar did not appear")
+        for tab in Self.tabs {
+            tabBar.buttons[tab].tap()
+            audit(app, screen: "\(tab), \(largest)", types: .textClipped, into: &findings)
+            printScreenshot(app, "\(tab), \(largest)")
+        }
+        tabBar.buttons["More"].tap()
+        XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
+        audit(app, screen: "More, \(largest)", types: .textClipped, into: &findings)
+        printScreenshot(app, "More, \(largest)")
+        for module in ["Insights", "Settings"] {
+            open(app, app.buttons[module].firstMatch, expecting: module)
+            audit(app, screen: "\(module), \(largest)", types: .textClipped, into: &findings)
+            printScreenshot(app, "\(module), \(largest)")
+            goBack(app, to: "More")
+        }
+
+        for finding in findings.failures { print("ACCESSIBILITY: \(finding)") }
+        for finding in findings.underSystemBars { print("ACCESSIBILITY (under system bars, not failing): \(finding)") }
+        XCTAssertTrue(findings.failures.isEmpty, "\(findings.failures.count) issue(s) at the largest text size:\n\(findings.report)")
+    }
+
+    @MainActor
+    private func audit(_ app: XCUIApplication, screen: String, types: XCUIAccessibilityAuditType = .all,
+                       into findings: inout AuditFindings) {
         let bars = systemBarFrames(app)
         var failures: [String] = []
         var underBars: [String] = []
@@ -65,7 +103,7 @@ final class AccessibilityAuditTests: XCTestCase {
             failures = []
             underBars = []
             do {
-                try runAudit(app, screen: screen, bars: bars, failures: &failures, underBars: &underBars)
+                try runAudit(app, screen: screen, bars: bars, types: types, failures: &failures, underBars: &underBars)
                 break
             } catch {
                 if attempt == 2 { failures.append("[\(screen)] audit could not run: \(error.localizedDescription)") }
@@ -73,38 +111,37 @@ final class AccessibilityAuditTests: XCTestCase {
         }
         findings.failures += failures
         findings.underSystemBars += underBars
+        if !failures.isEmpty { printScreenshot(app, "audit \(screen)") }
         if !bars.isEmpty {
             findings.notes.append("[\(screen)] system zones: " + bars.map(Self.describe).joined(separator: ", "))
         }
     }
 
     @MainActor
-    private func runAudit(_ app: XCUIApplication, screen: String, bars: [CGRect],
+    private func runAudit(_ app: XCUIApplication, screen: String, bars: [CGRect], types: XCUIAccessibilityAuditType = .all,
                           failures: inout [String], underBars: inout [String]) throws {
-        var found: [String] = []
-        var system: [String] = []
-        defer {
-            failures = found
-            underBars = system
+        // Collect first and look the elements up afterwards: queries inside the handler count
+        // against the audit's time limit.
+        var issues: [XCUIAccessibilityAuditIssue] = []
+        try app.performAccessibilityAudit(for: types) { issue in
+            issues.append(issue)
+            return true // collected; asserted once at the end
         }
-        do {
-            try app.performAccessibilityAudit(for: .all) { issue in
-                let element = issue.element
-                let names = [element?.identifier, element?.label].compactMap { $0 }.filter { !$0.isEmpty }
-                let frame = (element?.exists ?? false) ? element?.frame : nil
-                var line = "[\(screen)] \(issue.compactDescription)"
-                if !names.isEmpty { line += " — \(names.joined(separator: " / "))" }
-                if let frame { line += " at \(Self.describe(frame))" }
-                // Search fields are UIKit's own control (UISearchBarTextField), drawn in the bar.
-                let systemDrawn = element?.elementType == .searchField
-                    || issue.detailedDescription.contains("UISearchBarTextField")
-                    || (frame.map { frame in bars.contains { $0.intersects(frame) } } ?? false)
-                if systemDrawn, Self.systemBarTypes.contains(issue.auditType) {
-                    system.append(line)
-                } else {
-                    found.append(line + " | \(issue.detailedDescription)")
-                }
-                return true // collected; asserted once at the end
+        for issue in issues {
+            let element = issue.element
+            let names = [element?.identifier, element?.label].compactMap { $0 }.filter { !$0.isEmpty }
+            let frame = (element?.exists ?? false) ? element?.frame : nil
+            var line = "[\(screen)] \(issue.compactDescription)"
+            if !names.isEmpty { line += " — \(names.joined(separator: " / "))" }
+            if let frame { line += " at \(Self.describe(frame))" }
+            // Search fields are UIKit's own control (UISearchBarTextField), drawn in the bar.
+            let systemDrawn = element?.elementType == .searchField
+                || issue.detailedDescription.contains("UISearchBarTextField")
+                || (frame.map { frame in bars.contains { $0.intersects(frame) } } ?? false)
+            if systemDrawn, Self.systemBarTypes.contains(issue.auditType) {
+                underBars.append(line)
+            } else {
+                failures.append(line + " | \(issue.detailedDescription)")
             }
         }
     }

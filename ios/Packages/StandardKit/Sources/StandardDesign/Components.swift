@@ -73,13 +73,9 @@ public struct StatTile: View {
         VStack(alignment: .leading, spacing: StandardSpacing.xxs) {
             Text(label).font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            // Large numerals when they fit on one line, otherwise a smaller size that may wrap:
-            // never truncated or shrunk out of Dynamic Type.
-            ViewThatFits(in: .horizontal) {
-                Text(value).font(StandardFont.metric).fixedSize()
-                Text(value).font(StandardFont.metricCompact).fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(StandardColor.textPrimary)
+            // One text that wraps rather than truncates or shrinks out of Dynamic Type.
+            Text(value).font(StandardFont.metric).foregroundStyle(StandardColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
             if let text = footnote ?? provenance.map({ $0 == .recorded ? "Recorded" : "Estimate" }) {
                 Text(text).font(StandardFont.caption).foregroundStyle(StandardColor.textTertiary)
             }
