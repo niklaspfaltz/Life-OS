@@ -58,6 +58,8 @@ public struct RootView: View {
         }
         .tint(StandardColor.textPrimary)
         .preferredColorScheme(app.preferences.appearance.colorScheme)
+        .environment(\.standardDensity, app.preferences.density)
+        .onChange(of: app.preferences.accent, initial: true) { _, accent in StandardTheme.shared.accent = accent }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .newTask: TaskEditor(task: nil)

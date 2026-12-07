@@ -12,7 +12,8 @@
     "planner",
     "focus",
     "insights",
-    "custom"
+    "custom",
+    "appearance"
   ],
   "entityModules": {
     "task": "tasks",
@@ -1758,6 +1759,102 @@
         "required": [
           "id"
         ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_app_layout",
+      "module": "appearance",
+      "access": "read",
+      "description": "The app's look and layout: light or dark mode, accent colour, spacing, the cards Home shows in order, the three modules in the tab bar, the presets each accepts and recent changes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_app_layout",
+      "module": "appearance",
+      "access": "update",
+      "description": "Propose a change to the app's look or layout; set only what should change. The user reviews it in STANDARD before it applies and can undo it later. Only the presets get_app_layout lists exist: no custom colours, fonts, screens or code.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ]
+          },
+          "accent": {
+            "type": "string",
+            "enum": [
+              "champagne",
+              "sage",
+              "ocean",
+              "plum",
+              "rose",
+              "graphite"
+            ]
+          },
+          "density": {
+            "type": "string",
+            "enum": [
+              "comfortable",
+              "compact"
+            ],
+            "description": "compact puts cards and lists closer together."
+          },
+          "homeSections": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "todayOverview",
+                "agenda",
+                "tasks",
+                "habits",
+                "myModules",
+                "sleep",
+                "goals",
+                "focus",
+                "dailyProgress",
+                "quickActions",
+                "journalPrompt"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 11,
+            "description": "Cards Home shows, in order; cards not listed are hidden. Each card once."
+          },
+          "tabs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "planner",
+                "tasks",
+                "journal",
+                "health",
+                "habits",
+                "collector",
+                "knowledge",
+                "goals",
+                "focus",
+                "insights",
+                "modules"
+              ]
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "The three modules in the tab bar, in order. Home is always first and More (with Settings) last. Each module once."
+          }
+        },
+        "required": [],
         "additionalProperties": false
       }
     },

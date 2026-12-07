@@ -3,17 +3,19 @@ import StandardCore
 
 /// Surface container: cream fill, hairline border, large radius.
 public struct StandardCard<Content: View>: View {
-    private let padding: CGFloat
+    @Environment(\.standardDensity) private var density
+    private let padding: CGFloat?
     private let content: Content
 
-    public init(padding: CGFloat = StandardSpacing.m, @ViewBuilder content: () -> Content) {
+    /// - Parameter padding: nil follows the density the user chose.
+    public init(padding: CGFloat? = nil, @ViewBuilder content: () -> Content) {
         self.padding = padding
         self.content = content()
     }
 
     public var body: some View {
         content
-            .padding(padding)
+            .padding(padding ?? density.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(StandardColor.surface, in: RoundedRectangle(cornerRadius: StandardRadius.large, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: StandardRadius.large, style: .continuous).strokeBorder(StandardColor.separator, lineWidth: 1))
@@ -472,9 +474,12 @@ public struct FilterChip: View {
 
 /// Screen background + standard list styling.
 public struct StandardScreen: ViewModifier {
+    @Environment(\.standardDensity) private var density
+
     public func body(content: Content) -> some View {
         content
             .scrollContentBackground(.hidden)
+            .listSectionSpacing(density == .compact ? .compact : .default)
             .background(StandardColor.background.ignoresSafeArea())
             .tint(StandardColor.accent)
     }

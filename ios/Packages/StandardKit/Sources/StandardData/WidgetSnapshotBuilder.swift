@@ -17,8 +17,9 @@ public final class WidgetSnapshotBuilder {
     ///   - appleEvents: today's and tomorrow's Apple Calendar occurrences (already filtered by the user's calendar choice).
     ///   - sleepNights: recent nights from Health, nil when Health is not connected.
     ///   - focus: the running focus timer, if any.
+    ///   - accent: the accent the user chose, so widgets match the app.
     public func build(displayName: String?, appleEvents: [AgendaEvent], sleepNights: [SleepNight]?,
-                      focus: FocusTimerState?, now: Date = Date()) -> WidgetSnapshot {
+                      focus: FocusTimerState?, accent: AccentPreset = .champagne, now: Date = Date()) -> WidgetSnapshot {
         let today = calendar.startOfDay(for: now)
         let dayAfterTomorrow = DayMath.addDays(2, to: today, calendar: calendar)
         let window = DateInterval(start: today, end: dayAfterTomorrow)
@@ -101,7 +102,8 @@ public final class WidgetSnapshotBuilder {
                               events: Array(events), tasks: Array(widgetTasks),
                               tasksRemainingToday: progress.total - progress.completed, tasksCompletedToday: progress.completed,
                               habits: habits, sleep: sleep, focus: focus, focusMinutesToday: Int(focusSeconds / 60),
-                              goals: Array(goals), journal: journal, collector: collector, insights: insights)
+                              goals: Array(goals), journal: journal, collector: collector, insights: insights,
+                              accent: accent.rawValue)
     }
 
     private func fetch<T: PersistentModel>(_ type: T.Type) -> [T] {

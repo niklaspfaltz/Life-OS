@@ -111,13 +111,17 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
     public var journal: Journal
     public var collector: Collector
     public var insights: Insights
+    /// The accent preset the user chose (`AccentPreset` raw value); nil in snapshots written
+    /// before the accent could be chosen.
+    public var accent: String?
 
     public init(generatedAt: Date, displayName: String? = nil, events: [Event] = [], tasks: [TaskItem] = [],
                 tasksRemainingToday: Int = 0, tasksCompletedToday: Int = 0, habits: [Habit] = [], sleep: Sleep? = nil,
                 focus: FocusTimerState? = nil, focusMinutesToday: Int = 0, goals: [Goal] = [],
                 journal: Journal = Journal(hasEntryToday: false, streakDays: 0, prompt: "What mattered today?"),
                 collector: Collector = Collector(ownedCount: 0, wishlistCount: 0, featuredName: nil, featuredBrand: nil, featuredItemID: nil),
-                insights: Insights = Insights(weekTasksCompleted: 0, weekFocusMinutes: 0, weekHabitRate: nil, dailyCompleted: [])) {
+                insights: Insights = Insights(weekTasksCompleted: 0, weekFocusMinutes: 0, weekHabitRate: nil, dailyCompleted: []),
+                accent: String? = nil) {
         self.generatedAt = generatedAt
         self.displayName = displayName
         self.events = events
@@ -132,7 +136,11 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
         self.journal = journal
         self.collector = collector
         self.insights = insights
+        self.accent = accent
     }
+
+    /// The accent to draw with; unknown or missing values fall back to the default.
+    public var accentPreset: AccentPreset { accent.flatMap(AccentPreset.init(rawValue:)) ?? .champagne }
 
     public static let empty = WidgetSnapshot(generatedAt: Date(timeIntervalSince1970: 0))
 

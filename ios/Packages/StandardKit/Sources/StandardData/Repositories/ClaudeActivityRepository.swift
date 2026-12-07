@@ -129,6 +129,7 @@ public final class EntityResolver {
         case .customModule, .customEntry: .custom
         case .healthDay: .health
         case .periodSummary: .insights
+        case .appLayout: .appearance
         }
     }
 
@@ -152,6 +153,7 @@ public final class EntityResolver {
         case .customEntry: first(CustomEntry.self, ref.id).map {
             "\($0.module?.definition.name ?? "Module") entry of \($0.date.formatted(date: .abbreviated, time: .shortened))"
         }
+        case .appLayout: "Look and layout"
         case .externalEvent, .healthDay, .periodSummary: nil
         }
     }
@@ -180,7 +182,7 @@ public final class EntityResolver {
         case .focusSession: model = first(FocusSession.self, ref.id)
         case .customModule: model = first(CustomModule.self, ref.id)
         case .customEntry: model = first(CustomEntry.self, ref.id)
-        case .externalEvent, .healthDay, .periodSummary:
+        case .externalEvent, .healthDay, .periodSummary, .appLayout:
             throw ToolWriteError("This item cannot be deleted from STANDARD.")
         }
         guard let model else { throw ToolWriteError("The item no longer exists.") }
@@ -196,7 +198,7 @@ public final class EntityResolver {
         case .goal, .milestone: .goals
         case .focusSession: .focus
         case .customModule, .customEntry: .custom
-        case .healthDay, .periodSummary: .profile
+        case .healthDay, .periodSummary, .appLayout: .profile
         }
         try changes.commit(domain)
     }

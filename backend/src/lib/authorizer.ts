@@ -14,11 +14,15 @@ export type ToolDecision =
   | { kind: 'denied'; reason: string };
 
 /** Tools that always need the user's confirmation, even when writes are allowed. */
-export const ALWAYS_CONFIRM = new Set(['create_daily_plan', 'update_daily_plan', 'create_custom_module', 'update_custom_module']);
+export const ALWAYS_CONFIRM = new Set([
+  'create_daily_plan', 'update_daily_plan', 'create_custom_module', 'update_custom_module', 'update_app_layout',
+]);
 
 /** Why a tool in ALWAYS_CONFIRM waits for the user (same text as ToolAuthorizer.confirmationReason). */
 export function confirmationReason(toolName: string): string {
-  return toolName.endsWith('_custom_module') ? 'Module changes are applied only after you review them.' : 'Plans are applied only after you review them.';
+  if (toolName.endsWith('_custom_module')) return 'Module changes are applied only after you review them.';
+  if (toolName === 'update_app_layout') return 'Changes to the look and layout are applied only after you review them.';
+  return 'Plans are applied only after you review them.';
 }
 
 export function authorize(

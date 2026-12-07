@@ -24,6 +24,7 @@ public enum ToolWrite: Equatable, Sendable {
     case updateCustomModule(id: String, patch: CustomModulePatch)
     case addCustomEntry(CustomEntryDraft)
     case updateCustomEntry(CustomEntryPatch)
+    case updateAppLayout(AppLayoutPatch)
     case requestDeletion(DeletionRequest)
 
     /// Entity the write targets (updates, completion, deletion); nil for creates.
@@ -478,6 +479,8 @@ public enum ToolWriteParser {
                                          values: a.value("values")?.objectValue ?? [:], note: a.rawString("note"))
             guard patch.date != nil || !patch.values.isEmpty || patch.note != nil else { throw ToolWriteError("The change is empty.") }
             return .updateCustomEntry(patch)
+        case "update_app_layout":
+            return .updateAppLayout(try AppLayoutPatch(arguments: arguments))
         case "request_deletion":
             return .requestDeletion(DeletionRequest(entityType: try a.requiredString("entityType"), id: try a.requiredString("id"),
                                                     reason: a.string("reason")))
@@ -696,6 +699,8 @@ public extension ToolWrite {
             return "Add a module entry"
         case .updateCustomEntry:
             return "Update a module entry"
+        case .updateAppLayout(let patch):
+            return patch.summary
         case .requestDeletion(let r):
             return "Delete \(r.entityType.replacingOccurrences(of: "_", with: " "))" + (r.reason.map { " — \($0)" } ?? "")
         }

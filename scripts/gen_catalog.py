@@ -30,6 +30,15 @@ BLOCK = obj({
     "taskId": ID,
 }, ["title", "start", "end"])
 
+# Look and layout (keep in sync with AppearancePreference, AccentPreset, LayoutDensity, DashboardSection and
+# TabBarModules in StandardCore; AppLayoutTests checks it).
+MODES = ["system", "light", "dark"]
+ACCENTS = ["champagne", "sage", "ocean", "plum", "rose", "graphite"]
+DENSITIES = ["comfortable", "compact"]
+HOME_SECTIONS = ["todayOverview", "agenda", "tasks", "habits", "myModules", "sleep", "goals", "focus", "dailyProgress",
+                 "quickActions", "journalPrompt"]
+TAB_MODULES = ["planner", "tasks", "journal", "health", "habits", "collector", "knowledge", "goals", "focus", "insights", "modules"]
+
 # Custom modules (keep in sync with CustomModuleSymbols / CustomModuleLimits in StandardCore).
 CUSTOM_SYMBOLS = ["square.grid.2x2.fill", "drop.fill", "cup.and.saucer.fill", "wineglass.fill", "fork.knife", "carrot.fill", "figure.walk", "figure.run", "dumbbell.fill", "bicycle", "bed.double.fill", "heart.fill", "pills.fill", "brain.head.profile", "face.smiling", "leaf.fill", "sun.max.fill", "moon.fill", "bolt.fill", "flame.fill", "scalemass.fill", "book.fill", "graduationcap.fill", "pencil", "paintbrush.fill", "music.note", "gamecontroller.fill", "camera.fill", "airplane", "car.fill", "house.fill", "briefcase.fill", "cart.fill", "creditcard.fill", "dollarsign.circle.fill", "pawprint.fill", "phone.fill", "tv.fill", "clock.fill", "star.fill", "checkmark.circle.fill", "chart.bar.fill", "sparkles"]
 FIELD_ID = {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$",
@@ -220,6 +229,20 @@ tools = [
    obj({"id": ID, "values": ENTRY_VALUES,
         "date": {"type": "string", "description": "YYYY-MM-DD or ISO 8601 date-time with offset."},
         "note": {"type": "string", "maxLength": 2000}}, ["id"])),
+  # LOOK AND LAYOUT
+  ("get_app_layout", "appearance", "read",
+   "The app's look and layout: light or dark mode, accent colour, spacing, the cards Home shows in order, the three modules in the tab bar, the presets each accepts and recent changes.",
+   obj({})),
+  ("update_app_layout", "appearance", "update",
+   "Propose a change to the app's look or layout; set only what should change. The user reviews it in STANDARD before it applies and can undo it later. Only the presets get_app_layout lists exist: no custom colours, fonts, screens or code.",
+   obj({"mode": {"type": "string", "enum": MODES},
+        "accent": {"type": "string", "enum": ACCENTS},
+        "density": {"type": "string", "enum": DENSITIES, "description": "compact puts cards and lists closer together."},
+        "homeSections": {"type": "array", "items": {"type": "string", "enum": HOME_SECTIONS}, "minItems": 1,
+                         "maxItems": len(HOME_SECTIONS),
+                         "description": "Cards Home shows, in order; cards not listed are hidden. Each card once."},
+        "tabs": {"type": "array", "items": {"type": "string", "enum": TAB_MODULES}, "minItems": 3, "maxItems": 3,
+                 "description": "The three modules in the tab bar, in order. Home is always first and More (with Settings) last. Each module once."}})),
   # DELETION
   ("request_deletion", None, "delete",
    "Ask the user to delete an item. Nothing is deleted immediately: STANDARD shows a pending deletion the user must approve.",
@@ -229,7 +252,7 @@ tools = [
 
 catalog = {
   "version": 1,
-  "modules": ["calendar", "tasks", "habits", "health", "journal", "collector", "knowledge", "goals", "planner", "focus", "insights", "custom"],
+  "modules": ["calendar", "tasks", "habits", "health", "journal", "collector", "knowledge", "goals", "planner", "focus", "insights", "custom", "appearance"],
   "entityModules": {"task": "tasks", "event": "calendar", "habit": "habits", "journal_entry": "journal",
                      "collection_item": "collector", "note": "knowledge", "goal": "goals", "daily_plan": "planner",
                      "custom_module": "custom", "custom_entry": "custom"},

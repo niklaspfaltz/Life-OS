@@ -16,6 +16,8 @@ struct STANDARDApp: App {
     init() {
         let launch = AppLaunch.make()
         if case .ready(let model) = launch {
+            // Before the first frame, so the chosen accent shows from the start.
+            StandardTheme.shared.accent = model.preferences.accent
             AppDependencyManager.shared.add(dependency: model)
             WidgetActionSink.drainNow = { [weak model] in model?.applyWidgetActions() }
             // Background pushes can launch the app without a window, so the delegate gets the model here.

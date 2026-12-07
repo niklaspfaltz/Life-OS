@@ -47,7 +47,7 @@ struct ClaudeSettingsView: View {
                 Text("What Claude may use")
                     .sectionText()
             } footer: {
-                Text("Read only: Claude can look but not change anything. Read & write: Claude can add and edit. Deleting always waits for your approval. Journal is off until you turn it on.")
+                Text("Read only: Claude can look but not change anything. Read & write: Claude can add and edit. Deleting, and changes to the look, the layout or your own modules, always wait for your approval. Journal is off until you turn it on.")
                     .sectionText()
             }
 

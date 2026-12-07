@@ -48,7 +48,10 @@ deliberately **not** SwiftData entities:
   snapshot. It is never synced to iCloud or uploaded unless Claude health
   access is explicitly enabled.
 * `UserPreferences` is a Codable value stored by `PreferencesStore`
-  (App Group `UserDefaults` + iCloud key-value store).
+  (App Group `UserDefaults` + iCloud key-value store). This includes the look
+  and layout (`AppLayout`: appearance, accent, density, Home cards, tab bar)
+  and the history of the changes Claude made to it (`AppLayoutHistory`, the
+  last 20, synced so undo works on every device).
 
 ## Entity references
 
@@ -73,7 +76,8 @@ Claude bridge refer to any entity uniformly.
 | `CollectorStatistics` | Counts per category, recorded purchase totals per currency |
 | `ClaudePermissions`, `ToolCatalog`, `ToolAuthorizer` | Claude permission policy |
 | `CustomModuleDefinition`, `CustomField`, `CustomEntryValidator`, `CustomModuleStats`, `CustomModulePatch`, `CustomModuleChanges` | Custom modules: limits and validation, day summaries and goals, human-readable change lists for approvals and history |
-| `WidgetSnapshot`, `WidgetIntentAction` | App ↔ widget contract |
+| `AppLayout`, `AccentPreset`, `LayoutDensity`, `AppLayoutPatch`, `AppLayoutChanges`, `AppLayoutHistory` | Look and layout: the presets Claude may choose from, proposal validation, change lists for approvals, history with undo part by part |
+| `WidgetSnapshot`, `WidgetIntentAction` | App ↔ widget contract (the snapshot also carries the accent, so widgets match the app) |
 | `BridgeRecord`, `BridgeCommand` | App ↔ backend bridge contract |
 
 ## Custom modules

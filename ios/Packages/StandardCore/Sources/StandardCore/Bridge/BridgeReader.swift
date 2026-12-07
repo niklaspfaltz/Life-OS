@@ -36,6 +36,7 @@ public struct BridgeReader {
         "get_sleep_summary", "get_activity_summary", "search_journal", "get_journal_entry",
         "search_collection", "get_collection_item", "search_notes", "get_goals", "get_daily_plan",
         "get_focus_history", "get_weekly_summary", "get_monthly_summary", "get_custom_modules", "get_custom_entries",
+        "get_app_layout",
     ]
 
     /// Kinds a read tool needs, so callers can build only those records.
@@ -53,6 +54,7 @@ public struct BridgeReader {
         case "get_focus_history": [.focusSession]
         case "get_weekly_summary", "get_monthly_summary": [.periodSummary]
         case "get_custom_modules", "get_custom_entries": [.customModule, .customEntry]
+        case "get_app_layout": [.appLayout]
         default: []
         }
     }
@@ -79,6 +81,7 @@ public struct BridgeReader {
         case "get_monthly_summary": return try monthlySummary(a)
         case "get_custom_modules": return customModules()
         case "get_custom_entries": return try customEntries(a)
+        case "get_app_layout": return try appLayout()
         default: throw ReadError("Unknown read tool \(toolName).")
         }
     }
@@ -530,6 +533,15 @@ public struct BridgeReader {
         case "count": return int(numbers.count)
         default: return .number(CustomModuleStats.round2(sum))
         }
+    }
+
+    // MARK: Look and layout
+
+    private func appLayout() throws -> JSONValue {
+        guard let record = get(.appLayout, BridgePayloadBuilder.appLayoutID) else {
+            throw ReadError("STANDARD has not shared its look and layout yet. Ask the user to open the app once.")
+        }
+        return record.payload
     }
 
     // MARK: Helpers

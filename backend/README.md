@@ -112,7 +112,8 @@ data. **Settings → Claude → Connected clients** revokes one client. *Disconn
 revokes every token, clears the mirror and turns external access off.
 
 A client keeps the scopes it was granted. When a new module appears in the app
-(for example *My modules*, scopes `custom:read` and `custom:write`), a client
+(for example *My modules*, scopes `custom:read` and `custom:write`, or *Look and
+layout*, scopes `appearance:read` and `appearance:write`), a client
 connected before it does not see its tools: turn the module on in
 **Settings → Claude**, then remove and add the connector again (with a new pairing
 code) and approve the new module on the consent page.

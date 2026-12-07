@@ -490,6 +490,15 @@ export function getCustomEntries(ctx: ReadContext, args: Args): unknown {
   };
 }
 
+// MARK: Look and layout
+
+/** The look and layout as the app uploaded it, with the presets update_app_layout accepts. */
+export function getAppLayout(ctx: ReadContext, _args: Args): unknown {
+  const record = ctx.get('app_layout', 'current');
+  if (!record) throw new ToolInputError('STANDARD has not shared its look and layout yet. Ask the user to open the app once.');
+  return record.payload;
+}
+
 export const READ_TOOLS: Record<string, (ctx: ReadContext, args: Args) => unknown> = {
   get_calendar_events: getCalendarEvents,
   get_available_time: getAvailableTime,
@@ -510,4 +519,5 @@ export const READ_TOOLS: Record<string, (ctx: ReadContext, args: Args) => unknow
   get_monthly_summary: getMonthlySummary,
   get_custom_modules: getCustomModules,
   get_custom_entries: getCustomEntries,
+  get_app_layout: getAppLayout,
 };

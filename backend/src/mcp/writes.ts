@@ -127,6 +127,20 @@ export function checkSemantics(toolName: string, args: Args): void {
       }
       break;
     }
+    case 'update_app_layout': {
+      // Same rules as AppLayoutPatch.validate in StandardCore.
+      const parts = ['mode', 'accent', 'density', 'homeSections', 'tabs'];
+      if (!parts.some((key) => args[key] !== undefined && args[key] !== null)) {
+        throw new ToolInputError('Set at least one of mode, accent, density, homeSections or tabs.');
+      }
+      const unique = (key: string, what: string) => {
+        const values = Array.isArray(args[key]) ? (args[key] as unknown[]) : null;
+        if (values && new Set(values).size !== values.length) throw new ToolInputError(`${key} lists ${what} more than once.`);
+      };
+      unique('homeSections', 'a card');
+      unique('tabs', 'a module');
+      break;
+    }
     default:
       break;
   }

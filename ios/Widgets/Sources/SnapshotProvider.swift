@@ -1,4 +1,5 @@
 import StandardCore
+import StandardDesign
 import StandardShared
 import SwiftUI
 import WidgetKit
@@ -20,6 +21,7 @@ struct SnapshotProvider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
         let snapshot = SharedStore.shared.loadSnapshot()
+        StandardTheme.shared.accent = snapshot.accentPreset
         let useSample = context.isPreview && snapshot.generatedAt == WidgetSnapshot.empty.generatedAt
         completion(SnapshotEntry(date: Date(), snapshot: useSample ? .preview : snapshot))
     }
@@ -27,6 +29,8 @@ struct SnapshotProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
         let now = Date()
         let snapshot = SharedStore.shared.loadSnapshot()
+        // Widgets draw with the accent the user chose in the app.
+        StandardTheme.shared.accent = snapshot.accentPreset
         var dates: [Date] = [now]
         for event in snapshot.events where !event.isAllDay {
             if event.start > now { dates.append(event.start) }

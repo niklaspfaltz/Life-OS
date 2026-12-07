@@ -2,17 +2,6 @@ import Foundation
 import Observation
 import StandardCore
 
-public enum AppearancePreference: String, Codable, CaseIterable, Sendable {
-    case system, light, dark
-    public var title: String {
-        switch self {
-        case .system: "System"
-        case .light: "Light"
-        case .dark: "Dark"
-        }
-    }
-}
-
 public struct NotificationPreferences: Codable, Hashable, Sendable {
     public var taskReminders = true
     public var habitReminders = true
@@ -43,23 +32,29 @@ public struct PlannerPreferences: Codable, Hashable, Sendable {
 @Observable
 public final class PreferencesStore {
     private enum Key: String, CaseIterable {
-        case displayName, appearance, dashboardLayout, tabConfiguration, planner, focus, journalSerif, notifications
+        case displayName, appearance, accent, density, layoutHistory, dashboardLayout, tabConfiguration, planner, focus, journalSerif
+        case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
         case journalLockEnabled, showAppleReminders
 
         /// Synced through iCloud key-value storage.
         var isSynced: Bool {
             switch self {
-            case .displayName, .appearance, .dashboardLayout, .tabConfiguration, .planner, .focus, .journalSerif: true
+            case .displayName, .appearance, .accent, .density, .layoutHistory, .dashboardLayout, .tabConfiguration, .planner, .focus,
+                 .journalSerif: true
             default: false
             }
         }
     }
 
     public var displayName: String { didSet { store(displayName, .displayName) } }
-    public var appearance: AppearancePreference { didSet { store(appearance, .appearance) } }
-    public var dashboardLayout: DashboardLayout { didSet { store(dashboardLayout, .dashboardLayout) } }
-    public var tabConfiguration: TabConfiguration { didSet { store(tabConfiguration, .tabConfiguration) } }
+    public var appearance: AppearancePreference { didSet { store(appearance, .appearance); layoutDidChange() } }
+    public var accent: AccentPreset { didSet { store(accent, .accent); layoutDidChange() } }
+    public var density: LayoutDensity { didSet { store(density, .density); layoutDidChange() } }
+    public var dashboardLayout: DashboardLayout { didSet { store(dashboardLayout, .dashboardLayout); layoutDidChange() } }
+    public var tabConfiguration: TabConfiguration { didSet { store(tabConfiguration, .tabConfiguration); layoutDidChange() } }
+    /// Look-and-layout changes Claude made with the user's approval, for undo.
+    public var layoutHistory: AppLayoutHistory { didSet { store(layoutHistory, .layoutHistory); layoutDidChange() } }
     public var planner: PlannerPreferences { didSet { store(planner, .planner) } }
     public var focus: FocusConfiguration { didSet { store(focus, .focus) } }
     public var journalSerif: Bool { didSet { store(journalSerif, .journalSerif) } }
@@ -79,6 +74,10 @@ public final class PreferencesStore {
     /// Show Apple Reminders in the planner (needs Reminders access on this device).
     public var showAppleReminders: Bool { didSet { store(showAppleReminders, .showAppleReminders) } }
 
+    /// Called after any part of the look and layout (or its history) changed, here or on
+    /// another device: the app re-shares the layout with Claude and refreshes the widgets.
+    @ObservationIgnored public var onLayoutChange: (@MainActor () -> Void)?
+
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let cloud: KeyValueMirror?
     @ObservationIgnored private var isApplyingRemote = false
@@ -93,6 +92,9 @@ public final class PreferencesStore {
         }
         displayName = load(String.self, .displayName) ?? ""
         appearance = load(AppearancePreference.self, .appearance) ?? .system
+        accent = load(AccentPreset.self, .accent) ?? .champagne
+        density = load(LayoutDensity.self, .density) ?? .comfortable
+        layoutHistory = load(AppLayoutHistory.self, .layoutHistory) ?? AppLayoutHistory()
         dashboardLayout = load(DashboardLayout.self, .dashboardLayout) ?? .default
         tabConfiguration = load(TabConfiguration.self, .tabConfiguration) ?? .default
         planner = load(PlannerPreferences.self, .planner) ?? PlannerPreferences()
@@ -119,11 +121,55 @@ public final class PreferencesStore {
         return DateInterval(start: start, end: end)
     }
 
+    // MARK: Look and layout
+
+    /// The look and layout as one value (what Claude reads and proposes changes to).
+    public var layout: AppLayout {
+        AppLayout(mode: appearance, accent: accent, density: density, home: dashboardLayout, tabs: tabConfiguration)
+    }
+
+    /// Sets every part of the look and layout; parts that stay the same are not written again.
+    public func setLayout(_ new: AppLayout) {
+        if appearance != new.mode { appearance = new.mode }
+        if accent != new.accent { accent = new.accent }
+        if density != new.density { density = new.density }
+        if dashboardLayout != new.home { dashboardLayout = new.home }
+        if tabConfiguration != new.tabs { tabConfiguration = new.tabs }
+    }
+
+    /// Applies a change Claude proposed and the user approved, and keeps it for undo.
+    @discardableResult
+    public func applyLayoutChange(_ new: AppLayout, summary: String, requestedBy: String, now: Date = Date()) -> AppLayoutRevision? {
+        let before = layout
+        var history = layoutHistory
+        guard let revision = history.record(before: before, after: new, summary: summary, requestedBy: requestedBy, date: now) else {
+            return nil
+        }
+        layoutHistory = history
+        setLayout(new)
+        return revision
+    }
+
+    /// Undoes a change Claude made: the parts it set that nobody changed since go back.
+    @discardableResult
+    public func undoLayoutChange(_ id: UUID, now: Date = Date()) throws -> [AppLayoutField] {
+        var history = layoutHistory
+        let (restored, fields) = try history.undo(id, current: layout, at: now)
+        layoutHistory = history
+        setLayout(restored)
+        return fields
+    }
+
+    public func canUndoLayoutChange(_ id: UUID) -> Bool { layoutHistory.canUndo(id, current: layout) }
+
     /// Erases every preference (Settings → Delete all data).
     public func reset() {
         for key in Key.allCases { defaults.removeObject(forKey: key.rawValue) }
         displayName = ""
         appearance = .system
+        accent = .champagne
+        density = .comfortable
+        layoutHistory = AppLayoutHistory()
         dashboardLayout = .default
         tabConfiguration = .default
         planner = PlannerPreferences()
@@ -138,6 +184,8 @@ public final class PreferencesStore {
         journalLockEnabled = false
         showAppleReminders = false
     }
+
+    private func layoutDidChange() { onLayoutChange?() }
 
     private func store<T: Encodable>(_ value: T, _ key: Key) {
         guard let data = try? JSONEncoder().encode(value) else { return }
@@ -155,6 +203,9 @@ public final class PreferencesStore {
             switch key {
             case .displayName: if let v = try? decoder.decode(String.self, from: data) { displayName = v }
             case .appearance: if let v = try? decoder.decode(AppearancePreference.self, from: data) { appearance = v }
+            case .accent: if let v = try? decoder.decode(AccentPreset.self, from: data) { accent = v }
+            case .density: if let v = try? decoder.decode(LayoutDensity.self, from: data) { density = v }
+            case .layoutHistory: if let v = try? decoder.decode(AppLayoutHistory.self, from: data) { layoutHistory = v }
             case .dashboardLayout: if let v = try? decoder.decode(DashboardLayout.self, from: data) { dashboardLayout = v }
             case .tabConfiguration: if let v = try? decoder.decode(TabConfiguration.self, from: data) { tabConfiguration = v }
             case .planner:

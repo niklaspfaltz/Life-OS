@@ -158,6 +158,19 @@ public final class ToolWriteApplier {
             try store.custom.updateEntry(entry, date: patch.date, values: patch.values, note: patch.note)
             return updated("custom_entry", entry.id.uuidString, "Updated an entry of “\(entry.module?.definition.name ?? "a module")”")
 
+        case .updateAppLayout(let patch):
+            let next = try patch.applied(to: preferences.layout)
+            let changes = AppLayoutChanges.describe(from: preferences.layout, to: next)
+            let ref = "app_layout:\(BridgePayloadBuilder.appLayoutID)"
+            guard preferences.applyLayoutChange(next, summary: patch.summary, requestedBy: clientName) != nil else {
+                return Outcome(entityRef: ref, summary: "Look and layout already as asked",
+                               result: ["status": "unchanged", "kind": "app_layout", "id": .string(BridgePayloadBuilder.appLayoutID),
+                                        "message": "The look and layout already looked like this; nothing changed."])
+            }
+            return Outcome(entityRef: ref, summary: patch.summary,
+                           result: ["status": "applied", "kind": "app_layout", "id": .string(BridgePayloadBuilder.appLayoutID),
+                                    "changes": .array(changes.map { .string($0) })])
+
         case .requestDeletion(let request):
             let pending = try store.claude.requestDeletion(request, source: source, clientName: clientName, remoteCommandID: remoteCommandID)
             return Outcome(entityRef: pending.entityRef, summary: "Asked to delete “\(pending.entityTitle)”",
@@ -179,6 +192,13 @@ public final class ToolWriteApplier {
                 return ["Module “\(current.name)”"] + CustomModuleChanges.describe(from: current, to: try patch.applied(to: current))
             } catch {
                 return ["Module “\(current.name)”", (error as? ToolWriteError)?.message ?? error.localizedDescription]
+            }
+        case .updateAppLayout(let patch):
+            do {
+                let changes = AppLayoutChanges.describe(from: preferences.layout, to: try patch.applied(to: preferences.layout))
+                return changes.isEmpty ? ["Nothing would change: the app already looks like this."] : changes
+            } catch {
+                return [(error as? ToolWriteError)?.message ?? error.localizedDescription]
             }
         default:
             return []

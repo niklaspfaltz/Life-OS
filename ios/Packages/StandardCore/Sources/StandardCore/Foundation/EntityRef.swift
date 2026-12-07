@@ -25,6 +25,8 @@ public enum EntityKind: String, Codable, CaseIterable, Sendable {
     case healthDay = "health_day"
     /// Bridge-only: a weekly or monthly insights summary (id = "week:2026-06-08" / "month:2026-06").
     case periodSummary = "period_summary"
+    /// Bridge-only: the app's look and layout (id = "current").
+    case appLayout = "app_layout"
 }
 
 /// A stable, CloudKit-friendly reference to any entity: `"<kind>:<uuid>"`.

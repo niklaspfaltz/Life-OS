@@ -38,6 +38,21 @@ events/lists are drawn from a muted 8-colour set (`StandardColor.categoryPalette
 Appearance: system (default), light, dark — `AppearancePreference`, applied
 with `.preferredColorScheme`. All colours are dynamic (`UIColor { traits in … }`).
 
+Accent: the user (or Claude, with the user's approval) picks one of six presets
+(`AccentPreset`, Settings → Look). `StandardColor.accent` reads the choice from
+`StandardTheme.shared`, so every screen, widget and the Live Activity follow it.
+Each preset reaches at least 5:1 against background, surface and elevated
+surface in both modes (tested in `AccentPresetTests`).
+
+| Preset | Light | Dark | Character |
+|---|---|---|---|
+| `champagne` (default) | `#6E5B37` | `#C9AE7C` | warm, muted gold |
+| `sage` | `#4C6650` | `#93B39A` | soft grey-green |
+| `ocean` | `#3A5878` | `#8DA9CB` | calm, muted blue |
+| `plum` | `#6A4C70` | `#B99BC0` | dusky purple |
+| `rose` | `#8A4A5E` | `#D69DAE` | dusty rose |
+| `graphite` | `#4D4A46` | `#B9B3AB` | neutral, almost monochrome |
+
 ## Typography (SF Pro)
 
 | Style | Font | Use |
@@ -59,6 +74,11 @@ All styles are built on text styles so Dynamic Type scales them
 
 Spacing scale (`StandardSpacing`): `xxs 4`, `xs 8`, `s 12`, `m 16`, `l 20`,
 `xl 24`, `xxl 32`, `xxxl 48`. Screen horizontal margin: 20.
+
+Density (`LayoutDensity`, environment value `standardDensity`): `comfortable`
+(default) or `compact`. Compact tightens card padding (16 → 12), the space
+between Home sections (24 → 16) and list section spacing. Touch targets stay at
+least 44 pt either way.
 
 Radii (`StandardRadius`): `small 8`, `medium 12`, `large 18`, `sheet 26`.
 Continuous corner style everywhere.

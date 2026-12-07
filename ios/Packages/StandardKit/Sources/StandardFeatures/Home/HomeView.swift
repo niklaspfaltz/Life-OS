@@ -8,6 +8,7 @@ import StandardIntegrations
 struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.standardDensity) private var density
     @State private var showingCustomize = false
     @State private var showingNewTask = false
     @State private var showingJournal = false
@@ -19,7 +20,7 @@ struct HomeView: View {
         let now = Date()
         let calendar = app.store.tasks.calendar
         ScrollView {
-            VStack(alignment: .leading, spacing: StandardSpacing.xl) {
+            VStack(alignment: .leading, spacing: density.sectionSpacing) {
                 header(now: now, calendar: calendar)
                 if app.claudeRequestCount > 0 { claudeBanner }
                 ForEach(app.preferences.dashboardLayout.visibleSections) { section in

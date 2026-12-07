@@ -258,3 +258,38 @@
   typecheck and 68 tests, `check-ios.sh`. Not verified yet: the SwiftUI
   screens, the migration and the new tests run only on CI (next push), and
   nothing has run on a device.
+* CI run 47865970217 (commit f4a0127): all jobs green. The SwiftData tests
+  (`STANDARDTests`: migration from V1, module history and undo, entries), the
+  UI smoke tests (including creating a module and recording an entry) and the
+  accessibility audits passed. `codesign` shows the HealthKit entitlement in
+  the sideload `.ipa`; whether Health connects is still to be checked on the
+  user's device.
+
+## Session 2 — 2026-12-07
+
+### Look and layout, changeable by Claude
+* Settings → Look: appearance (system, light, dark), one of six accent presets
+  (swatches, 44 pt targets, VoiceOver names) and spacing (comfortable or
+  compact). The accent drives `StandardColor.accent` through
+  `StandardTheme.shared`; widgets and the Live Activity read it from the widget
+  snapshot. Compact tightens card padding, Home section spacing and list
+  section spacing; touch targets keep their size.
+* The connected Claude can read the look and layout (`get_app_layout`) and
+  propose a change (`update_app_layout`): appearance, accent, density, which
+  Home cards show in which order, and the three tab-bar modules. Only the
+  listed presets are accepted, on the server and again on the device. Every
+  proposal waits in Claude requests with a line per change ("Accent colour:
+  Champagne → Ocean"). Approved changes are kept (last 20, synced through
+  iCloud) and can be undone in Settings → Layout → Changes by Claude; undo
+  restores only the parts nobody changed since.
+* Permissions: new module `appearance` ("Look and layout"), scopes
+  `appearance:read` and `appearance:write`; on for new installs, off for
+  installs that stored their permissions earlier. Mirror kind `app_layout`
+  (one record, id `current`).
+* Verified here: StandardCore 137 tests (presets and their contrast, patch
+  validation, change lists, history and undo, catalog parity, widget accent
+  fallback), backend typecheck and 73 tests (rules, semantic checks, the MCP
+  flow up to the queued `awaitingUser` command), `check-ios.sh`. New
+  `LayoutTests` in `STANDARDTests` run the device flow (proposal, approval,
+  read back, undo, module off) in the Simulator on CI. Not verified yet: the
+  SwiftUI screens beyond compiling, and anything on a device.

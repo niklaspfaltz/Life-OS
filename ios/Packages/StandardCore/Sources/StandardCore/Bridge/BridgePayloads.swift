@@ -229,6 +229,30 @@ public struct BridgePayloadBuilder: Sendable {
         return BridgeRecord(module: .custom, kind: .customEntry, id: e.id.uuidString, updatedAt: e.updatedAt, payload: p.value)
     }
 
+    /// The look and layout (kind `app_layout`, id `current`): the current choices, the presets
+    /// `update_app_layout` accepts and the ten most recent changes, newest first.
+    public func appLayout(_ layout: AppLayout, history: AppLayoutHistory, updatedAt: Date) -> BridgeRecord {
+        var p = Fields()
+        p["mode"] = .string(layout.mode.rawValue)
+        p["accent"] = .string(layout.accent.rawValue)
+        p["density"] = .string(layout.density.rawValue)
+        p["homeSections"] = strings(layout.home.visibleSections.map(\.rawValue))
+        p["hiddenHomeSections"] = strings(layout.home.order.filter { !layout.home.isVisible($0) }.map(\.rawValue))
+        p["tabs"] = strings(layout.tabs.primary.map(\.rawValue))
+        p["recentChanges"] = .array(history.revisions.reversed().prefix(10).map { revision in
+            var c = Fields()
+            c["date"] = date(revision.date)
+            c["summary"] = .string(revision.summary)
+            c["changes"] = strings(revision.changes)
+            c["undone"] = .bool(revision.undoneAt != nil)
+            return c.value
+        })
+        p["options"] = AppLayoutOptions.json
+        return BridgeRecord(module: .appearance, kind: .appLayout, id: Self.appLayoutID, updatedAt: updatedAt, payload: p.value)
+    }
+
+    public static let appLayoutID = "current"
+
     /// One day of Apple Health aggregates. Only built when the user authorised health data for Claude.
     public func healthDay(_ h: HealthDaySummary, sleep: SleepNight?, updatedAt: Date) -> BridgeRecord {
         let key = DayMath.dayKey(h.day, calendar: calendar)

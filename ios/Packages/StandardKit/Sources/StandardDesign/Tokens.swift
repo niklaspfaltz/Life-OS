@@ -1,6 +1,17 @@
+import Observation
 import SwiftUI
 import UIKit
 import StandardCore
+
+/// The accent the user chose (Settings → Look, or a change Claude proposed and the user
+/// approved). Views read it through `StandardColor.accent`, so they redraw when it changes.
+/// The app sets it from the preferences, the widgets from their snapshot.
+@Observable
+public final class StandardTheme: @unchecked Sendable {
+    public static let shared = StandardTheme()
+    public var accent: AccentPreset = .champagne
+    public init() {}
+}
 
 /// Colour tokens (docs/DESIGN_SYSTEM.md). Every colour is dynamic for light and dark mode.
 public enum StandardColor {
@@ -34,11 +45,19 @@ public enum StandardColor {
     public static let textSecondary = mutedGrey
     public static let textTertiary = faintGrey
     public static let separator = hairline
-    public static let accent = champagne
+    /// The accent preset the user chose (`StandardTheme`); champagne by default.
+    public static var accent: Color { StandardColor.accent(for: StandardTheme.shared.accent) }
     public static let positive = olive
     public static let informative = slateBlue
     public static let warning = amber
     public static let destructive = clay
+
+    /// One accent preset in light and dark mode (Settings shows them as swatches).
+    public static func accent(for preset: AccentPreset) -> Color { accentColors[preset] ?? champagne }
+
+    private static let accentColors: [AccentPreset: Color] = Dictionary(uniqueKeysWithValues: AccentPreset.allCases.map {
+        ($0, dynamic($0.lightHex, $0.darkHex))
+    })
 
     /// Muted category colours for lists, events and habits (hex strings are stored in data).
     public static let categoryPalette: [String] = ["#A88B57", "#66704F", "#4A6382", "#B0763A", "#7A6A8C", "#5E7F7A", "#8C6B5D", "#6E6A63"]
@@ -86,6 +105,25 @@ public enum StandardSpacing {
     public static let screenMargin: CGFloat = 20
 }
 
+public extension LayoutDensity {
+    /// Space between the sections of a screen.
+    var sectionSpacing: CGFloat { self == .compact ? StandardSpacing.m : StandardSpacing.xl }
+    /// Padding inside a card.
+    var cardPadding: CGFloat { self == .compact ? StandardSpacing.s : StandardSpacing.m }
+}
+
+private struct StandardDensityKey: EnvironmentKey {
+    static let defaultValue: LayoutDensity = .comfortable
+}
+
+public extension EnvironmentValues {
+    /// How closely elements sit (Settings → Look). Touch targets keep their size either way.
+    var standardDensity: LayoutDensity {
+        get { self[StandardDensityKey.self] }
+        set { self[StandardDensityKey.self] = newValue }
+    }
+}
+
 public enum StandardRadius {
     public static let small: CGFloat = 8
     public static let medium: CGFloat = 12
@@ -115,7 +153,7 @@ public extension AppModule {
         switch self {
         case .planner: StandardColor.slateBlue
         case .habits, .health: StandardColor.olive
-        case .goals, .focus, .insights: StandardColor.champagne
+        case .goals, .focus, .insights: StandardColor.accent
         default: StandardColor.charcoal
         }
     }

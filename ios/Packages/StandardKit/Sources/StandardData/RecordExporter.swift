@@ -2,19 +2,25 @@ import Foundation
 import SwiftData
 import StandardCore
 
-/// Data that does not live in SwiftData: Apple Calendar events and Apple Health values,
-/// read live by the integrations and handed in here.
+/// Data that does not live in SwiftData: Apple Calendar events, Apple Health values and the
+/// look and layout from the preferences, read live and handed in here.
 public struct ExternalData: Sendable {
     /// Apple Calendar occurrences; `id` must be `BridgePayloadBuilder.externalEventID(…)`.
     public var appleEvents: [AgendaEvent]
     public var healthDays: [HealthDaySummary]
     /// nil when Health is not connected (sleep is then omitted, never zero).
     public var sleepNights: [SleepNight]?
+    /// The look and layout and Claude's changes to it; nil leaves the layout record out.
+    public var appLayout: AppLayout?
+    public var layoutHistory: AppLayoutHistory
 
-    public init(appleEvents: [AgendaEvent] = [], healthDays: [HealthDaySummary] = [], sleepNights: [SleepNight]? = nil) {
+    public init(appleEvents: [AgendaEvent] = [], healthDays: [HealthDaySummary] = [], sleepNights: [SleepNight]? = nil,
+                appLayout: AppLayout? = nil, layoutHistory: AppLayoutHistory = AppLayoutHistory()) {
         self.appleEvents = appleEvents
         self.healthDays = healthDays
         self.sleepNights = sleepNights
+        self.appLayout = appLayout
+        self.layoutHistory = layoutHistory
     }
 
     public static let none = ExternalData()
@@ -96,6 +102,9 @@ public final class RecordExporter {
             records += external.healthDays.map {
                 builder.healthDay($0, sleep: nightsByDay[DayMath.dayKey($0.day, calendar: calendar)], updatedAt: now)
             }
+        }
+        if modules.contains(.appearance), let layout = external.appLayout {
+            records.append(builder.appLayout(layout, history: external.layoutHistory, updatedAt: now))
         }
         if modules.contains(.insights) {
             let input = insightsInput(sleepNights: includeHealth ? external.sleepNights : nil)

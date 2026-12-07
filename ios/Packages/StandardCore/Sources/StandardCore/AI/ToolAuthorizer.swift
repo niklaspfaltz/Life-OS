@@ -24,13 +24,14 @@ public struct ToolAuthorizer: Sendable {
     /// Tools that always require the user's confirmation even when writes are allowed,
     /// because they restructure a day or change how the app itself works.
     public static let alwaysConfirm: Set<String> = [
-        "create_daily_plan", "update_daily_plan", "create_custom_module", "update_custom_module",
+        "create_daily_plan", "update_daily_plan", "create_custom_module", "update_custom_module", "update_app_layout",
     ]
 
     /// Why a tool in `alwaysConfirm` waits for the user.
     public static func confirmationReason(for toolName: String) -> String {
-        toolName.hasSuffix("_custom_module") ? "Module changes are applied only after you review them."
-            : "Plans are applied only after you review them."
+        if toolName.hasSuffix("_custom_module") { return "Module changes are applied only after you review them." }
+        if toolName == "update_app_layout" { return "Changes to the look and layout are applied only after you review them." }
+        return "Plans are applied only after you review them."
     }
 
     public init(catalog: ToolCatalog) {

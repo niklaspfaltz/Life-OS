@@ -92,6 +92,7 @@ The payloads are plain JSON. Dates are ISO 8601 with an offset or `Z`. Day keys 
 | `custom_entry` | custom | `moduleId`, `date` (ISO), `day`, `values` { field id: value }, `note`. Only entries of the last 366 days are uploaded. |
 | `health_day` | health | `day`, `sleep` { `asleepSeconds`, `inBedSeconds`, `bedtime`, `wakeTime`, `stages` { stage: seconds } }, `steps`, `activeEnergyKcal`, `exerciseMinutes`, `standHours`, `workouts` [{ `activity`, `start`, `durationMinutes`, `energyKcal`? }]. The id is the day key. |
 | `period_summary` | insights | `period` (`week`/`month`), `start` (day key), plus the fields of `PeriodSummary` from `InsightsCalculator`. Ids: `week:2026-06-08`, `month:2026-06`. |
+| `app_layout` | appearance | One record, id `current`: `mode` (`system`/`light`/`dark`), `accent` (preset id), `density` (`comfortable`/`compact`), `homeSections` [the Home cards shown, in order], `hiddenHomeSections`, `tabs` [the three tab-bar modules], `recentChanges` [{ `date`, `summary`, `changes` [string], `undone` }] (newest first, at most 10), `options` (every value `update_app_layout` accepts, with names; accents also with `description`, `light` and `dark` hex). |
 
 Health values are what Apple Health recorded. They are uploaded only after the user
 has explicitly authorised sharing health data with Claude.
@@ -110,7 +111,8 @@ Returns the open commands, oldest first:
   next syncs.
 * `awaitingUser`: the app must ask the user first. This covers daily plans, Apple
   Calendar changes, new or changed custom modules (`create_custom_module`,
-  `update_custom_module`) and `request_deletion`. These commands get no optimistic
+  `update_custom_module`), look and layout changes (`update_app_layout`) and
+  `request_deletion`. These commands get no optimistic
   mirror record; the record appears once the user has approved and the app uploads it.
 * For creates, `assignedEntityID` is the id the new entity **must** get. The server has
   already used it for an optimistic mirror record, so Claude can refer to the entity

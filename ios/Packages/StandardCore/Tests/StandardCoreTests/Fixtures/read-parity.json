@@ -675,6 +675,63 @@
      "amount_ml": 0.1
     }
    }
+  },
+  {
+   "module": "appearance",
+   "kind": "app_layout",
+   "id": "current",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "mode": "dark",
+    "accent": "sage",
+    "density": "compact",
+    "homeSections": [
+     "agenda",
+     "tasks",
+     "habits"
+    ],
+    "hiddenHomeSections": [
+     "todayOverview",
+     "quickActions",
+     "myModules",
+     "dailyProgress",
+     "sleep",
+     "focus",
+     "goals",
+     "journalPrompt"
+    ],
+    "tabs": [
+     "planner",
+     "habits",
+     "journal"
+    ],
+    "recentChanges": [
+     {
+      "date": "2026-06-09T10:00:00+02:00",
+      "summary": "Change accent colour",
+      "changes": [
+       "Accent colour: Champagne → Sage"
+      ],
+      "undone": false
+     }
+    ],
+    "options": {
+     "modes": [
+      {
+       "id": "system",
+       "name": "System"
+      },
+      {
+       "id": "light",
+       "name": "Light"
+      },
+      {
+       "id": "dark",
+       "name": "Dark"
+      }
+     ]
+    }
+   }
   }
  ],
  "calls": [
@@ -2014,6 +2071,61 @@
    },
    "expected": {
     "error": "No custom module with id nope."
+   }
+  },
+  {
+   "tool": "get_app_layout",
+   "arguments": {},
+   "expected": {
+    "mode": "dark",
+    "accent": "sage",
+    "density": "compact",
+    "homeSections": [
+     "agenda",
+     "tasks",
+     "habits"
+    ],
+    "hiddenHomeSections": [
+     "todayOverview",
+     "quickActions",
+     "myModules",
+     "dailyProgress",
+     "sleep",
+     "focus",
+     "goals",
+     "journalPrompt"
+    ],
+    "tabs": [
+     "planner",
+     "habits",
+     "journal"
+    ],
+    "recentChanges": [
+     {
+      "date": "2026-06-09T10:00:00+02:00",
+      "summary": "Change accent colour",
+      "changes": [
+       "Accent colour: Champagne → Sage"
+      ],
+      "undone": false
+     }
+    ],
+    "options": {
+     "modes": [
+      {
+       "id": "system",
+       "name": "System"
+      },
+      {
+       "id": "light",
+       "name": "Light"
+      },
+      {
+       "id": "dark",
+       "name": "Dark"
+      }
+     ]
+    }
    }
   }
  ]

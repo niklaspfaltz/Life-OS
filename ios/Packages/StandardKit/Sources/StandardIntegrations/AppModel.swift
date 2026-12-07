@@ -74,6 +74,7 @@ public final class AppModel {
                                    reminders: reminders, stateDirectory: stateDirectory)
         focus = FocusController(store: store, shared: shared, reminders: reminders, activity: liveActivity, widgets: widgets,
                                 preferences: preferences)
+        preferences.onLayoutChange = { [weak self] in self?.layoutDidChange() }
     }
 
     /// Runs once after launch.
@@ -131,6 +132,13 @@ public final class AppModel {
     public func preferencesDidChange() {
         rescheduleReminders()
         refreshSnapshot()
+    }
+
+    /// The look and layout changed (in Settings, by an approved Claude change, an undo, or on
+    /// another device): widgets take the accent, and Claude sees the new layout.
+    private func layoutDidChange() {
+        refreshSnapshot()
+        bridge.markDirty()
     }
 
     /// Rebuilds the widget snapshot (debounced) and reloads widget timelines.
@@ -215,7 +223,7 @@ public final class AppModel {
         todayAppleEvents = data.appleEvents
         recentSleep = data.sleepNights
         let snapshot = store.snapshots.build(displayName: preferences.displayName, appleEvents: data.appleEvents,
-                                             sleepNights: data.sleepNights, focus: focus.state, now: now)
+                                             sleepNights: data.sleepNights, focus: focus.state, accent: preferences.accent, now: now)
         shared.saveSnapshot(snapshot)
         widgets.reloadAll()
     }

@@ -23,16 +23,36 @@ struct SettingsView: View {
             Section {
                 TextField("Your name", text: $preferences.displayName)
                     .textContentType(.givenName)
+            } header: { Text("Profile").sectionText() }
+
+            Section {
                 Picker("Appearance", selection: $preferences.appearance) {
                     ForEach(AppearancePreference.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                AccentPicker(selection: $preferences.accent)
+                Picker("Spacing", selection: $preferences.density) {
+                    ForEach(LayoutDensity.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
                 Toggle("Serif type in Journal", isOn: $preferences.journalSerif)
-            } header: { Text("Profile").sectionText() }
+            } header: { Text("Look").sectionText() }
 
             Section {
                 NavigationLink("Tab bar") { TabBarSettingsView() }
                 Button("Customize Home") { showDashboard = true }
-            } header: { Text("Layout").sectionText() }
+                if !preferences.layoutHistory.isEmpty {
+                    NavigationLink {
+                        LayoutHistoryView()
+                    } label: {
+                        InfoRow("Changes by Claude", value: "\(preferences.layoutHistory.revisions.count)")
+                    }
+                }
+            } header: {
+                Text("Layout")
+                    .sectionText()
+            } footer: {
+                Text("With “Look and layout” allowed, Claude can suggest a new look, Home cards or tab bar. Nothing changes until you approve it, and each change can be undone.")
+                    .sectionText()
+            }
 
             Section {
                 NavigationLink("Planner & calendars") { PlannerSettingsView() }
@@ -55,7 +75,7 @@ struct SettingsView: View {
                 Text("Claude")
                     .sectionText()
             } footer: {
-                Text("Claude only sees the modules you allow. The STANDARD server holds the Anthropic key; this app never does.")
+                Text("You connect your own Claude. It only sees the modules you allow, and STANDARD holds no AI key.")
                     .sectionText()
             }
 
@@ -194,7 +214,7 @@ struct JSONExportDocument: FileDocument {
 struct TabBarSettingsView: View {
     @Environment(AppModel.self) private var app
 
-    private static let choices = AppModule.allCases.filter { $0 != .home && $0 != .settings }
+    private static let choices = TabBarModules.all
 
     var body: some View {
         let primary = app.preferences.tabConfiguration.primary
