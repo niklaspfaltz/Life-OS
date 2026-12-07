@@ -74,6 +74,9 @@ enum AppLaunch {
         do {
             let (container, mode) = try StandardContainer.make(cloudSync: preferences.iCloudSync && !uiTesting, inMemory: uiTesting)
             let store = DataStore(container: container, storageMode: mode)
+            if uiTesting, ProcessInfo.processInfo.arguments.contains(DemoData.argument) {
+                DemoData.seed(store, preferences: preferences)
+            }
             let calendarProvider = EventKitCalendarProvider(preferences: preferences)
             let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             let model = AppModel(store: store, preferences: preferences, secrets: uiTesting ? EphemeralSecretStore() : KeychainStore(),

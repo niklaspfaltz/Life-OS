@@ -43,7 +43,7 @@ jobs:
     # macOS runner minutes count 10x against the quota of a private repository.
     name: iOS app build (Simulator, unsigned)
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
       - run: brew install xcodegen
@@ -84,9 +84,37 @@ jobs:
           status=0
           xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD \
             -destination "id=$SIMULATOR_ID" -resultBundlePath TestResults.xcresult \
+            -skip-testing:STANDARDUITests/ScreenshotTourTests \
             CODE_SIGNING_ALLOWED=NO test-without-building > test.log 2>&1 || status=$?
           grep -E "Test (Case|Suite)|error:|XCTAssert|failed|passed|ACCESSIBILITY|SCREENSHOT" test.log | head -2000
           xcrun xcresulttool get test-results summary --path TestResults.xcresult || true
+          exit $status
+      - name: Screenshot tour with sample data (light and dark; light run recorded)
+        # Screenshots and the recording are printed to the log (SCREENSHOT / VIDEO lines):
+        # artifacts cannot be downloaded from every environment that reads this log.
+        if: always()
+        run: |
+          status=0
+          for appearance in light dark; do
+            xcrun simctl ui "$SIMULATOR_ID" appearance $appearance
+            if [ $appearance = light ]; then
+              xcrun simctl io "$SIMULATOR_ID" recordVideo --codec=h264 --force tour.mp4 > /dev/null 2>&1 &
+              recorder=$!
+            fi
+            TEST_RUNNER_TOUR_APPEARANCE=$appearance xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD \
+              -destination "id=$SIMULATOR_ID" -only-testing:STANDARDUITests/ScreenshotTourTests \
+              CODE_SIGNING_ALLOWED=NO test-without-building > tour-$appearance.log 2>&1 || status=$?
+            if [ $appearance = light ]; then kill -INT $recorder; wait $recorder || true; fi
+            grep -E "Test Case|error:|XCTAssert" tour-$appearance.log | head -50
+            grep -E "SCREENSHOT" tour-$appearance.log || true
+          done
+          xcrun simctl ui "$SIMULATOR_ID" appearance light
+          if [ -f tour.mp4 ]; then
+            ls -l tour.mp4
+            avconvert --preset Preset960x540 --source tour.mp4 --output tour-small.mp4 --replace > /dev/null 2>&1 || cp tour.mp4 tour-small.mp4
+            ls -l tour-small.mp4
+            base64 -i tour-small.mp4 | tr -d '\n' | fold -w 8000 | awk '{ printf "VIDEO %d %s\n", NR, $0 }'
+          fi
           exit $status
       - name: Export screenshots and crash reports
         if: always()
