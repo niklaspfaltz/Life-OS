@@ -20,6 +20,10 @@ public enum ToolWrite: Equatable, Sendable {
     case createGoal(GoalDraft)
     case updateGoal(GoalPatch)
     case setDailyPlan(DailyPlanDraft)
+    case createCustomModule(CustomModuleDefinition)
+    case updateCustomModule(id: String, patch: CustomModulePatch)
+    case addCustomEntry(CustomEntryDraft)
+    case updateCustomEntry(CustomEntryPatch)
     case requestDeletion(DeletionRequest)
 
     /// Entity the write targets (updates, completion, deletion); nil for creates.
@@ -33,6 +37,8 @@ public enum ToolWrite: Equatable, Sendable {
         case .updateCollectionItem(let p): p.id
         case .updateNote(let p): p.id
         case .updateGoal(let p): p.id
+        case .updateCustomModule(let id, _): id
+        case .updateCustomEntry(let p): p.id
         case .requestDeletion(let r): r.id
         default: nil
         }
@@ -316,6 +322,36 @@ public struct DailyPlanDraft: Equatable, Sendable {
     }
 }
 
+public struct CustomEntryDraft: Equatable, Sendable {
+    public var moduleID: String
+    /// nil: now.
+    public var date: Date?
+    public var values: [String: JSONValue]
+    public var note: String?
+
+    public init(moduleID: String, date: Date? = nil, values: [String: JSONValue], note: String? = nil) {
+        self.moduleID = moduleID
+        self.date = date
+        self.values = values
+        self.note = note
+    }
+}
+
+public struct CustomEntryPatch: Equatable, Sendable {
+    public var id: String
+    public var date: Date?
+    /// Merged into the stored values; an explicit null removes a value.
+    public var values: [String: JSONValue]
+    public var note: String?
+
+    public init(id: String, date: Date? = nil, values: [String: JSONValue] = [:], note: String? = nil) {
+        self.id = id
+        self.date = date
+        self.values = values
+        self.note = note
+    }
+}
+
 public struct DeletionRequest: Equatable, Sendable {
     public var entityType: String
     public var id: String
@@ -415,6 +451,33 @@ public enum ToolWriteParser {
             guard let day = try a.day("date") else { throw ToolWriteError("date is required.") }
             return .setDailyPlan(DailyPlanDraft(day: day, blocks: try a.blocks(), notes: a.string("notes"),
                                                 replacesExisting: toolName == "update_daily_plan"))
+        case "create_custom_module":
+            let definition = CustomModuleDefinition.make(
+                name: try a.requiredString("name"), symbol: a.string("symbol"), fields: try a.customFields("fields"),
+                primaryFieldID: a.nullable("primaryFieldId"),
+                aggregation: a.string("aggregation").flatMap(CustomAggregation.init(rawValue:)),
+                chart: a.string("chart").flatMap(CustomChartStyle.init(rawValue:)),
+                showOnHome: a.bool("showOnHome") ?? true, dailyGoal: a.double("dailyGoal")).normalized()
+            try definition.validate()
+            return .createCustomModule(definition)
+        case "update_custom_module":
+            let patch = CustomModulePatch(
+                name: a.string("name"), symbol: a.string("symbol"), addFields: try a.customFields("addFields", required: false),
+                updateFields: a.fieldUpdates(), removeFieldIDs: a.strings("removeFieldIds") ?? [],
+                primaryFieldID: a.nullable("primaryFieldId"),
+                aggregation: a.string("aggregation").flatMap(CustomAggregation.init(rawValue:)),
+                chart: a.string("chart").flatMap(CustomChartStyle.init(rawValue:)), showOnHome: a.bool("showOnHome"),
+                dailyGoal: a.nullableDouble("dailyGoal"))
+            guard !patch.isEmpty else { throw ToolWriteError("The change is empty.") }
+            return .updateCustomModule(id: try a.requiredString("id"), patch: patch)
+        case "add_custom_entry":
+            return .addCustomEntry(CustomEntryDraft(moduleID: try a.requiredString("moduleId"), date: try a.entryDate("date"),
+                                                    values: a.value("values")?.objectValue ?? [:], note: a.string("note")))
+        case "update_custom_entry":
+            let patch = CustomEntryPatch(id: try a.requiredString("id"), date: try a.entryDate("date"),
+                                         values: a.value("values")?.objectValue ?? [:], note: a.rawString("note"))
+            guard patch.date != nil || !patch.values.isEmpty || patch.note != nil else { throw ToolWriteError("The change is empty.") }
+            return .updateCustomEntry(patch)
         case "request_deletion":
             return .requestDeletion(DeletionRequest(entityType: try a.requiredString("entityType"), id: try a.requiredString("id"),
                                                     reason: a.string("reason")))
@@ -443,6 +506,64 @@ public enum ToolWriteParser {
         }
 
         func bool(_ key: String) -> Bool? { value(key)?.boolValue }
+
+        /// Untrimmed-to-nil text: "" clears (used for notes).
+        func rawString(_ key: String) -> String? {
+            value(key)?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        /// Absent: nil. Explicit null: .some(nil).
+        func nullable(_ key: String) -> String?? {
+            guard let raw = values[key] else { return nil }
+            return raw.isNull ? .some(nil) : .some(raw.stringValue)
+        }
+
+        func nullableDouble(_ key: String) -> Double?? {
+            guard let raw = values[key] else { return nil }
+            return raw.isNull ? .some(nil) : .some(raw.doubleValue)
+        }
+
+        func customFields(_ key: String, required: Bool = true) throws -> [CustomField] {
+            guard let raw = value(key)?.arrayValue else {
+                if required { throw ToolWriteError("\(key) is required.") }
+                return []
+            }
+            return try raw.enumerated().map { index, item in
+                guard let id = item["id"]?.stringValue, let name = item["name"]?.stringValue,
+                      let type = item["type"]?.stringValue.flatMap(CustomFieldType.init(rawValue:)) else {
+                    throw ToolWriteError("\(key)[\(index)] needs id, name and type.")
+                }
+                return CustomField(id: id, name: name, type: type, unit: item["unit"]?.stringValue,
+                                   choices: item["choices"]?.arrayValue?.compactMap(\.stringValue) ?? [],
+                                   isRequired: item["required"]?.boolValue ?? false,
+                                   minimum: item["minimum"]?.doubleValue, maximum: item["maximum"]?.doubleValue)
+            }
+        }
+
+        func fieldUpdates() -> [CustomFieldUpdate] {
+            (value("updateFields")?.arrayValue ?? []).compactMap { item in
+                guard let object = item.objectValue, let id = object["id"]?.stringValue else { return nil }
+                func optional(_ key: String) -> JSONValue?? {
+                    guard let raw = object[key] else { return nil }
+                    return raw.isNull ? .some(nil) : .some(raw)
+                }
+                return CustomFieldUpdate(
+                    id: id, name: object["name"]?.stringValue,
+                    unit: optional("unit").map { $0?.stringValue }, choices: object["choices"]?.arrayValue?.compactMap(\.stringValue),
+                    isRequired: object["required"]?.boolValue,
+                    minimum: optional("minimum").map { $0?.doubleValue }, maximum: optional("maximum").map { $0?.doubleValue })
+            }
+        }
+
+        /// `YYYY-MM-DD` (noon that day) or a date-time with offset.
+        func entryDate(_ key: String) throws -> Date? {
+            guard let raw = value(key) else { return nil }
+            if let text = raw.stringValue, text.count == 10, let day = DayMath.parseDayKey(text, calendar: calendar) {
+                return DayMath.date(on: day, minutesSinceMidnight: 12 * 60, calendar: calendar)
+            }
+            if let date = Self.parseDateTime(raw.stringValue, calendar: calendar) { return date }
+            throw ToolWriteError("\(key) must be YYYY-MM-DD or an ISO 8601 date-time with offset.")
+        }
         func int(_ key: String) -> Int? { value(key)?.intValue }
         func double(_ key: String) -> Double? { value(key)?.doubleValue }
         func strings(_ key: String) -> [String]? {
@@ -567,6 +688,14 @@ public extension ToolWrite {
             return "Update goal" + (p.progress.map { " to \(Int(($0 * 100).rounded())) %" } ?? "")
         case .setDailyPlan(let plan):
             return (plan.replacesExisting ? "Replace plan for " : "Plan ") + plan.day.formatted(day) + " (\(plan.blocks.count) blocks)"
+        case .createCustomModule(let d):
+            return "Create module “\(d.name)”"
+        case .updateCustomModule:
+            return "Change a module"
+        case .addCustomEntry:
+            return "Add a module entry"
+        case .updateCustomEntry:
+            return "Update a module entry"
         case .requestDeletion(let r):
             return "Delete \(r.entityType.replacingOccurrences(of: "_", with: " "))" + (r.reason.map { " — \($0)" } ?? "")
         }

@@ -8,7 +8,7 @@ threat model, the controls and where they are implemented.
 | Class | Examples | Default exposure |
 |---|---|---|
 | Highly sensitive | Journal, Health (sleep, heart rate) | Device + user's iCloud only. Claude access **off** by default; health needs an extra explicit authorisation |
-| Personal | Tasks, habits, goals, calendar, collection, notes, focus | Device + iCloud. Claude access per module, chosen in Settings → Claude |
+| Personal | Tasks, habits, goals, calendar, collection, notes, focus, custom modules | Device + iCloud. Claude access per module, chosen in Settings → Claude |
 | Secrets | Backend session tokens, OAuth tokens | Keychain (device) / environment variables (server). Never logged, never sent to Claude |
 
 ## Controls
@@ -32,6 +32,7 @@ threat model, the controls and where they are implemented.
 | Delete | Never executed directly. Creates a `PendingDeletion` the user approves in STANDARD |
 | Health | Requires module toggle **and** explicit "share health data with Claude" authorisation |
 | Journal | Independent toggle, off by default |
+| Custom modules | Like the other personal modules on a new install; off on an install that stored its permissions before the module existed, until the user turns it on. New modules and changes to a module always wait for the user's approval, show what changes, and can be undone; entries follow the module's level. A module is data (typed fields, chart, goal): Claude cannot add code, screens or network access |
 
 Enforced by `ToolAuthorizer` (StandardCore, on device, again before every
 command is applied) and the MCP server (OAuth scopes ∩ current

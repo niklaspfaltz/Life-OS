@@ -10,7 +10,7 @@ import { AI_ACCESS, AI_MODULES } from '../lib/permissions.js';
 export const ENTITY_KINDS = [
   'task', 'subtask', 'task_list', 'event', 'external_event', 'daily_plan', 'time_block', 'habit',
   'journal_entry', 'collection_item', 'collection', 'note', 'goal', 'milestone', 'focus_session',
-  'health_day', 'period_summary',
+  'health_day', 'period_summary', 'custom_module', 'custom_entry',
 ] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
@@ -28,6 +28,8 @@ export const KIND_MODULE: Partial<Record<EntityKind, (typeof AI_MODULES)[number]
   focus_session: 'focus',
   health_day: 'health',
   period_summary: 'insights',
+  custom_module: 'custom',
+  custom_entry: 'custom',
 };
 
 const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'must be an ISO 8601 date');

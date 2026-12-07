@@ -2,17 +2,29 @@ import Foundation
 import SwiftData
 import StandardCore
 
-/// Version 1 of the schema. New versions are added as `StandardSchemaV2` … with a stage in
-/// `StandardMigrationPlan`; never change V1's models in place once released.
+/// Version 1 of the schema. Never change a released version's models in place: add a new
+/// version with a stage in `StandardMigrationPlan` instead.
 public enum StandardSchemaV1: VersionedSchema {
     public static var versionIdentifier: Schema.Version { Schema.Version(1, 0, 0) }
-    public static var models: [any PersistentModel.Type] { StandardSchema.models }
+    public static var models: [any PersistentModel.Type] { StandardSchema.modelsV1 }
+}
+
+/// Version 2: the user's own modules (`CustomModule`, `CustomEntry`). Only new entities, so the
+/// migration is lightweight and every existing record stays as it is.
+public enum StandardSchemaV2: VersionedSchema {
+    public static var versionIdentifier: Schema.Version { Schema.Version(2, 0, 0) }
+    public static var models: [any PersistentModel.Type] { StandardSchema.modelsV2 }
 }
 
 public enum StandardMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [StandardSchemaV1.self] }
-    public static var stages: [MigrationStage] { [] }
+    public static var schemas: [any VersionedSchema.Type] { [StandardSchemaV1.self, StandardSchemaV2.self] }
+    public static var stages: [MigrationStage] {
+        [.lightweight(fromVersion: StandardSchemaV1.self, toVersion: StandardSchemaV2.self)]
+    }
 }
+
+/// The schema the app opens: always the newest version.
+public typealias StandardSchemaCurrent = StandardSchemaV2
 
 /// How the store was opened, shown in Settings → iCloud.
 public enum StorageMode: String, Sendable {
@@ -36,13 +48,14 @@ public enum StandardContainer {
     /// Opens the store. With `cloudSync` it tries the CloudKit private database first and
     /// falls back to a local store at the same location if CloudKit cannot be used, so the
     /// app never loses access to data that is already on the device.
-    public static func make(cloudSync: Bool, inMemory: Bool = false) throws -> (ModelContainer, StorageMode) {
-        let schema = Schema(versionedSchema: StandardSchemaV1.self)
+    /// - Parameter url: the store file; the App Group store when nil (tests pass their own).
+    public static func make(cloudSync: Bool, inMemory: Bool = false, url: URL? = nil) throws -> (ModelContainer, StorageMode) {
+        let schema = Schema(versionedSchema: StandardSchemaCurrent.self)
         if inMemory {
             let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
             return (try ModelContainer(for: schema, migrationPlan: StandardMigrationPlan.self, configurations: configuration), .inMemory)
         }
-        let url = storeURL()
+        let url = url ?? storeURL()
         if cloudSync, let identifier = cloudKitContainerIdentifier {
             let configuration = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .private(identifier))
             if let container = try? ModelContainer(for: schema, migrationPlan: StandardMigrationPlan.self, configurations: configuration) {

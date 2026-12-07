@@ -5,7 +5,7 @@ import XCTest
 extension XCTestCase {
     /// The tab bar's tabs and the modules listed under More, in the order the app shows them.
     static let tabs = ["Home", "Planner", "Tasks", "Journal"]
-    static let moreModules = ["Health", "Habits", "Collector", "Knowledge", "Goals", "Focus", "Insights", "Settings"]
+    static let moreModules = ["Health", "Habits", "Collector", "Knowledge", "Goals", "Focus", "Insights", "My modules", "Settings"]
 
     @MainActor
     func launchForUITests(arguments: [String] = []) -> XCUIApplication {

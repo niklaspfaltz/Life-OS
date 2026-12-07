@@ -126,6 +126,7 @@ public final class EntityResolver {
         case .note: .knowledge
         case .goal, .milestone: .goals
         case .focusSession: .focus
+        case .customModule, .customEntry: .custom
         case .healthDay: .health
         case .periodSummary: .insights
         }
@@ -147,6 +148,10 @@ public final class EntityResolver {
         case .goal: first(Goal.self, ref.id)?.title
         case .milestone: first(GoalMilestone.self, ref.id)?.title
         case .focusSession: first(FocusSession.self, ref.id).map { "Focus session of \($0.startedAt.formatted(date: .abbreviated, time: .shortened))" }
+        case .customModule: first(CustomModule.self, ref.id)?.definition.name
+        case .customEntry: first(CustomEntry.self, ref.id).map {
+            "\($0.module?.definition.name ?? "Module") entry of \($0.date.formatted(date: .abbreviated, time: .shortened))"
+        }
         case .externalEvent, .healthDay, .periodSummary: nil
         }
     }
@@ -173,6 +178,8 @@ public final class EntityResolver {
         case .goal: model = first(Goal.self, ref.id)
         case .milestone: model = first(GoalMilestone.self, ref.id)
         case .focusSession: model = first(FocusSession.self, ref.id)
+        case .customModule: model = first(CustomModule.self, ref.id)
+        case .customEntry: model = first(CustomEntry.self, ref.id)
         case .externalEvent, .healthDay, .periodSummary:
             throw ToolWriteError("This item cannot be deleted from STANDARD.")
         }
@@ -188,6 +195,7 @@ public final class EntityResolver {
         case .note: .knowledge
         case .goal, .milestone: .goals
         case .focusSession: .focus
+        case .customModule, .customEntry: .custom
         case .healthDay, .periodSummary: .profile
         }
         try changes.commit(domain)
@@ -219,3 +227,5 @@ extension KnowledgeNote: IdentifiedModel { public static func predicate(id: UUID
 extension Goal: IdentifiedModel { public static func predicate(id: UUID) -> Predicate<Goal> { #Predicate { $0.id == id } } }
 extension GoalMilestone: IdentifiedModel { public static func predicate(id: UUID) -> Predicate<GoalMilestone> { #Predicate { $0.id == id } } }
 extension FocusSession: IdentifiedModel { public static func predicate(id: UUID) -> Predicate<FocusSession> { #Predicate { $0.id == id } } }
+extension CustomModule: IdentifiedModel { public static func predicate(id: UUID) -> Predicate<CustomModule> { #Predicate { $0.id == id } } }
+extension CustomEntry: IdentifiedModel { public static func predicate(id: UUID) -> Predicate<CustomEntry> { #Predicate { $0.id == id } } }

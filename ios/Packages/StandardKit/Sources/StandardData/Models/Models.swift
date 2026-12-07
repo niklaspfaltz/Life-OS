@@ -542,11 +542,97 @@ import StandardCore
     }
 }
 
+/// A module the user or their Claude defined (`CustomModuleDefinition`). The definition and
+/// its change history are stored as JSON, so new options never need a schema migration.
+@Model public final class CustomModule {
+    public var id: UUID = UUID()
+    public var definitionJSON: String = ""
+    /// `[CustomModuleRevision]`, newest last.
+    public var historyJSON: String = "[]"
+    public var sortOrder: Int = 0
+    public var createdAt: Date = Date()
+    public var updatedAt: Date = Date()
+    @Relationship(deleteRule: .cascade, inverse: \CustomEntry.module) public var entries: [CustomEntry]? = []
+
+    public init(definition: CustomModuleDefinition, sortOrder: Int) {
+        self.sortOrder = sortOrder
+        self.definition = definition
+    }
+
+    /// A definition that cannot be read (written by a newer app version) shows as an empty module.
+    public var definition: CustomModuleDefinition {
+        get {
+            (try? JSONDecoder().decode(CustomModuleDefinition.self, from: Data(definitionJSON.utf8)))
+                ?? CustomModuleDefinition(name: "Module", fields: [])
+        }
+        set {
+            definitionJSON = (try? String(decoding: CustomModuleCoding.encoder.encode(newValue), as: UTF8.self)) ?? definitionJSON
+        }
+    }
+
+    public var history: [CustomModuleRevision] {
+        get { (try? CustomModuleCoding.decoder.decode([CustomModuleRevision].self, from: Data(historyJSON.utf8))) ?? [] }
+        set { historyJSON = (try? String(decoding: CustomModuleCoding.encoder.encode(newValue), as: UTF8.self)) ?? historyJSON }
+    }
+
+    public var entrySnapshots: [CustomEntrySnapshot] {
+        (entries ?? []).map { $0.snapshot(moduleID: id) }
+    }
+}
+
+@Model public final class CustomEntry {
+    public var id: UUID = UUID()
+    public var date: Date = Date()
+    /// Field id → value, as JSON.
+    public var valuesJSON: String = "{}"
+    public var note: String = ""
+    public var createdAt: Date = Date()
+    public var updatedAt: Date = Date()
+    public var module: CustomModule?
+
+    public init(date: Date, values: [String: JSONValue], note: String) {
+        self.date = date
+        self.note = note
+        self.values = values
+    }
+
+    public var values: [String: JSONValue] {
+        get { (try? JSONDecoder().decode([String: JSONValue].self, from: Data(valuesJSON.utf8))) ?? [:] }
+        set { valuesJSON = (try? String(decoding: CustomModuleCoding.encoder.encode(newValue), as: UTF8.self)) ?? valuesJSON }
+    }
+
+    public func snapshot(moduleID: UUID) -> CustomEntrySnapshot {
+        CustomEntrySnapshot(id: id, moduleID: moduleID, date: date, values: values, note: note, updatedAt: updatedAt)
+    }
+}
+
+enum CustomModuleCoding {
+    static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }()
+
+    static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+}
+
 public enum StandardSchema {
-    public static let models: [any PersistentModel.Type] = [
+    /// The models of schema version 1. Frozen: stores created by earlier builds open with it.
+    public static let modelsV1: [any PersistentModel.Type] = [
         UserProfile.self, TaskList.self, TaskItem.self, Subtask.self, StandardEvent.self, CalendarEventReference.self,
         DailyPlan.self, TimeBlock.self, Habit.self, HabitCompletion.self, JournalEntry.self, JournalPhoto.self,
         CollectorCategory.self, CollectorItem.self, CollectorPhoto.self, CollectorCollection.self, KnowledgeNote.self,
         Goal.self, GoalMilestone.self, GoalCheckIn.self, FocusSession.self, AIActionLog.self, PendingDeletion.self,
     ]
+
+    /// Version 2 adds the user's own modules.
+    public static let modelsV2: [any PersistentModel.Type] = modelsV1 + [CustomModule.self, CustomEntry.self]
+
+    /// Every model of the current schema.
+    public static let models: [any PersistentModel.Type] = modelsV2
 }

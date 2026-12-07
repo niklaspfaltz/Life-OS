@@ -7,6 +7,7 @@ import { MODULE_TITLES } from '../lib/permissions.js';
 import { scopesAllow } from '../lib/scopes.js';
 import type { Store } from '../store.js';
 import { READ_TOOLS, ToolInputError, type ReadContext } from './reads.js';
+import { checkCustomWrite } from './custom.js';
 import { DELETION_KINDS, WRITE_TARGETS, checkSemantics, optimisticPayload } from './writes.js';
 
 /**
@@ -98,6 +99,9 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
       if (!milestones.some((m) => m.id === args.completeMilestoneId)) return fail(`No milestone with id ${args.completeMilestoneId} in this goal.`);
     }
     checkSemantics(toolName, args);
+    const customPayload = checkCustomWrite(toolName, args, {
+      target, now, timeZone, moduleRecord: (id) => ctx.mirror.get(ctx.userId, 'custom_module', id),
+    });
 
     const assignedEntityID = writeTarget?.mode === 'create' ? randomUUID() : null;
     const awaitingUser = decision.kind !== 'execute';
@@ -113,7 +117,7 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
     });
 
     if (!awaitingUser && writeTarget) {
-      const payload = optimisticPayload(toolName, args, target, now, timeZone);
+      const payload = customPayload !== undefined ? customPayload : optimisticPayload(toolName, args, target, now, timeZone);
       if (payload) {
         ctx.mirror.put(ctx.userId, {
           module: decision.module,

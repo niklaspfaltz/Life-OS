@@ -30,6 +30,42 @@ BLOCK = obj({
     "taskId": ID,
 }, ["title", "start", "end"])
 
+# Custom modules (keep in sync with CustomModuleSymbols / CustomModuleLimits in StandardCore).
+CUSTOM_SYMBOLS = ["square.grid.2x2.fill", "drop.fill", "cup.and.saucer.fill", "wineglass.fill", "fork.knife", "carrot.fill", "figure.walk", "figure.run", "dumbbell.fill", "bicycle", "bed.double.fill", "heart.fill", "pills.fill", "brain.head.profile", "face.smiling", "leaf.fill", "sun.max.fill", "moon.fill", "bolt.fill", "flame.fill", "scalemass.fill", "book.fill", "graduationcap.fill", "pencil", "paintbrush.fill", "music.note", "gamecontroller.fill", "camera.fill", "airplane", "car.fill", "house.fill", "briefcase.fill", "cart.fill", "creditcard.fill", "dollarsign.circle.fill", "pawprint.fill", "phone.fill", "tv.fill", "clock.fill", "star.fill", "checkmark.circle.fill", "chart.bar.fill", "sparkles"]
+FIELD_ID = {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "description": "Stable key, e.g. amount_ml. Entry values are keyed by it; it never changes."}
+FIELD = obj({
+    "id": FIELD_ID,
+    "name": {"type": "string", "minLength": 1, "maxLength": 40},
+    "type": {"type": "string", "enum": ["number", "text", "toggle", "rating", "date", "choice"],
+             "description": "toggle = yes/no, rating = 1–5, date = YYYY-MM-DD, choice = one of choices."},
+    "unit": {"type": "string", "maxLength": 12, "description": "Number fields only, e.g. ml, km, €."},
+    "choices": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 40}, "minItems": 2, "maxItems": 20,
+                "description": "Choice fields only."},
+    "required": {"type": "boolean"},
+    "minimum": {"type": "number", "description": "Number fields only."},
+    "maximum": {"type": "number", "description": "Number fields only."},
+}, ["id", "name", "type"])
+FIELD_UPDATE = obj({
+    "id": FIELD_ID,
+    "name": {"type": "string", "minLength": 1, "maxLength": 40},
+    "unit": {"type": "string", "maxLength": 12},
+    "choices": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 40}, "minItems": 2, "maxItems": 20},
+    "required": {"type": "boolean"},
+    "minimum": {"type": "number"},
+    "maximum": {"type": "number"},
+}, ["id"])
+MODULE_LOOK = {
+    "symbol": {"type": "string", "enum": CUSTOM_SYMBOLS, "description": "SF Symbol shown for the module."},
+    "primaryFieldId": {"type": "string", "description": "Number, rating or toggle field that is charted and shown on Home. null: count entries."},
+    "aggregation": {"type": "string", "enum": ["sum", "average", "latest", "count"], "description": "How a day's values are combined."},
+    "chart": {"type": "string", "enum": ["bar", "line", "none"]},
+    "showOnHome": {"type": "boolean", "description": "Show a card for the module on the Home screen."},
+    "dailyGoal": {"type": "number", "minimum": 0, "description": "Target for a day's value, e.g. 2000 (ml). null removes it."},
+}
+ENTRY_VALUES = {"type": "object",
+                "description": "Field id → value: number for number fields, 1–5 for rating, true/false for toggle, YYYY-MM-DD for date, one of the choices for choice, text for text."}
+
 tools = [
   # CALENDAR
   ("get_calendar_events", "calendar", "read",
@@ -154,18 +190,49 @@ tools = [
    obj({"weekOf": DATE})),
   ("get_monthly_summary", "insights", "read", "Monthly summary computed from recorded data.",
    obj({"month": {"type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"}})),
+  # CUSTOM MODULES
+  ("get_custom_modules", "custom", "read",
+   "List the user's own modules (trackers they or Claude defined): fields, how a day is summarised, today's value and how many entries the last year has.",
+   obj({})),
+  ("get_custom_entries", "custom", "read",
+   "Entries of one custom module for recent days (up to a year), newest first, plus one summary value per day.",
+   obj({"moduleId": ID, "days": DAYS(30), "limit": {"type": "integer", "minimum": 1, "maximum": 500, "description": "Maximum entries (default 100)."}},
+       ["moduleId"])),
+  ("create_custom_module", "custom", "create",
+   "Propose a new module, e.g. a water or mood tracker, with typed fields. The user reviews and approves it in STANDARD before it exists; read get_custom_modules afterwards for its id.",
+   obj({"name": {"type": "string", "minLength": 1, "maxLength": 40},
+        "fields": {"type": "array", "items": FIELD, "minItems": 1, "maxItems": 12}, **MODULE_LOOK},
+       ["name", "fields"])),
+  ("update_custom_module", "custom", "update",
+   "Propose changes to a custom module (rename, add, change or remove fields, chart, Home card, daily goal). The user approves them and can undo them. Removed fields keep their values; field types cannot change.",
+   obj({"id": ID, "name": {"type": "string", "minLength": 1, "maxLength": 40},
+        "addFields": {"type": "array", "items": FIELD, "maxItems": 12},
+        "updateFields": {"type": "array", "items": FIELD_UPDATE, "maxItems": 12},
+        "removeFieldIds": {"type": "array", "items": FIELD_ID, "maxItems": 12}, **MODULE_LOOK},
+       ["id"])),
+  ("add_custom_entry", "custom", "create",
+   "Record an entry in a custom module, e.g. values {\"amount_ml\": 250}.",
+   obj({"moduleId": ID, "values": ENTRY_VALUES,
+        "date": {"type": "string", "description": "YYYY-MM-DD or ISO 8601 date-time with offset. Default: now."},
+        "note": {"type": "string", "maxLength": 2000}}, ["moduleId", "values"])),
+  ("update_custom_entry", "custom", "update",
+   "Change an entry of a custom module. values are merged; null removes a value.",
+   obj({"id": ID, "values": ENTRY_VALUES,
+        "date": {"type": "string", "description": "YYYY-MM-DD or ISO 8601 date-time with offset."},
+        "note": {"type": "string", "maxLength": 2000}}, ["id"])),
   # DELETION
   ("request_deletion", None, "delete",
    "Ask the user to delete an item. Nothing is deleted immediately: STANDARD shows a pending deletion the user must approve.",
-   obj({"entityType": {"type": "string", "enum": ["task", "event", "habit", "journal_entry", "collection_item", "note", "goal", "daily_plan"]},
+   obj({"entityType": {"type": "string", "enum": ["task", "event", "habit", "journal_entry", "collection_item", "note", "goal", "daily_plan", "custom_module", "custom_entry"]},
         "id": ID, "reason": {"type": "string", "maxLength": 500}}, ["entityType", "id"])),
 ]
 
 catalog = {
   "version": 1,
-  "modules": ["calendar", "tasks", "habits", "health", "journal", "collector", "knowledge", "goals", "planner", "focus", "insights"],
+  "modules": ["calendar", "tasks", "habits", "health", "journal", "collector", "knowledge", "goals", "planner", "focus", "insights", "custom"],
   "entityModules": {"task": "tasks", "event": "calendar", "habit": "habits", "journal_entry": "journal",
-                     "collection_item": "collector", "note": "knowledge", "goal": "goals", "daily_plan": "planner"},
+                     "collection_item": "collector", "note": "knowledge", "goal": "goals", "daily_plan": "planner",
+                     "custom_module": "custom", "custom_entry": "custom"},
   "tools": [
     {"name": n, "module": m, "access": a, "description": d, "inputSchema": s}
     for (n, m, a, d, s) in tools

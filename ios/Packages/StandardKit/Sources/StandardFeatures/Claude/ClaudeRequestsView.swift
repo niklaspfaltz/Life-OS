@@ -7,6 +7,7 @@ import StandardIntegrations
 /// A change Claude wants to make, with Approve / Decline.
 struct ProposalCard: View {
     let title: String
+    var lines: [String] = []
     let detail: String
     let source: String?
     let decide: (Bool) -> Void
@@ -16,6 +17,16 @@ struct ProposalCard: View {
             VStack(alignment: .leading, spacing: StandardSpacing.s) {
                 Label("Claude wants to make a change", systemImage: "sparkle").font(StandardFont.caption).foregroundStyle(StandardColor.accent)
                 Text(title).font(StandardFont.headline)
+                if !lines.isEmpty {
+                    VStack(alignment: .leading, spacing: StandardSpacing.xxs) {
+                        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                            HStack(alignment: .firstTextBaseline, spacing: StandardSpacing.xs) {
+                                Text("•").foregroundStyle(StandardColor.textTertiary).accessibilityHidden(true)
+                                Text(line).font(StandardFont.callout).foregroundStyle(StandardColor.textPrimary)
+                            }
+                        }
+                    }
+                }
                 if !detail.isEmpty { Text(detail).font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary) }
                 if let source { Text("From \(source)").font(StandardFont.caption).foregroundStyle(StandardColor.textTertiary) }
                 HStack {
@@ -44,7 +55,7 @@ struct ClaudeRequestsView: View {
             if !app.bridge.awaiting.isEmpty {
                 Section {
                     ForEach(app.bridge.awaiting) { change in
-                        ProposalCard(title: change.summary, detail: change.reason, source: change.clientName) { approve in
+                        ProposalCard(title: change.summary, lines: change.detail, detail: change.reason, source: change.clientName) { approve in
                             Task { await app.bridge.decide(change.id, approve: approve) }
                         }
                         .listRowInsets(EdgeInsets())

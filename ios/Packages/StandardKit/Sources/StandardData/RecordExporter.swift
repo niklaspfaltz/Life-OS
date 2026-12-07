@@ -30,6 +30,8 @@ public final class RecordExporter {
     /// Window of event occurrences exported around today.
     public static let eventWindowDaysBack = 30
     public static let eventWindowDaysAhead = 120
+    /// Entries of the user's own modules are exported for the last year.
+    public static let customEntryDaysBack = 366
 
     public init(context: ModelContext, calendar: Calendar = .current) {
         self.context = context
@@ -80,6 +82,13 @@ public final class RecordExporter {
         if modules.contains(.focus) {
             let cutoff = DayMath.addDays(-365, to: now, calendar: calendar)
             records += fetch(FocusSession.self).filter { $0.startedAt >= cutoff }.map { builder.focusSession($0.snapshot) }
+        }
+        if modules.contains(.custom) {
+            let cutoff = DayMath.addDays(-Self.customEntryDaysBack, to: calendar.startOfDay(for: now), calendar: calendar)
+            for module in fetch(CustomModule.self) {
+                records.append(builder.customModule(id: module.id, module.definition, createdAt: module.createdAt, updatedAt: module.updatedAt))
+                records += (module.entries ?? []).filter { $0.date >= cutoff }.map { builder.customEntry($0.snapshot(moduleID: module.id)) }
+            }
         }
         if modules.contains(.health), includeHealth {
             let nightsByDay = Dictionary((external.sleepNights ?? []).map { (DayMath.dayKey($0.day, calendar: calendar), $0) },

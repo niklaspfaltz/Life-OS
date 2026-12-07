@@ -191,6 +191,44 @@ public struct BridgePayloadBuilder: Sendable {
         return BridgeRecord(module: .focus, kind: .focusSession, id: s.id.uuidString, updatedAt: s.endedAt, payload: p.value)
     }
 
+    public func customModule(id: UUID, _ d: CustomModuleDefinition, createdAt: Date, updatedAt: Date) -> BridgeRecord {
+        var p = Fields()
+        p["name"] = .string(d.name)
+        p["symbol"] = .string(d.symbol)
+        p["fields"] = .array(d.fields.map(Self.customField))
+        if !d.removedFields.isEmpty { p["removedFields"] = .array(d.removedFields.map(Self.customField)) }
+        p["primaryFieldId"] = d.primaryFieldID.map(JSONValue.string)
+        p["aggregation"] = .string(d.aggregation.rawValue)
+        p["chart"] = .string(d.chart.rawValue)
+        p["showOnHome"] = .bool(d.showOnHome)
+        p["dailyGoal"] = d.dailyGoal.map(JSONValue.number)
+        p["createdAt"] = date(createdAt)
+        return BridgeRecord(module: .custom, kind: .customModule, id: id.uuidString, updatedAt: updatedAt, payload: p.value)
+    }
+
+    public static func customField(_ f: CustomField) -> JSONValue {
+        var p = Fields()
+        p["id"] = .string(f.id)
+        p["name"] = .string(f.name)
+        p["type"] = .string(f.type.rawValue)
+        p["unit"] = f.unit.map(JSONValue.string)
+        if f.type == .choice { p["choices"] = .array(f.choices.map(JSONValue.string)) }
+        p["required"] = .bool(f.isRequired)
+        p["minimum"] = f.minimum.map(JSONValue.number)
+        p["maximum"] = f.maximum.map(JSONValue.number)
+        return p.value
+    }
+
+    public func customEntry(_ e: CustomEntrySnapshot) -> BridgeRecord {
+        var p = Fields()
+        p["moduleId"] = .string(e.moduleID.uuidString)
+        p["date"] = date(e.date)
+        p["day"] = .string(DayMath.dayKey(e.date, calendar: calendar))
+        p["values"] = .object(e.values)
+        p["note"] = nonEmpty(e.note)
+        return BridgeRecord(module: .custom, kind: .customEntry, id: e.id.uuidString, updatedAt: e.updatedAt, payload: p.value)
+    }
+
     /// One day of Apple Health aggregates. Only built when the user authorised health data for Claude.
     public func healthDay(_ h: HealthDaySummary, sleep: SleepNight?, updatedAt: Date) -> BridgeRecord {
         let key = DayMath.dayKey(h.day, calendar: calendar)

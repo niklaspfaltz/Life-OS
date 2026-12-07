@@ -138,11 +138,50 @@ public final class ToolWriteApplier {
             return Outcome(entityRef: "daily_plan:\(plan.id.uuidString)", summary: "Planned \(draft.blocks.count) blocks for \(day)",
                            result: ["status": "applied", "id": .string(plan.id.uuidString), "kind": "daily_plan", "date": .string(day)])
 
+        case .createCustomModule(let definition):
+            let module = try store.custom.create(definition, id: newID, source: .claude)
+            return created("custom_module", module.id.uuidString, "Created module “\(module.definition.name)”")
+
+        case .updateCustomModule(let id, let patch):
+            let module = try required(store.custom.module(id: uuid(id)), "Module")
+            try store.custom.update(module, to: try patch.applied(to: module.definition), source: .claude)
+            return updated("custom_module", module.id.uuidString, "Changed module “\(module.definition.name)”")
+
+        case .addCustomEntry(let draft):
+            let module = try required(store.custom.module(id: uuid(draft.moduleID)), "Module")
+            let entry = try store.custom.addEntry(to: module, date: draft.date ?? Date(), values: draft.values, note: draft.note ?? "",
+                                                  id: newID)
+            return created("custom_entry", entry.id.uuidString, "Added an entry to “\(module.definition.name)”")
+
+        case .updateCustomEntry(let patch):
+            let entry = try required(store.custom.entry(id: uuid(patch.id)), "Entry")
+            try store.custom.updateEntry(entry, date: patch.date, values: patch.values, note: patch.note)
+            return updated("custom_entry", entry.id.uuidString, "Updated an entry of “\(entry.module?.definition.name ?? "a module")”")
+
         case .requestDeletion(let request):
             let pending = try store.claude.requestDeletion(request, source: source, clientName: clientName, remoteCommandID: remoteCommandID)
             return Outcome(entityRef: pending.entityRef, summary: "Asked to delete “\(pending.entityTitle)”",
                            result: ["status": "pending_user_approval",
                                     "message": "The user must approve this deletion in STANDARD. Nothing has been deleted."])
+        }
+    }
+
+    /// What an approval card lists besides the summary: the exact module change, worked out
+    /// against the module as it is now.
+    public func preview(_ write: ToolWrite) -> [String] {
+        switch write {
+        case .createCustomModule(let definition):
+            return CustomModuleChanges.describe(from: nil, to: definition.normalized())
+        case .updateCustomModule(let id, let patch):
+            guard let uuid = UUID(uuidString: id), let module = store.custom.module(id: uuid) else { return ["The module no longer exists."] }
+            let current = module.definition
+            do {
+                return ["Module “\(current.name)”"] + CustomModuleChanges.describe(from: current, to: try patch.applied(to: current))
+            } catch {
+                return ["Module “\(current.name)”", (error as? ToolWriteError)?.message ?? error.localizedDescription]
+            }
+        default:
+            return []
         }
     }
 

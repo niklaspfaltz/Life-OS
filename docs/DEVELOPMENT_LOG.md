@@ -207,3 +207,54 @@
 * Verified here: backend typecheck and 61 tests, StandardCore 96 tests,
   `check-ios.sh` (mirror type-check and syntax check). The iOS build and UI
   tests run on CI.
+
+### Sideload build (.ipa)
+* CI builds the app for a real iPhone without signing and packages it as
+  `STANDARD-unsigned.ipa` (artifact `STANDARD-ipa`, kept 30 days), so the user
+  can install it with Sideloadly and a free Apple ID (`ios/README.md`, 2a).
+  Built and uploaded by CI; installed and launched by the user on an iPad.
+* Health could not be connected in that build: Sideloadly signs in only the
+  entitlements the app already carries, and an unsigned build carries none.
+  CI now signs the app ad hoc with a HealthKit-only entitlements file and
+  prints `codesign -d --entitlements` to check it. Not verified yet: the first
+  run with this change never got a macOS runner (GitHub capacity), and a
+  device test is still needed.
+
+### My modules (custom modules)
+* The user can define their own trackers ("water", "mood"): typed fields
+  (number, text, yes/no, rating 1–5, date, choice), how a day is summarised
+  (total, average, latest value or number of entries), a bar or line chart
+  over 14 days, a daily goal and an optional Home card. Screens: More → My
+  modules (list, detail with chart, entries, change history, undo, delete),
+  module and field editors, entry editor; Home section "My modules" with a
+  quick add button.
+* The connected Claude can propose modules and changes through six new tools
+  (`get_custom_modules`, `get_custom_entries`, `create_custom_module`,
+  `update_custom_module`, `add_custom_entry`, `update_custom_entry`). New
+  modules and module changes always wait for approval in Claude requests, with
+  a line-by-line list of what changes; every module change is kept in the
+  module's history and the newest one can be undone. Entries follow the
+  module's access level like other writes. Deleting a module or an entry goes
+  through `request_deletion`. Claude only changes data: no code is loaded.
+* Data: `CustomModule` and `CustomEntry` in a new schema version
+  (`StandardSchemaV2`, lightweight migration from V1); definitions and history
+  are JSON so a module syncs as one CloudKit record. Field ids never change and
+  keep their type; removed fields keep their values and can be restored.
+  Entries of the last 366 days are mirrored for Claude.
+* Permissions: module `custom` ("My modules"), scopes `custom:read` and
+  `custom:write`. On new installs it starts like the other personal modules;
+  installs that stored permissions earlier read it as off until the user turns
+  it on, and an already connected Claude must be connected again to get the
+  new scopes.
+* Numbers typed with a comma or a dot as decimal separator are both accepted
+  (`CustomFormat.parseNumber`, tested).
+* A new unit-test target `STANDARDTests` (`ios/Tests`) runs SwiftData tests in
+  the Simulator: a store written with schema V1 opens with the current schema
+  and keeps its data; module history and undo; entry validation; deleting a
+  module deletes its entries. The UI smoke test creates a module and records
+  an entry; the screenshot tour shows a module.
+* Verified here: StandardCore 120 tests (custom module rules, patches, change
+  lists, tool argument validation, read parity with the backend), backend
+  typecheck and 68 tests, `check-ios.sh`. Not verified yet: the SwiftUI
+  screens, the migration and the new tests run only on CI (next push), and
+  nothing has run on a device.

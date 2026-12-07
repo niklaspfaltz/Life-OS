@@ -88,6 +88,8 @@ The payloads are plain JSON. Dates are ISO 8601 with an offset or `Z`. Day keys 
 | `note` | knowledge | `title`, `body`, `kind`, `tags`, `isFavorite`, `updatedAt`, `source` |
 | `goal` | goals | `title`, `details`, `horizon` (`short`/`long`), `deadline` (day key), `progress` (0–1), `milestones` [{ `id`, `title`, `isCompleted` }], `completedAt` |
 | `focus_session` | focus | `startedAt`, `endedAt`, `focusedSeconds`, `label`, `category` |
+| `custom_module` | custom | `name`, `symbol`, `fields` [{ `id`, `name`, `type` (`number`/`text`/`toggle`/`rating`/`date`/`choice`), `unit`?, `choices` (choice fields only), `required`, `minimum`?, `maximum`? }], `removedFields` (same shape, only when there are any), `primaryFieldId`, `aggregation`, `chart`, `showOnHome`, `dailyGoal`, `createdAt` |
+| `custom_entry` | custom | `moduleId`, `date` (ISO), `day`, `values` { field id: value }, `note`. Only entries of the last 366 days are uploaded. |
 | `health_day` | health | `day`, `sleep` { `asleepSeconds`, `inBedSeconds`, `bedtime`, `wakeTime`, `stages` { stage: seconds } }, `steps`, `activeEnergyKcal`, `exerciseMinutes`, `standHours`, `workouts` [{ `activity`, `start`, `durationMinutes`, `energyKcal`? }]. The id is the day key. |
 | `period_summary` | insights | `period` (`week`/`month`), `start` (day key), plus the fields of `PeriodSummary` from `InsightsCalculator`. Ids: `week:2026-06-08`, `month:2026-06`. |
 
@@ -107,7 +109,9 @@ Returns the open commands, oldest first:
 * `pending`: the user does not need to confirm. The app applies the command when it
   next syncs.
 * `awaitingUser`: the app must ask the user first. This covers daily plans, Apple
-  Calendar changes and `request_deletion`.
+  Calendar changes, new or changed custom modules (`create_custom_module`,
+  `update_custom_module`) and `request_deletion`. These commands get no optimistic
+  mirror record; the record appears once the user has approved and the app uploads it.
 * For creates, `assignedEntityID` is the id the new entity **must** get. The server has
   already used it for an optimistic mirror record, so Claude can refer to the entity
   straight away.

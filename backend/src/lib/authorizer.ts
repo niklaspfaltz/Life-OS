@@ -14,7 +14,12 @@ export type ToolDecision =
   | { kind: 'denied'; reason: string };
 
 /** Tools that always need the user's confirmation, even when writes are allowed. */
-export const ALWAYS_CONFIRM = new Set(['create_daily_plan', 'update_daily_plan']);
+export const ALWAYS_CONFIRM = new Set(['create_daily_plan', 'update_daily_plan', 'create_custom_module', 'update_custom_module']);
+
+/** Why a tool in ALWAYS_CONFIRM waits for the user (same text as ToolAuthorizer.confirmationReason). */
+export function confirmationReason(toolName: string): string {
+  return toolName.endsWith('_custom_module') ? 'Module changes are applied only after you review them.' : 'Plans are applied only after you review them.';
+}
 
 export function authorize(
   catalog: ToolCatalog,
@@ -51,7 +56,7 @@ export function authorize(
     case 'create':
     case 'update': {
       if (ALWAYS_CONFIRM.has(tool.name)) {
-        return { kind: 'requireConfirmation', module, reason: 'Plans are applied only after you review them.' };
+        return { kind: 'requireConfirmation', module, reason: confirmationReason(tool.name) };
       }
       const wantsAppleCalendar = tool.name === 'create_calendar_event' && args.destination === 'apple';
       if (wantsAppleCalendar || (tool.name === 'update_calendar_event' && targetIsExternalCalendarEvent)) {

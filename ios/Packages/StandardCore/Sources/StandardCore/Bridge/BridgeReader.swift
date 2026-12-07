@@ -35,7 +35,7 @@ public struct BridgeReader {
         "get_calendar_events", "get_available_time", "get_tasks", "get_habits", "get_habit_history",
         "get_sleep_summary", "get_activity_summary", "search_journal", "get_journal_entry",
         "search_collection", "get_collection_item", "search_notes", "get_goals", "get_daily_plan",
-        "get_focus_history", "get_weekly_summary", "get_monthly_summary",
+        "get_focus_history", "get_weekly_summary", "get_monthly_summary", "get_custom_modules", "get_custom_entries",
     ]
 
     /// Kinds a read tool needs, so callers can build only those records.
@@ -52,6 +52,7 @@ public struct BridgeReader {
         case "get_daily_plan": [.dailyPlan]
         case "get_focus_history": [.focusSession]
         case "get_weekly_summary", "get_monthly_summary": [.periodSummary]
+        case "get_custom_modules", "get_custom_entries": [.customModule, .customEntry]
         default: []
         }
     }
@@ -76,6 +77,8 @@ public struct BridgeReader {
         case "get_focus_history": return focusHistory(a)
         case "get_weekly_summary": return try weeklySummary(a)
         case "get_monthly_summary": return try monthlySummary(a)
+        case "get_custom_modules": return customModules()
+        case "get_custom_entries": return try customEntries(a)
         default: throw ReadError("Unknown read tool \(toolName).")
         }
     }
@@ -450,6 +453,83 @@ public struct BridgeReader {
             ]
         }
         return ["period": .string(period), "start": .string(start), "summary": out(summary)]
+    }
+
+    // MARK: Custom modules
+
+    private func customModules() -> JSONValue {
+        let entries = list([.customEntry])
+        let today = DayMath.dayKey(now, calendar: calendar)
+        let modules = list([.customModule])
+            .sorted { a, b in
+                let ta = time(a.payload["createdAt"]) ?? .distantPast, tb = time(b.payload["createdAt"]) ?? .distantPast
+                return ta != tb ? ta < tb : a.id < b.id
+            }
+            .map { record -> JSONValue in
+                var payload = record.payload.objectValue ?? [:]
+                let mine = chronological(entries.filter { $0.payload["moduleId"]?.stringValue == record.id })
+                payload["entryCount"] = int(mine.count)
+                payload["lastEntryAt"] = mine.last?.payload["date"] ?? .null
+                let todays = mine.filter { $0.payload["day"]?.stringValue == today }
+                payload["today"] = todays.isEmpty ? .null : customDayValue(record.payload, todays)
+                return out(record, payload)
+            }
+        return ["count": int(modules.count), "today": .string(today), "modules": .array(modules)]
+    }
+
+    private func customEntries(_ a: Args) throws -> JSONValue {
+        let id = a["moduleId"]?.stringValue ?? ""
+        guard let module = get(.customModule, id) else { throw ReadError("No custom module with id \(id).") }
+        let days = daysOf(a, 30, max: 365)
+        let limit = limitOf(a, 100, max: 500)
+        let today = DayMath.dayKey(now, calendar: calendar)
+        let from = DayMath.dayKey(DayMath.addDays(-(days - 1), to: now, calendar: calendar), calendar: calendar)
+        let inRange = chronological(list([.customEntry]).filter {
+            guard $0.payload["moduleId"]?.stringValue == id, let day = $0.payload["day"]?.stringValue else { return false }
+            return day >= from && day <= today
+        })
+        let byDay = Dictionary(grouping: inRange) { $0.payload["day"]?.stringValue ?? "" }
+        let daily: [JSONValue] = byDay.keys.sorted().map { day in
+            let records = byDay[day]!
+            return ["day": .string(day), "value": customDayValue(module.payload, records), "entries": int(records.count)]
+        }
+        var summary: [String: JSONValue] = ["id": .string(module.id)]
+        for key in ["name", "fields", "primaryFieldId", "aggregation", "dailyGoal"] { summary[key] = module.payload[key] }
+        return [
+            "module": .object(summary), "from": .string(from), "to": .string(today), "count": int(inRange.count),
+            "entries": .array(inRange.reversed().prefix(limit).map { out($0) }), "daily": .array(daily),
+        ]
+    }
+
+    /// Oldest first; ties by id. Same order as the server.
+    private func chronological(_ records: [BridgeRecord]) -> [BridgeRecord] {
+        records.sorted { a, b in
+            let ta = time(a.payload["date"]) ?? .distantPast, tb = time(b.payload["date"]) ?? .distantPast
+            return ta != tb ? ta < tb : a.id < b.id
+        }
+    }
+
+    /// A day's value from the module payload (same rules as `CustomModuleStats.dayValue`).
+    private func customDayValue(_ module: JSONValue, _ entries: [BridgeRecord]) -> JSONValue {
+        let primaryID = module["primaryFieldId"]?.stringValue
+        let measurable: Set<String> = ["number", "rating", "toggle"]
+        let fields = module["fields"]?.arrayValue ?? []
+        guard let primaryID, fields.contains(where: { $0["id"]?.stringValue == primaryID && measurable.contains($0["type"]?.stringValue ?? "") }) else {
+            return int(entries.count)
+        }
+        let numbers: [Double] = entries.compactMap { record in
+            guard let value = record.payload["values"]?[primaryID] else { return nil }
+            if let flag = value.boolValue { return flag ? 1 : 0 }
+            return value.doubleValue
+        }
+        guard !numbers.isEmpty else { return .null }
+        let sum = numbers.reduce(0, +)
+        switch module["aggregation"]?.stringValue {
+        case "average": return .number(CustomModuleStats.round2(sum / Double(numbers.count)))
+        case "latest": return .number(CustomModuleStats.round2(numbers.last!))
+        case "count": return int(numbers.count)
+        default: return .number(CustomModuleStats.round2(sum))
+        }
     }
 
     // MARK: Helpers

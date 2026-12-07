@@ -111,6 +111,12 @@ Turning a module off in the app hides its tools right away and purges its mirror
 data. **Settings → Claude → Connected clients** revokes one client. *Disconnect all*
 revokes every token, clears the mirror and turns external access off.
 
+A client keeps the scopes it was granted. When a new module appears in the app
+(for example *My modules*, scopes `custom:read` and `custom:write`), a client
+connected before it does not see its tools: turn the module on in
+**Settings → Claude**, then remove and add the connector again (with a new pairing
+code) and approve the new module on the consent page.
+
 ## Endpoints
 
 | Path | Auth | Purpose |
@@ -136,7 +142,8 @@ Each of these is covered by tests in `test/`:
 - Consent requires a pairing code from the signed-in app. A pending request allows
   at most 5 failed attempts. The consent page sends `frame-ancestors 'none'`.
 - Nothing is deleted directly. `request_deletion` waits for approval in the app.
-  Daily plans and Apple Calendar changes also wait for the user.
+  Daily plans, Apple Calendar changes and new or changed custom modules also wait
+  for the user.
 - The server stores only what the user allowed and encrypts it at rest. Health and
   journal data are mirrored only when explicitly authorised.
 - The audit log records tool names and outcomes, never content.

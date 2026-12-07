@@ -38,6 +38,14 @@ final class ScreenshotTourTests: XCTestCase {
                 app.swipeUp()
                 shoot(app, "\(module), scrolled")
             }
+            if module == "My modules" {
+                let water = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Water'")).firstMatch
+                if water.waitForExistence(timeout: 3) {
+                    open(app, water, expecting: "Water")
+                    shoot(app, "Water module")
+                    goBack(app, to: "My modules")
+                }
+            }
             goBack(app, to: "More")
         }
     }

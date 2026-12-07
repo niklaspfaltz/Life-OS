@@ -405,6 +405,91 @@ function periodSummary(ctx: ReadContext, period: 'week' | 'month', start: string
   return { period, start, summary: out(summary) };
 }
 
+// MARK: Custom modules (rules shared with CustomModuleStats in StandardCore)
+
+/** Oldest first; ties by id. */
+function chronological(records: MirrorRecord[]): MirrorRecord[] {
+  return [...records].sort((a, b) => {
+    const ta = time(a.payload.date) ?? -Infinity, tb = time(b.payload.date) ?? -Infinity;
+    if (ta !== tb) return ta - tb;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+}
+
+const MEASURABLE = new Set(['number', 'rating', 'toggle']);
+const round2 = (value: number) => Math.round(value * 100) / 100;
+
+/** A day's value: the charted field combined by the module's aggregation, or the number of entries. */
+export function customDayValue(module: Payload, entries: MirrorRecord[]): number | null {
+  const primaryId = str(module.primaryFieldId);
+  const fields = Array.isArray(module.fields) ? (module.fields as Payload[]) : [];
+  if (!primaryId || !fields.some((f) => f.id === primaryId && MEASURABLE.has(String(f.type)))) return entries.length;
+  const numbers = entries.flatMap((r) => {
+    const values = (r.payload.values ?? {}) as Payload;
+    const value = values[primaryId];
+    if (typeof value === 'boolean') return [value ? 1 : 0];
+    return typeof value === 'number' && Number.isFinite(value) ? [value] : [];
+  });
+  if (numbers.length === 0) return null;
+  const sum = numbers.reduce((a, b) => a + b, 0);
+  switch (module.aggregation) {
+    case 'average': return round2(sum / numbers.length);
+    case 'latest': return round2(numbers[numbers.length - 1]!);
+    case 'count': return numbers.length;
+    default: return round2(sum);
+  }
+}
+
+export function getCustomModules(ctx: ReadContext, _args: Args): unknown {
+  const entries = ctx.list(['custom_entry']);
+  const today = dayKey(ctx.now, ctx.timeZone);
+  const modules = ctx
+    .list(['custom_module'])
+    .sort((a, b) => {
+      const ta = time(a.payload.createdAt) ?? -Infinity, tb = time(b.payload.createdAt) ?? -Infinity;
+      if (ta !== tb) return ta - tb;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    })
+    .map((record) => {
+      const mine = chronological(entries.filter((e) => e.payload.moduleId === record.id));
+      const todays = mine.filter((e) => e.payload.day === today);
+      return out(record, {
+        ...record.payload,
+        entryCount: mine.length,
+        lastEntryAt: mine.length ? mine[mine.length - 1]!.payload.date ?? null : null,
+        today: todays.length ? customDayValue(record.payload, todays) : null,
+      });
+    });
+  return { count: modules.length, today, modules };
+}
+
+export function getCustomEntries(ctx: ReadContext, args: Args): unknown {
+  const id = str(args.moduleId) ?? '';
+  const module = ctx.get('custom_module', id);
+  if (!module) throw new ToolInputError(`No custom module with id ${id}.`);
+  const days = daysOf(args, 30, 365);
+  const limit = limitOf(args, 100, 500);
+  const today = dayKey(ctx.now, ctx.timeZone);
+  const from = addDays(today, -(days - 1));
+  const inRange = chronological(ctx.list(['custom_entry']).filter((e) => {
+    const day = str(e.payload.day);
+    return e.payload.moduleId === id && day !== undefined && day >= from && day <= today;
+  }));
+  const byDay = new Map<string, MirrorRecord[]>();
+  for (const entry of inRange) {
+    const day = str(entry.payload.day) ?? '';
+    byDay.set(day, [...(byDay.get(day) ?? []), entry]);
+  }
+  const daily = [...byDay.keys()].sort().map((day) => ({ day, value: customDayValue(module.payload, byDay.get(day)!), entries: byDay.get(day)!.length }));
+  const p = module.payload;
+  return {
+    module: { id: module.id, name: p.name, fields: p.fields, primaryFieldId: p.primaryFieldId, aggregation: p.aggregation, dailyGoal: p.dailyGoal },
+    from, to: today, count: inRange.length,
+    entries: [...inRange].reverse().slice(0, limit).map((r) => out(r)),
+    daily,
+  };
+}
+
 export const READ_TOOLS: Record<string, (ctx: ReadContext, args: Args) => unknown> = {
   get_calendar_events: getCalendarEvents,
   get_available_time: getAvailableTime,
@@ -423,4 +508,6 @@ export const READ_TOOLS: Record<string, (ctx: ReadContext, args: Args) => unknow
   get_focus_history: getFocusHistory,
   get_weekly_summary: getWeeklySummary,
   get_monthly_summary: getMonthlySummary,
+  get_custom_modules: getCustomModules,
+  get_custom_entries: getCustomEntries,
 };

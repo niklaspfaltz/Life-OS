@@ -22,8 +22,16 @@ public struct ToolAuthorizer: Sendable {
     public let catalog: ToolCatalog
 
     /// Tools that always require the user's confirmation even when writes are allowed,
-    /// because they restructure a day or touch external (Apple) calendars.
-    public static let alwaysConfirm: Set<String> = ["create_daily_plan", "update_daily_plan"]
+    /// because they restructure a day or change how the app itself works.
+    public static let alwaysConfirm: Set<String> = [
+        "create_daily_plan", "update_daily_plan", "create_custom_module", "update_custom_module",
+    ]
+
+    /// Why a tool in `alwaysConfirm` waits for the user.
+    public static func confirmationReason(for toolName: String) -> String {
+        toolName.hasSuffix("_custom_module") ? "Module changes are applied only after you review them."
+            : "Plans are applied only after you review them."
+    }
 
     public init(catalog: ToolCatalog) {
         self.catalog = catalog
@@ -62,7 +70,7 @@ public struct ToolAuthorizer: Sendable {
             return .pendingDeletion
         case .create, .update:
             if Self.alwaysConfirm.contains(tool.name) {
-                return .requireConfirmation(reason: "Plans are applied only after you review them.")
+                return .requireConfirmation(reason: Self.confirmationReason(for: tool.name))
             }
             let wantsAppleCalendar = tool.name == "create_calendar_event" && arguments["destination"]?.stringValue == "apple"
             if wantsAppleCalendar || (tool.name == "update_calendar_event" && targetIsExternalCalendarEvent) {

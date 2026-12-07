@@ -122,6 +122,23 @@ targets:
       properties:
         com.apple.security.application-groups: [$(STANDARD_APP_GROUP)]
 
+  STANDARDTests:
+    # Unit tests that need SwiftData (the store migration); everything else is tested in
+    # StandardCore on Linux.
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - package: StandardCore
+      - package: StandardKit
+        products: [StandardData]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(STANDARD_APP_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+
   STANDARDUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -145,6 +162,7 @@ schemes:
     test:
       config: Debug
       targets:
+        - STANDARDTests
         - STANDARDUITests
     run:
       config: Debug

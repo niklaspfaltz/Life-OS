@@ -35,6 +35,8 @@ exposes a `snapshot` (model → value) so logic stays testable on Linux.
 | `GoalMilestone` | Milestone | `title`, `dueDate`, `isCompleted`, `completedAt`, `sortOrder` | `goal` |
 | `GoalCheckIn` | Historical progress point | `date`, `progress`, `note` | `goal` |
 | `FocusSession` | Recorded focus session | `startedAt`, `endedAt`, `plannedSeconds`, `focusedSeconds`, `modeRaw` (timer/pomodoro), `category`, `label`, `taskID`, `wasCompleted` | — |
+| `CustomModule` | A module the user (or Claude, with the user's approval) defined, e.g. a water tracker | `definitionJSON` (`CustomModuleDefinition`: name, symbol, typed fields, removed fields, charted field, aggregation, chart, Home card, daily goal), `historyJSON` (`[CustomModuleRevision]`: date, summary, `user`/`claude`, the definition before the change; newest last, at most 20), `sortOrder` | `entries` (cascade) |
+| `CustomEntry` | One recorded entry of a custom module | `date`, `valuesJSON` (field id → JSON value), `note` | `module` |
 | `AIActionLog` | Audit trail of every Claude action | `timestamp`, `sourceRaw` (external; `inApp` only on entries from earlier versions), `toolName`, `moduleRaw`, `accessRaw`, `statusRaw` (executed/proposed/approved/rejected/failed/pendingDeletion), `summary`, `entityRef`, `detailsJSON`, `clientName` | — |
 | `PendingDeletion` | Deletion requested by Claude, awaiting approval | `entityRef`, `entityTitle`, `requestedAt`, `sourceRaw`, `reason`, `statusRaw`, `resolvedAt`, `remoteCommandID` | — |
 
@@ -70,11 +72,33 @@ Claude bridge refer to any entity uniformly.
 | `InsightsCalculator` | Weekly/monthly summaries, every metric tagged recorded vs estimate |
 | `CollectorStatistics` | Counts per category, recorded purchase totals per currency |
 | `ClaudePermissions`, `ToolCatalog`, `ToolAuthorizer` | Claude permission policy |
+| `CustomModuleDefinition`, `CustomField`, `CustomEntryValidator`, `CustomModuleStats`, `CustomModulePatch`, `CustomModuleChanges` | Custom modules: limits and validation, day summaries and goals, human-readable change lists for approvals and history |
 | `WidgetSnapshot`, `WidgetIntentAction` | App ↔ widget contract |
 | `BridgeRecord`, `BridgeCommand` | App ↔ backend bridge contract |
 
+## Custom modules
+
+A module's definition and history are stored as JSON strings, not as separate
+entities: a definition changes as a whole, every change keeps the definition
+before it (so the newest change can be undone), and CloudKit syncs one record
+per module. Rules (`CustomModules.swift`, mirrored by the backend's
+`custom.ts`):
+
+* 1–12 fields; field ids are lowercase slugs (`amount_ml`) and never change.
+  A field keeps its type: to track something else, remove it and add a new one.
+* Removing a field moves it to `removedFields`, so its values stay in the
+  entries and it can be restored with the same id and type.
+* Entries are validated against the current fields (type, minimum/maximum,
+  options, required); values of removed fields are kept but not editable.
+* A definition this build cannot read (written by a newer version) shows as
+  an empty module instead of failing.
+
 ## Schema versioning
 
-`StandardSchemaV1` + `StandardMigrationPlan`. New attributes must be optional or
+`StandardSchemaV1` (23 models, frozen) → `StandardSchemaV2` (adds
+`CustomModule` and `CustomEntry`) with a lightweight stage in
+`StandardMigrationPlan`. New attributes and models must be optional or
 defaulted (CloudKit cannot remove or rename fields once deployed to the
-production CloudKit environment — deprecate instead).
+production CloudKit environment — deprecate instead). `StoreTests`
+(`ios/Tests`, run in the Simulator) opens a store written with schema V1 and
+checks that its records survive.

@@ -18,6 +18,9 @@ public enum EntityKind: String, Codable, CaseIterable, Sendable {
     case goal
     case milestone
     case focusSession = "focus_session"
+    /// A module the user or Claude defined (see `CustomModuleDefinition`).
+    case customModule = "custom_module"
+    case customEntry = "custom_entry"
     /// Bridge-only: one day of Apple Health aggregates (id = day key).
     case healthDay = "health_day"
     /// Bridge-only: a weekly or monthly insights summary (id = "week:2026-06-08" / "month:2026-06").

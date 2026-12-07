@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var showingCustomize = false
     @State private var showingNewTask = false
     @State private var showingJournal = false
+    @State private var addingEntryTo: CustomModule?
     @State private var error: String?
 
     var body: some View {
@@ -44,6 +45,7 @@ struct HomeView: View {
         .sheet(isPresented: $showingCustomize) { DashboardCustomizeView() }
         .sheet(isPresented: $showingNewTask) { TaskEditor(task: nil) }
         .sheet(isPresented: $showingJournal) { JournalEditor(entry: nil, day: Date()) }
+        .sheet(item: $addingEntryTo) { module in CustomEntryEditor(module: module, entry: nil) }
         .errorAlert($error)
         .refreshable { app.refreshSnapshot(immediately: true) }
     }
@@ -89,6 +91,7 @@ struct HomeView: View {
         case .agenda: agenda(now: now, calendar: calendar)
         case .tasks: tasks(now: now)
         case .habits: habits(now: now, calendar: calendar)
+        case .myModules: myModules(now: now)
         case .sleep: sleep
         case .goals: goals(now: now)
         case .focus: focus(now: now, calendar: calendar)
@@ -217,6 +220,25 @@ struct HomeView: View {
                     }
                 } else {
                     Text("No sleep recorded recently.").font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
+                }
+            }
+        }
+    }
+
+    /// The user's own modules that are shown on Home; nothing when there are none.
+    @ViewBuilder
+    private func myModules(now: Date) -> some View {
+        let modules = app.store.custom.homeModules()
+        if !modules.isEmpty {
+            VStack(alignment: .leading, spacing: StandardSpacing.s) {
+                SectionHeader("My modules", actionTitle: "All") { app.pendingDeepLink = .module(.modules) }
+                StandardCard(padding: StandardSpacing.xs) {
+                    VStack(spacing: 0) {
+                        ForEach(modules) { module in
+                            CustomModuleHomeRow(module: module, now: now) { addingEntryTo = module }
+                            if module.id != modules.last?.id { Divider().padding(.leading, 52) }
+                        }
+                    }
                 }
             }
         }

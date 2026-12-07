@@ -437,6 +437,244 @@
     "tasksCompleted": 4,
     "focusMinutes": 75
    }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_module",
+   "id": "33333333-3333-4333-8333-333333333301",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "name": "Water",
+    "symbol": "drop.fill",
+    "fields": [
+     {
+      "id": "amount_ml",
+      "name": "Amount",
+      "type": "number",
+      "unit": "ml",
+      "required": true
+     }
+    ],
+    "primaryFieldId": "amount_ml",
+    "aggregation": "sum",
+    "chart": "bar",
+    "showOnHome": true,
+    "dailyGoal": 2000,
+    "createdAt": "2026-06-01T09:00:00+02:00"
+   }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_module",
+   "id": "33333333-3333-4333-8333-333333333303",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "name": "Log",
+    "symbol": "pencil",
+    "fields": [
+     {
+      "id": "what",
+      "name": "What",
+      "type": "text",
+      "required": false
+     }
+    ],
+    "aggregation": "count",
+    "chart": "none",
+    "showOnHome": false,
+    "createdAt": "2026-06-02T09:00:00+02:00"
+   }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_module",
+   "id": "33333333-3333-4333-8333-333333333302",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "name": "Mood",
+    "symbol": "face.smiling",
+    "fields": [
+     {
+      "id": "mood",
+      "name": "Mood",
+      "type": "rating",
+      "required": false
+     },
+     {
+      "id": "energy",
+      "name": "Energy",
+      "type": "choice",
+      "choices": [
+       "low",
+       "ok",
+       "high"
+      ],
+      "required": false
+     },
+     {
+      "id": "slept_well",
+      "name": "Slept well",
+      "type": "toggle",
+      "required": false
+     }
+    ],
+    "removedFields": [
+     {
+      "id": "notes",
+      "name": "Notes",
+      "type": "text",
+      "required": false
+     }
+    ],
+    "primaryFieldId": "mood",
+    "aggregation": "average",
+    "chart": "line",
+    "showOnHome": true,
+    "createdAt": "2026-06-02T09:00:00+02:00"
+   }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_entry",
+   "id": "44444444-4444-4444-8444-444444444401",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "moduleId": "33333333-3333-4333-8333-333333333301",
+    "date": "2026-06-10T08:00:00+02:00",
+    "day": "2026-06-10",
+    "values": {
+     "amount_ml": 250
+    }
+   }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_entry",
+   "id": "44444444-4444-4444-8444-444444444402",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "moduleId": "33333333-3333-4333-8333-333333333301",
+    "date": "2026-06-10T10:30:00+02:00",
+    "day": "2026-06-10",
+    "values": {
+     "amount_ml": 500.5
+    }
+   }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_entry",
+   "id": "44444444-4444-4444-8444-444444444403",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "moduleId": "33333333-3333-4333-8333-333333333301",
+    "date": "2026-06-09T20:00:00+02:00",
+    "day": "2026-06-09",
+    "values": {
+     "amount_ml": 300
+    },
+    "note": "after the run"
+   }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_entry",
+   "id": "44444444-4444-4444-8444-444444444404",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "moduleId": "33333333-3333-4333-8333-333333333301",
+    "date": "2026-05-01T12:00:00+02:00",
+    "day": "2026-05-01",
+    "values": {
+     "amount_ml": 100
+    }
+   }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_entry",
+   "id": "44444444-4444-4444-8444-444444444405",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "moduleId": "33333333-3333-4333-8333-333333333302",
+    "date": "2026-06-10T07:00:00+02:00",
+    "day": "2026-06-10",
+    "values": {
+     "mood": 4,
+     "energy": "ok"
+    }
+   }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_entry",
+   "id": "44444444-4444-4444-8444-444444444406",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "moduleId": "33333333-3333-4333-8333-333333333302",
+    "date": "2026-06-10T21:00:00+02:00",
+    "day": "2026-06-10",
+    "values": {
+     "mood": 3,
+     "slept_well": true
+    }
+   }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_entry",
+   "id": "44444444-4444-4444-8444-444444444407",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "moduleId": "33333333-3333-4333-8333-333333333302",
+    "date": "2026-06-08T09:00:00+02:00",
+    "day": "2026-06-08",
+    "values": {
+     "energy": "high"
+    }
+   }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_entry",
+   "id": "44444444-4444-4444-8444-444444444408",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "moduleId": "33333333-3333-4333-8333-333333333303",
+    "date": "2026-06-09T18:00:00+02:00",
+    "day": "2026-06-09",
+    "values": {
+     "what": "Called mom"
+    }
+   }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_entry",
+   "id": "44444444-4444-4444-8444-444444444409",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "moduleId": "33333333-3333-4333-8333-333333333301",
+    "date": "2026-06-11T09:00:00+02:00",
+    "day": "2026-06-11",
+    "values": {
+     "amount_ml": 200
+    }
+   }
+  },
+  {
+   "module": "custom",
+   "kind": "custom_entry",
+   "id": "44444444-4444-4444-8444-444444444410",
+   "updatedAt": "2026-06-09T08:00:00Z",
+   "payload": {
+    "moduleId": "33333333-3333-4333-8333-333333333301",
+    "date": "2026-06-10T08:00:00+02:00",
+    "day": "2026-06-10",
+    "values": {
+     "amount_ml": 0.1
+    }
+   }
   }
  ],
  "calls": [
@@ -1396,6 +1634,386 @@
     "start": "2026-06-01",
     "summary": null,
     "note": "STANDARD has not synced a summary for this period. The app shares the current and recent weeks and months only."
+   }
+  },
+  {
+   "tool": "get_custom_modules",
+   "arguments": {},
+   "expected": {
+    "count": 3,
+    "today": "2026-06-10",
+    "modules": [
+     {
+      "id": "33333333-3333-4333-8333-333333333301",
+      "name": "Water",
+      "symbol": "drop.fill",
+      "fields": [
+       {
+        "id": "amount_ml",
+        "name": "Amount",
+        "type": "number",
+        "unit": "ml",
+        "required": true
+       }
+      ],
+      "primaryFieldId": "amount_ml",
+      "aggregation": "sum",
+      "chart": "bar",
+      "showOnHome": true,
+      "dailyGoal": 2000,
+      "createdAt": "2026-06-01T09:00:00+02:00",
+      "entryCount": 6,
+      "lastEntryAt": "2026-06-11T09:00:00+02:00",
+      "today": 750.6
+     },
+     {
+      "id": "33333333-3333-4333-8333-333333333302",
+      "name": "Mood",
+      "symbol": "face.smiling",
+      "fields": [
+       {
+        "id": "mood",
+        "name": "Mood",
+        "type": "rating",
+        "required": false
+       },
+       {
+        "id": "energy",
+        "name": "Energy",
+        "type": "choice",
+        "choices": [
+         "low",
+         "ok",
+         "high"
+        ],
+        "required": false
+       },
+       {
+        "id": "slept_well",
+        "name": "Slept well",
+        "type": "toggle",
+        "required": false
+       }
+      ],
+      "removedFields": [
+       {
+        "id": "notes",
+        "name": "Notes",
+        "type": "text",
+        "required": false
+       }
+      ],
+      "primaryFieldId": "mood",
+      "aggregation": "average",
+      "chart": "line",
+      "showOnHome": true,
+      "createdAt": "2026-06-02T09:00:00+02:00",
+      "entryCount": 3,
+      "lastEntryAt": "2026-06-10T21:00:00+02:00",
+      "today": 3.5
+     },
+     {
+      "id": "33333333-3333-4333-8333-333333333303",
+      "name": "Log",
+      "symbol": "pencil",
+      "fields": [
+       {
+        "id": "what",
+        "name": "What",
+        "type": "text",
+        "required": false
+       }
+      ],
+      "aggregation": "count",
+      "chart": "none",
+      "showOnHome": false,
+      "createdAt": "2026-06-02T09:00:00+02:00",
+      "entryCount": 1,
+      "lastEntryAt": "2026-06-09T18:00:00+02:00",
+      "today": null
+     }
+    ]
+   }
+  },
+  {
+   "tool": "get_custom_entries",
+   "arguments": {
+    "moduleId": "33333333-3333-4333-8333-333333333301"
+   },
+   "expected": {
+    "module": {
+     "id": "33333333-3333-4333-8333-333333333301",
+     "name": "Water",
+     "fields": [
+      {
+       "id": "amount_ml",
+       "name": "Amount",
+       "type": "number",
+       "unit": "ml",
+       "required": true
+      }
+     ],
+     "primaryFieldId": "amount_ml",
+     "aggregation": "sum",
+     "dailyGoal": 2000
+    },
+    "from": "2026-05-12",
+    "to": "2026-06-10",
+    "count": 4,
+    "entries": [
+     {
+      "id": "44444444-4444-4444-8444-444444444402",
+      "moduleId": "33333333-3333-4333-8333-333333333301",
+      "date": "2026-06-10T10:30:00+02:00",
+      "day": "2026-06-10",
+      "values": {
+       "amount_ml": 500.5
+      }
+     },
+     {
+      "id": "44444444-4444-4444-8444-444444444410",
+      "moduleId": "33333333-3333-4333-8333-333333333301",
+      "date": "2026-06-10T08:00:00+02:00",
+      "day": "2026-06-10",
+      "values": {
+       "amount_ml": 0.1
+      }
+     },
+     {
+      "id": "44444444-4444-4444-8444-444444444401",
+      "moduleId": "33333333-3333-4333-8333-333333333301",
+      "date": "2026-06-10T08:00:00+02:00",
+      "day": "2026-06-10",
+      "values": {
+       "amount_ml": 250
+      }
+     },
+     {
+      "id": "44444444-4444-4444-8444-444444444403",
+      "moduleId": "33333333-3333-4333-8333-333333333301",
+      "date": "2026-06-09T20:00:00+02:00",
+      "day": "2026-06-09",
+      "values": {
+       "amount_ml": 300
+      },
+      "note": "after the run"
+     }
+    ],
+    "daily": [
+     {
+      "day": "2026-06-09",
+      "value": 300,
+      "entries": 1
+     },
+     {
+      "day": "2026-06-10",
+      "value": 750.6,
+      "entries": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "get_custom_entries",
+   "arguments": {
+    "moduleId": "33333333-3333-4333-8333-333333333301",
+    "days": 60,
+    "limit": 2
+   },
+   "expected": {
+    "module": {
+     "id": "33333333-3333-4333-8333-333333333301",
+     "name": "Water",
+     "fields": [
+      {
+       "id": "amount_ml",
+       "name": "Amount",
+       "type": "number",
+       "unit": "ml",
+       "required": true
+      }
+     ],
+     "primaryFieldId": "amount_ml",
+     "aggregation": "sum",
+     "dailyGoal": 2000
+    },
+    "from": "2026-04-12",
+    "to": "2026-06-10",
+    "count": 5,
+    "entries": [
+     {
+      "id": "44444444-4444-4444-8444-444444444402",
+      "moduleId": "33333333-3333-4333-8333-333333333301",
+      "date": "2026-06-10T10:30:00+02:00",
+      "day": "2026-06-10",
+      "values": {
+       "amount_ml": 500.5
+      }
+     },
+     {
+      "id": "44444444-4444-4444-8444-444444444410",
+      "moduleId": "33333333-3333-4333-8333-333333333301",
+      "date": "2026-06-10T08:00:00+02:00",
+      "day": "2026-06-10",
+      "values": {
+       "amount_ml": 0.1
+      }
+     }
+    ],
+    "daily": [
+     {
+      "day": "2026-05-01",
+      "value": 100,
+      "entries": 1
+     },
+     {
+      "day": "2026-06-09",
+      "value": 300,
+      "entries": 1
+     },
+     {
+      "day": "2026-06-10",
+      "value": 750.6,
+      "entries": 3
+     }
+    ]
+   }
+  },
+  {
+   "tool": "get_custom_entries",
+   "arguments": {
+    "moduleId": "33333333-3333-4333-8333-333333333302",
+    "days": 7
+   },
+   "expected": {
+    "module": {
+     "id": "33333333-3333-4333-8333-333333333302",
+     "name": "Mood",
+     "fields": [
+      {
+       "id": "mood",
+       "name": "Mood",
+       "type": "rating",
+       "required": false
+      },
+      {
+       "id": "energy",
+       "name": "Energy",
+       "type": "choice",
+       "choices": [
+        "low",
+        "ok",
+        "high"
+       ],
+       "required": false
+      },
+      {
+       "id": "slept_well",
+       "name": "Slept well",
+       "type": "toggle",
+       "required": false
+      }
+     ],
+     "primaryFieldId": "mood",
+     "aggregation": "average"
+    },
+    "from": "2026-06-04",
+    "to": "2026-06-10",
+    "count": 3,
+    "entries": [
+     {
+      "id": "44444444-4444-4444-8444-444444444406",
+      "moduleId": "33333333-3333-4333-8333-333333333302",
+      "date": "2026-06-10T21:00:00+02:00",
+      "day": "2026-06-10",
+      "values": {
+       "mood": 3,
+       "slept_well": true
+      }
+     },
+     {
+      "id": "44444444-4444-4444-8444-444444444405",
+      "moduleId": "33333333-3333-4333-8333-333333333302",
+      "date": "2026-06-10T07:00:00+02:00",
+      "day": "2026-06-10",
+      "values": {
+       "mood": 4,
+       "energy": "ok"
+      }
+     },
+     {
+      "id": "44444444-4444-4444-8444-444444444407",
+      "moduleId": "33333333-3333-4333-8333-333333333302",
+      "date": "2026-06-08T09:00:00+02:00",
+      "day": "2026-06-08",
+      "values": {
+       "energy": "high"
+      }
+     }
+    ],
+    "daily": [
+     {
+      "day": "2026-06-08",
+      "value": null,
+      "entries": 1
+     },
+     {
+      "day": "2026-06-10",
+      "value": 3.5,
+      "entries": 2
+     }
+    ]
+   }
+  },
+  {
+   "tool": "get_custom_entries",
+   "arguments": {
+    "moduleId": "33333333-3333-4333-8333-333333333303"
+   },
+   "expected": {
+    "module": {
+     "id": "33333333-3333-4333-8333-333333333303",
+     "name": "Log",
+     "fields": [
+      {
+       "id": "what",
+       "name": "What",
+       "type": "text",
+       "required": false
+      }
+     ],
+     "aggregation": "count"
+    },
+    "from": "2026-05-12",
+    "to": "2026-06-10",
+    "count": 1,
+    "entries": [
+     {
+      "id": "44444444-4444-4444-8444-444444444408",
+      "moduleId": "33333333-3333-4333-8333-333333333303",
+      "date": "2026-06-09T18:00:00+02:00",
+      "day": "2026-06-09",
+      "values": {
+       "what": "Called mom"
+      }
+     }
+    ],
+    "daily": [
+     {
+      "day": "2026-06-09",
+      "value": 1,
+      "entries": 1
+     }
+    ]
+   }
+  },
+  {
+   "tool": "get_custom_entries",
+   "arguments": {
+    "moduleId": "nope"
+   },
+   "expected": {
+    "error": "No custom module with id nope."
    }
   }
  ]

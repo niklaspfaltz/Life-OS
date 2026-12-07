@@ -6,6 +6,7 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
     case agenda
     case tasks
     case habits
+    case myModules
     case sleep
     case goals
     case focus
@@ -21,6 +22,7 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
         case .agenda: "Agenda"
         case .tasks: "Tasks"
         case .habits: "Habits"
+        case .myModules: "My modules"
         case .sleep: "Sleep"
         case .goals: "Goals"
         case .focus: "Focus"
@@ -37,7 +39,8 @@ public struct DashboardLayout: Codable, Hashable, Sendable {
     public private(set) var hidden: Set<DashboardSection>
 
     public static let `default` = DashboardLayout(
-        order: [.todayOverview, .quickActions, .agenda, .tasks, .habits, .dailyProgress, .sleep, .focus, .goals, .journalPrompt],
+        order: [.todayOverview, .quickActions, .agenda, .tasks, .habits, .myModules, .dailyProgress, .sleep, .focus, .goals,
+                .journalPrompt],
         hidden: []
     )
 
@@ -96,7 +99,7 @@ public struct DashboardLayout: Codable, Hashable, Sendable {
 
 /// App modules (used for navigation, permissions, deep links).
 public enum AppModule: String, CaseIterable, Codable, Sendable, Identifiable {
-    case home, planner, tasks, journal, health, habits, collector, knowledge, goals, focus, insights, settings
+    case home, planner, tasks, journal, health, habits, collector, knowledge, goals, focus, insights, modules, settings
 
     public var id: String { rawValue }
 
@@ -113,6 +116,7 @@ public enum AppModule: String, CaseIterable, Codable, Sendable, Identifiable {
         case .goals: "Goals"
         case .focus: "Focus"
         case .insights: "Insights"
+        case .modules: "My modules"
         case .settings: "Settings"
         }
     }
@@ -130,6 +134,7 @@ public enum AppModule: String, CaseIterable, Codable, Sendable, Identifiable {
         case .goals: "flag"
         case .focus: "timer"
         case .insights: "chart.xyaxis.line"
+        case .modules: "square.stack"
         case .settings: "gearshape"
         }
     }

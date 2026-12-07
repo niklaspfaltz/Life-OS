@@ -1,7 +1,8 @@
 # STANDARD
 
 A personal life operating system for iPhone: planner, tasks, habits, journal,
-health, goals, focus, collection, knowledge and insights in one native app,
+health, goals, focus, collection, knowledge, insights and modules you define
+yourself (a water or mood tracker, for example) in one native app.
 STANDARD has no AI of its own: you connect your own Claude (claude.ai, the Claude
 apps or Claude Code) through STANDARD's MCP server, and it only sees what you allow.
 
@@ -26,5 +27,6 @@ Your data lives on your devices and in your private iCloud database. STANDARD
 holds no Anthropic API key and runs no model; the Claude you connect reaches a module
 only if you allow it (journal and health are off until you turn them on),
 deletions always wait for your approval, Apple Calendar changes need your
-confirmation, and every Claude action is logged on the device and on the
-server. You can revoke any connected Claude app, or all of them, at any time.
+confirmation, a module Claude proposes or changes exists only after you approve it
+(and every change can be undone), and every Claude action is logged on the device
+and on the server. You can revoke any connected Claude app, or all of them, at any time.

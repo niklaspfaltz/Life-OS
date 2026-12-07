@@ -11,7 +11,8 @@
     "goals",
     "planner",
     "focus",
-    "insights"
+    "insights",
+    "custom"
   ],
   "entityModules": {
     "task": "tasks",
@@ -21,7 +22,9 @@
     "collection_item": "collector",
     "note": "knowledge",
     "goal": "goals",
-    "daily_plan": "planner"
+    "daily_plan": "planner",
+    "custom_module": "custom",
+    "custom_entry": "custom"
   },
   "tools": [
     {
@@ -1264,6 +1267,501 @@
       }
     },
     {
+      "name": "get_custom_modules",
+      "module": "custom",
+      "access": "read",
+      "description": "List the user's own modules (trackers they or Claude defined): fields, how a day is summarised, today's value and how many entries the last year has.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_custom_entries",
+      "module": "custom",
+      "access": "read",
+      "description": "Entries of one custom module for recent days (up to a year), newest first, plus one summary value per day.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "moduleId": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Number of past days to include (default 30)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Maximum entries (default 100)."
+          }
+        },
+        "required": [
+          "moduleId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_custom_module",
+      "module": "custom",
+      "access": "create",
+      "description": "Propose a new module, e.g. a water or mood tracker, with typed fields. The user reviews and approves it in STANDARD before it exists; read get_custom_modules afterwards for its id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,31}$",
+                  "description": "Stable key, e.g. amount_ml. Entry values are keyed by it; it never changes."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "number",
+                    "text",
+                    "toggle",
+                    "rating",
+                    "date",
+                    "choice"
+                  ],
+                  "description": "toggle = yes/no, rating = 1–5, date = YYYY-MM-DD, choice = one of choices."
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 12,
+                  "description": "Number fields only, e.g. ml, km, €."
+                },
+                "choices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "minItems": 2,
+                  "maxItems": 20,
+                  "description": "Choice fields only."
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "minimum": {
+                  "type": "number",
+                  "description": "Number fields only."
+                },
+                "maximum": {
+                  "type": "number",
+                  "description": "Number fields only."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 12
+          },
+          "symbol": {
+            "type": "string",
+            "enum": [
+              "square.grid.2x2.fill",
+              "drop.fill",
+              "cup.and.saucer.fill",
+              "wineglass.fill",
+              "fork.knife",
+              "carrot.fill",
+              "figure.walk",
+              "figure.run",
+              "dumbbell.fill",
+              "bicycle",
+              "bed.double.fill",
+              "heart.fill",
+              "pills.fill",
+              "brain.head.profile",
+              "face.smiling",
+              "leaf.fill",
+              "sun.max.fill",
+              "moon.fill",
+              "bolt.fill",
+              "flame.fill",
+              "scalemass.fill",
+              "book.fill",
+              "graduationcap.fill",
+              "pencil",
+              "paintbrush.fill",
+              "music.note",
+              "gamecontroller.fill",
+              "camera.fill",
+              "airplane",
+              "car.fill",
+              "house.fill",
+              "briefcase.fill",
+              "cart.fill",
+              "creditcard.fill",
+              "dollarsign.circle.fill",
+              "pawprint.fill",
+              "phone.fill",
+              "tv.fill",
+              "clock.fill",
+              "star.fill",
+              "checkmark.circle.fill",
+              "chart.bar.fill",
+              "sparkles"
+            ],
+            "description": "SF Symbol shown for the module."
+          },
+          "primaryFieldId": {
+            "type": "string",
+            "description": "Number, rating or toggle field that is charted and shown on Home. null: count entries."
+          },
+          "aggregation": {
+            "type": "string",
+            "enum": [
+              "sum",
+              "average",
+              "latest",
+              "count"
+            ],
+            "description": "How a day's values are combined."
+          },
+          "chart": {
+            "type": "string",
+            "enum": [
+              "bar",
+              "line",
+              "none"
+            ]
+          },
+          "showOnHome": {
+            "type": "boolean",
+            "description": "Show a card for the module on the Home screen."
+          },
+          "dailyGoal": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Target for a day's value, e.g. 2000 (ml). null removes it."
+          }
+        },
+        "required": [
+          "name",
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_custom_module",
+      "module": "custom",
+      "access": "update",
+      "description": "Propose changes to a custom module (rename, add, change or remove fields, chart, Home card, daily goal). The user approves them and can undo them. Removed fields keep their values; field types cannot change.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "addFields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,31}$",
+                  "description": "Stable key, e.g. amount_ml. Entry values are keyed by it; it never changes."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "number",
+                    "text",
+                    "toggle",
+                    "rating",
+                    "date",
+                    "choice"
+                  ],
+                  "description": "toggle = yes/no, rating = 1–5, date = YYYY-MM-DD, choice = one of choices."
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 12,
+                  "description": "Number fields only, e.g. ml, km, €."
+                },
+                "choices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "minItems": 2,
+                  "maxItems": 20,
+                  "description": "Choice fields only."
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "minimum": {
+                  "type": "number",
+                  "description": "Number fields only."
+                },
+                "maximum": {
+                  "type": "number",
+                  "description": "Number fields only."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 12
+          },
+          "updateFields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,31}$",
+                  "description": "Stable key, e.g. amount_ml. Entry values are keyed by it; it never changes."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 12
+                },
+                "choices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "minItems": 2,
+                  "maxItems": 20
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "minimum": {
+                  "type": "number"
+                },
+                "maximum": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 12
+          },
+          "removeFieldIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,31}$",
+              "description": "Stable key, e.g. amount_ml. Entry values are keyed by it; it never changes."
+            },
+            "maxItems": 12
+          },
+          "symbol": {
+            "type": "string",
+            "enum": [
+              "square.grid.2x2.fill",
+              "drop.fill",
+              "cup.and.saucer.fill",
+              "wineglass.fill",
+              "fork.knife",
+              "carrot.fill",
+              "figure.walk",
+              "figure.run",
+              "dumbbell.fill",
+              "bicycle",
+              "bed.double.fill",
+              "heart.fill",
+              "pills.fill",
+              "brain.head.profile",
+              "face.smiling",
+              "leaf.fill",
+              "sun.max.fill",
+              "moon.fill",
+              "bolt.fill",
+              "flame.fill",
+              "scalemass.fill",
+              "book.fill",
+              "graduationcap.fill",
+              "pencil",
+              "paintbrush.fill",
+              "music.note",
+              "gamecontroller.fill",
+              "camera.fill",
+              "airplane",
+              "car.fill",
+              "house.fill",
+              "briefcase.fill",
+              "cart.fill",
+              "creditcard.fill",
+              "dollarsign.circle.fill",
+              "pawprint.fill",
+              "phone.fill",
+              "tv.fill",
+              "clock.fill",
+              "star.fill",
+              "checkmark.circle.fill",
+              "chart.bar.fill",
+              "sparkles"
+            ],
+            "description": "SF Symbol shown for the module."
+          },
+          "primaryFieldId": {
+            "type": "string",
+            "description": "Number, rating or toggle field that is charted and shown on Home. null: count entries."
+          },
+          "aggregation": {
+            "type": "string",
+            "enum": [
+              "sum",
+              "average",
+              "latest",
+              "count"
+            ],
+            "description": "How a day's values are combined."
+          },
+          "chart": {
+            "type": "string",
+            "enum": [
+              "bar",
+              "line",
+              "none"
+            ]
+          },
+          "showOnHome": {
+            "type": "boolean",
+            "description": "Show a card for the module on the Home screen."
+          },
+          "dailyGoal": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Target for a day's value, e.g. 2000 (ml). null removes it."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_custom_entry",
+      "module": "custom",
+      "access": "create",
+      "description": "Record an entry in a custom module, e.g. values {\"amount_ml\": 250}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "moduleId": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "values": {
+            "type": "object",
+            "description": "Field id → value: number for number fields, 1–5 for rating, true/false for toggle, YYYY-MM-DD for date, one of the choices for choice, text for text."
+          },
+          "date": {
+            "type": "string",
+            "description": "YYYY-MM-DD or ISO 8601 date-time with offset. Default: now."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "moduleId",
+          "values"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_custom_entry",
+      "module": "custom",
+      "access": "update",
+      "description": "Change an entry of a custom module. values are merged; null removes a value.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable STANDARD identifier (UUID)."
+          },
+          "values": {
+            "type": "object",
+            "description": "Field id → value: number for number fields, 1–5 for rating, true/false for toggle, YYYY-MM-DD for date, one of the choices for choice, text for text."
+          },
+          "date": {
+            "type": "string",
+            "description": "YYYY-MM-DD or ISO 8601 date-time with offset."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "request_deletion",
       "module": null,
       "access": "delete",
@@ -1281,7 +1779,9 @@
               "collection_item",
               "note",
               "goal",
-              "daily_plan"
+              "daily_plan",
+              "custom_module",
+              "custom_entry"
             ]
           },
           "id": {

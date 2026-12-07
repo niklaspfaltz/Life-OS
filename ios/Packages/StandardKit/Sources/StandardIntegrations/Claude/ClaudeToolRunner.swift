@@ -9,6 +9,8 @@ public struct ProposedChange: Identifiable, Sendable {
     public var toolName: String
     public var write: ToolWrite
     public var summary: String
+    /// The change in detail, one line each (module changes).
+    public var detail: [String] = []
     public var reason: String
     public var module: AIModule?
     public var access: AIAccess
@@ -93,7 +95,7 @@ public final class ClaudeToolRunner {
             do {
                 let write = try ToolWriteParser.parse(toolName: toolName, arguments: arguments, calendar: calendar)
                 let change = ProposedChange(id: toolUseID, toolName: toolName, write: write, summary: write.summary(calendar: calendar),
-                                            reason: reason, module: module, access: access ?? .update, source: source,
+                                            detail: applier.preview(write), reason: reason, module: module, access: access ?? .update, source: source,
                                             clientName: clientName, assignedID: assignedID)
                 store.claude.log(source: source, toolName: toolName, module: module, access: access, status: .proposed,
                                  summary: change.summary, clientName: clientName)

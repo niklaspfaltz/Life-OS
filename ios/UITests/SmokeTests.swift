@@ -59,6 +59,58 @@ final class SmokeTests: XCTestCase {
         capture(app, "31 Task created")
     }
 
+    /// Creates a module with one number field, records an entry and sees today's value.
+    @MainActor
+    func testCreateModuleAndRecordEntry() throws {
+        let app = launchForUITests()
+        let skip = app.buttons["Skip"]
+        if skip.waitForExistence(timeout: 30) { skip.tap() }
+
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 10), "Tab bar did not appear")
+        tabBar.buttons["More"].tap()
+        XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
+        open(app, app.buttons["My modules"].firstMatch, expecting: "My modules")
+        app.buttons["New module"].firstMatch.tap()
+
+        let name = app.textFields["module.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "No module name field")
+        name.tap()
+        name.typeText("Water")
+        let addField = app.buttons["Add field"].firstMatch
+        reveal(app, addField)
+        addField.tap()
+
+        let fieldName = app.textFields["field.name"]
+        XCTAssertTrue(fieldName.waitForExistence(timeout: 5), "No field name")
+        fieldName.tap()
+        fieldName.typeText("Amount")
+        let unit = app.textFields["field.unit"]
+        unit.tap()
+        unit.typeText("ml")
+        capture(app, "40 Field editor")
+        app.buttons["Done"].tap()
+        capture(app, "41 Module editor")
+        app.buttons["Save"].tap()
+
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Water'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The new module is not listed")
+        capture(app, "42 Module created")
+        open(app, row, expecting: "Water")
+        app.buttons["Add entry"].firstMatch.tap()
+
+        let amount = app.textFields["entry.amount_ml"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 5), "No amount field")
+        amount.tap()
+        amount.typeText("250")
+        capture(app, "43 Entry editor")
+        app.buttons["Save"].tap()
+
+        let today = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '250 ml today'")).firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 5), "Today's value is not shown")
+        capture(app, "44 Entry recorded")
+    }
+
     @MainActor
     private func openSettingsPages(_ app: XCUIApplication) {
         let pages: [(XCUIElement, String)] = [

@@ -107,6 +107,28 @@ enum DemoData {
                 store.context.insert(session)
             }
             try store.changes.commit(.focus)
+
+            // The user's own modules: water with a daily goal, mood as a line
+            let water = try store.custom.create(CustomModuleDefinition.make(
+                name: "Water", symbol: "drop.fill",
+                fields: [CustomField(id: "amount_ml", name: "Amount", type: .number, unit: "ml", isRequired: true, minimum: 0)],
+                dailyGoal: 2000), source: .user)
+            for offset in -13...0 {
+                let glasses = offset == 0 ? 3 : 5 + (offset + 14) % 4
+                for glass in 0..<glasses {
+                    _ = try store.custom.addEntry(to: water, date: at(offset, 8 + glass * 2), values: ["amount_ml": .number(offset == 0 ? 250 : 350)], note: "")
+                }
+            }
+            let mood = try store.custom.create(CustomModuleDefinition.make(
+                name: "Mood", symbol: "face.smiling",
+                fields: [CustomField(id: "mood", name: "Mood", type: .rating),
+                         CustomField(id: "energy", name: "Energy", type: .choice, choices: ["Low", "OK", "High"])],
+                chart: .line, showOnHome: false), source: .claude)
+            for offset in -13...(-1) {
+                let rating = 3 + (offset + 14) % 3
+                _ = try store.custom.addEntry(to: mood, date: at(offset, 21), values: ["mood": .number(Double(min(rating, 5))),
+                                                                                    "energy": .string(rating >= 4 ? "High" : "OK")], note: "")
+            }
         } catch {
             print("Demo data could not be created: \(error)")
         }

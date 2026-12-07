@@ -124,6 +124,7 @@ struct ModuleScreen: View {
         case .goals: GoalsView()
         case .focus: FocusView()
         case .insights: InsightsView()
+        case .modules: CustomModulesView()
         case .settings: SettingsView()
         }
     }

@@ -35,6 +35,10 @@ export const WRITE_TARGETS: Record<string, WriteTarget> = {
   update_goal: { kind: 'goal', mode: 'update' },
   create_daily_plan: { kind: 'daily_plan', mode: 'create' },
   update_daily_plan: { kind: 'daily_plan', mode: 'update' },
+  create_custom_module: { kind: 'custom_module', mode: 'create' },
+  update_custom_module: { kind: 'custom_module', mode: 'update' },
+  add_custom_entry: { kind: 'custom_entry', mode: 'create' },
+  update_custom_entry: { kind: 'custom_entry', mode: 'update' },
 };
 
 /** Mirror kinds an entityType of `request_deletion` may refer to. */
@@ -47,6 +51,8 @@ export const DELETION_KINDS: Record<string, EntityKind[]> = {
   note: ['note'],
   goal: ['goal'],
   daily_plan: ['daily_plan'],
+  custom_module: ['custom_module'],
+  custom_entry: ['custom_entry'],
 };
 
 /** Checks that schemas cannot express (ranges, date formats). Throws ToolInputError. */

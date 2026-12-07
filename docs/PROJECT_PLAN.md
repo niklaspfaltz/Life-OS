@@ -28,7 +28,8 @@ widgets or Live Activity at runtime.
 | Design system | 🟡 |
 | Preferences / theme management (synced cosmetic prefs via iCloud KV) | ✅ type-checked · 🟡 UI |
 | SwiftData schema + repositories + change coordinator | ✅ type-checked |
-| StandardCore domain package + tests | ✅ (97 tests) |
+| Schema V2 (custom modules) with migration from V1 | ✅ type-checked · 🟡 migration test (CI) |
+| StandardCore domain package + tests | ✅ (120 tests) |
 
 ## Phase 2 — Core productivity
 | Item | Status |
@@ -49,6 +50,7 @@ widgets or Live Activity at runtime.
 | Goals (milestones, progress modes, linked tasks, pace) | ✅ logic · 🟡 UI |
 | Focus (timer, pomodoro, history, categories) | ✅ state machine · 🟡 UI |
 | Insights (week / month) | ✅ logic · 🟡 UI |
+| My modules: user-defined trackers (typed fields, day summary, chart, goal, Home card, history with undo) | ✅ logic (tested) · 🟡 UI, SwiftData tests (CI) |
 
 ## Phase 4 — Apple integrations
 | Item | Status |
@@ -78,6 +80,7 @@ Anthropic API proxy were removed.
 | Claude requests screen (approve changes and deletions) | 🟡 |
 | Permissions UI (per module, separate health consent, journal confirmation) | 🟡 |
 | Activity log (device + server) | 🟡 |
+| Claude proposes modules and module changes (approval with a list of changes, undo); entries via tools | ✅ policy and tools (tested on both sides) · 🟡 app |
 | Sign in with Apple; debug-only developer sign-in | 🟡 |
 
 ## Phase 7 — External MCP
@@ -101,6 +104,7 @@ Anthropic API proxy were removed.
 | Performance profiling (Instruments) | ⏳ |
 | UI smoke test in the Simulator (launch, every tab, every More module, Settings pages, create a task) | ✅ (passes in CI, iPhone 17 Pro, iOS 26.5) |
 | App Attest (attested sign-in; `APP_ATTEST` off/optional/required) | ✅ backend (tested with a test CA) · 🟡 app (needs a device) |
+| Sideload build: unsigned iPhone `.ipa` from CI for Sideloadly | ✅ (built by CI, installed by the user) · 🟡 HealthKit entitlement in it (next CI run, then on the device) |
 | App icon (light, dark, tinted; sources in `design/app-icon`) | ✅ (rendered; check on the Home Screen of a device) |
 
 ## Next recommended steps
