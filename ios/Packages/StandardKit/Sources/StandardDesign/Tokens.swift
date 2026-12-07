@@ -15,12 +15,14 @@ public enum StandardColor {
     public static let warmWhite = dynamic(0xFAF8F4, 0x121211)
     public static let cream = dynamic(0xF2EDE3, 0x1C1B19)
     public static let elevated = dynamic(0xFFFFFF, 0x242320)
-    public static let mutedGrey = dynamic(0x8A8680, 0x8F8A83)
+    // Text colours meet WCAG AA (4.5:1) on background, surface and elevated surfaces in both modes.
+    public static let mutedGrey = dynamic(0x65625D, 0xA6A098)
+    public static let faintGrey = dynamic(0x6D6A65, 0x908B84)
     public static let hairline = dynamic(0xE3DDD2, 0x2E2C29)
-    public static let champagne = dynamic(0xA88B57, 0xC9AE7C)
+    public static let champagne = dynamic(0x7C6740, 0xC9AE7C)
     public static let olive = dynamic(0x66704F, 0x9BA383)
     public static let slateBlue = dynamic(0x4A6382, 0x8099B8)
-    public static let amber = dynamic(0xB0763A, 0xD19A5E)
+    public static let amber = dynamic(0x8F602F, 0xD19A5E)
     public static let clay = dynamic(0xA24A3F, 0xCC7468)
 
     // Semantic aliases
@@ -29,7 +31,7 @@ public enum StandardColor {
     public static let surfaceElevated = elevated
     public static let textPrimary = charcoal
     public static let textSecondary = mutedGrey
-    public static let textTertiary = mutedGrey.opacity(0.7)
+    public static let textTertiary = faintGrey
     public static let separator = hairline
     public static let accent = champagne
     public static let positive = olive
@@ -63,7 +65,10 @@ public enum StandardFont {
     public static let footnote = Font.system(.footnote)
     public static let caption = Font.system(.caption, design: .default).weight(.medium)
     public static let metric = Font.system(.title, design: .rounded).weight(.semibold).monospacedDigit()
-    public static let metricLarge = Font.system(size: 64, weight: .light, design: .rounded).monospacedDigit()
+    /// The focus timer's numerals. Pass a `@ScaledMetric(relativeTo: .largeTitle)` size so it follows Dynamic Type.
+    public static func metricLarge(size: CGFloat) -> Font {
+        Font.system(size: size, weight: .light, design: .rounded).monospacedDigit()
+    }
     public static func journal(serif: Bool) -> Font { Font.system(.body, design: serif ? .serif : .default) }
 }
 

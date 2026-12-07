@@ -117,7 +117,7 @@ struct HabitRow: View {
                         if !done { Haptics.success() } else { Haptics.selection() }
                     } label: {
                         VStack(spacing: 3) {
-                            Text(day.formatted(.dateTime.weekday(.narrow))).font(.system(size: 10)).foregroundStyle(StandardColor.textTertiary)
+                            Text(day.formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(StandardColor.textTertiary)
                             ZStack {
                                 Circle().strokeBorder(scheduled ? StandardColor.separator : StandardColor.separator.opacity(0.4),
                                                       style: StrokeStyle(lineWidth: 1, dash: scheduled ? [] : [2, 2]))

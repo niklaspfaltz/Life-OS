@@ -11,6 +11,7 @@ struct FocusView: View {
     @State private var label = ""
     @State private var taskID: UUID?
     @State private var error: String?
+    @ScaledMetric(relativeTo: .largeTitle) private var timerSize: CGFloat = 64
 
     var body: some View {
         let _ = app.store.changes.revision
@@ -50,7 +51,8 @@ struct FocusView: View {
                     ProgressRing(progress: state.phaseProgress(now: context.date), lineWidth: 4,
                                  tint: state.phase == .focus ? StandardColor.accent : StandardColor.positive)
                     VStack(spacing: 4) {
-                        Text(DurationText.clock(state.remaining(now: context.date))).font(StandardFont.metricLarge)
+                        Text(DurationText.clock(state.remaining(now: context.date))).font(StandardFont.metricLarge(size: timerSize))
+                            .lineLimit(1).minimumScaleFactor(0.5)
                         if state.configuration.mode == .pomodoro {
                             Text("Round \(state.cycle) of \(state.configuration.totalCycles)").font(StandardFont.footnote)
                                 .foregroundStyle(StandardColor.textSecondary)
@@ -85,7 +87,7 @@ struct FocusView: View {
                 Text("Pomodoro").tag(FocusConfiguration.Mode.pomodoro)
             }
             .pickerStyle(.segmented)
-            Text("\(preferences.focus.focusMinutes)").font(StandardFont.metricLarge) + Text(" min").font(StandardFont.title).foregroundStyle(StandardColor.textSecondary)
+            Text("\(preferences.focus.focusMinutes)").font(StandardFont.metricLarge(size: timerSize)) + Text(" min").font(StandardFont.title).foregroundStyle(StandardColor.textSecondary)
             HStack(spacing: StandardSpacing.s) {
                 ForEach([15, 25, 45, 60, 90], id: \.self) { minutes in
                     Button("\(minutes)") { preferences.focus.focusMinutes = minutes }

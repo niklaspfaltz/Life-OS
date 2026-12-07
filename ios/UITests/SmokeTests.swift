@@ -8,24 +8,8 @@ final class SmokeTests: XCTestCase {
     }
 
     @MainActor
-    private func launch() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["--uitesting"]
-        // Nothing here should ask for a permission; decline if something does.
-        addUIInterruptionMonitor(withDescription: "System alert") { alert in
-            for label in ["Don’t Allow", "Don't Allow", "Not Now", "Cancel"] where alert.buttons[label].exists {
-                alert.buttons[label].tap()
-                return true
-            }
-            return false
-        }
-        app.launch()
-        return app
-    }
-
-    @MainActor
     func testEveryScreenOpens() throws {
-        let app = launch()
+        let app = launchForUITests()
         let skip = app.buttons["Skip"]
         XCTAssertTrue(skip.waitForExistence(timeout: 30), "Onboarding did not appear")
         capture(app, "01 Onboarding")
@@ -33,7 +17,7 @@ final class SmokeTests: XCTestCase {
 
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 10), "Tab bar did not appear")
-        for (index, tab) in ["Home", "Planner", "Tasks", "Journal"].enumerated() {
+        for (index, tab) in Self.tabs.enumerated() {
             let button = tabBar.buttons[tab]
             XCTAssertTrue(button.exists, "Missing tab \(tab)")
             button.tap()
@@ -43,8 +27,7 @@ final class SmokeTests: XCTestCase {
         tabBar.buttons["More"].tap()
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
         capture(app, "06 More")
-        let modules = ["Health", "Habits", "Collector", "Knowledge", "Goals", "Focus", "Insights", "Assistant", "Settings"]
-        for (index, module) in modules.enumerated() {
+        for (index, module) in Self.moreModules.enumerated() {
             open(app, app.buttons[module].firstMatch, expecting: module, name: String(format: "%02d %@", index + 7, module))
             if module == "Settings" {
                 openSettingsPages(app)
@@ -55,7 +38,7 @@ final class SmokeTests: XCTestCase {
 
     @MainActor
     func testCreateTaskFromToday() throws {
-        let app = launch()
+        let app = launchForUITests()
         let skip = app.buttons["Skip"]
         if skip.waitForExistence(timeout: 30) { skip.tap() }
 
@@ -76,8 +59,6 @@ final class SmokeTests: XCTestCase {
         capture(app, "31 Task created")
     }
 
-    // MARK: Helpers
-
     @MainActor
     private func openSettingsPages(_ app: XCUIApplication) {
         let pages: [(XCUIElement, String)] = [
@@ -90,27 +71,5 @@ final class SmokeTests: XCTestCase {
             open(app, page.0, expecting: page.1, name: String(format: "%02d Settings %@", index + 20, page.1))
             goBack(app, to: "Settings")
         }
-    }
-
-    @MainActor
-    private func open(_ app: XCUIApplication, _ element: XCUIElement, expecting title: String, name: String) {
-        XCTAssertTrue(element.waitForExistence(timeout: 5), "Missing row for \(title)")
-        element.tap()
-        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), "\(title) did not open")
-        capture(app, name)
-    }
-
-    @MainActor
-    private func goBack(_ app: XCUIApplication, to title: String) {
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), "Did not return to \(title)")
-    }
-
-    @MainActor
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

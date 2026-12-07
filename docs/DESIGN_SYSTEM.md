@@ -21,12 +21,13 @@ Palette (light / dark):
 | `warmWhite` | `#FAF8F4` | `#121211` | App background |
 | `cream` | `#F2EDE3` | `#1C1B19` | Grouped surfaces, cards |
 | `elevated` | `#FFFFFF` | `#242320` | Sheets, popovers, selected cards |
-| `mutedGrey` | `#8A8680` | `#8F8A83` | Secondary text, icons |
+| `mutedGrey` | `#65625D` | `#A6A098` | Secondary text, icons |
+| `faintGrey` | `#6D6A65` | `#908B84` | Tertiary text |
 | `hairline` | `#E3DDD2` | `#2E2C29` | Separators, card borders |
-| `champagne` | `#A88B57` | `#C9AE7C` | Brand accent: progress, selection, focus |
+| `champagne` | `#7C6740` | `#C9AE7C` | Brand accent: progress, selection, focus, tint |
 | `olive` | `#66704F` | `#9BA383` | Positive / completed / habits |
 | `slateBlue` | `#4A6382` | `#8099B8` | Calendar, information, links |
-| `amber` | `#B0763A` | `#D19A5E` | Warnings, overdue (never alarming red for productivity) |
+| `amber` | `#8F602F` | `#D19A5E` | Warnings, overdue (never alarming red for productivity) |
 | `clay` | `#A24A3F` | `#CC7468` | Destructive actions only |
 
 Semantic aliases (`StandardColor`): `background`, `surface`, `surfaceElevated`,
