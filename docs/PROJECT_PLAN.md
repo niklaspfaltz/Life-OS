@@ -94,6 +94,7 @@ widgets or Live Activity at runtime.
 | Item | Status |
 |---|---|
 | CI (StandardCore tests, backend tests, unsigned iOS build) | ✅ (all targets compile on Xcode 26, 0 errors, 0 warnings) |
+| Automated accessibility audit in the Simulator (Xcode audit on every screen; text checks at the largest text size) | ✅ (passes in CI, iPhone 17 Pro, iOS 26.5) |
 | Accessibility pass on device (VoiceOver, Dynamic Type) | ⏳ |
 | Performance profiling (Instruments) | ⏳ |
 | UI smoke test in the Simulator (launch, every tab, every More module, Settings pages, create a task) | ✅ (passes in CI, iPhone 17 Pro, iOS 26.5) |

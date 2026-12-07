@@ -69,7 +69,8 @@ Continuous corner style everywhere.
 |---|---|
 | `StandardCard` | Surface container: cream fill, 1 px hairline, radius 18, padding 16 |
 | `SectionHeader` | Uppercase caption label with optional trailing action (44 pt hit area) |
-| `StatTile` | Label + metric value + optional footnote ("recorded" / "estimate"); a value too wide for one line switches to a smaller size instead of being truncated |
+| `StatTile` | Label + metric value + optional footnote ("recorded" / "estimate"); the value wraps instead of being truncated |
+| `StatRow` | Stat tiles side by side; stacked at accessibility text sizes so labels are not broken mid-word |
 | `ProgressRing` | Thin ring (3 pt) with champagne stroke, rounded caps, animates |
 | `CompletionCheck` | Circular check with spring + success haptic |
 | `PriorityMark` | 1–3 small bars, no loud colours |
@@ -80,7 +81,7 @@ Continuous corner style everywhere.
 | `QuickActionButton` | Icon + label tile for Home quick actions (four across, two across at large text sizes) |
 | `InfoRow` | Read-only label + value row for lists; value in secondary text, stacked at accessibility sizes |
 | `FilterChip` + `FlowLayout` | 44 pt capsule filter chips that wrap onto new rows instead of scrolling off screen |
-| `ColumnsLayout` | Small equal-width grids (Home quick actions, Insights tiles); keeps item identity when the column count changes |
+| `ColumnsLayout` | Small equal-width grids (Home quick actions, Insights tiles; fewer columns at large text sizes); keeps item identity when the column count changes |
 | `.sectionText()` | Section header and footer text in lists and forms (the system grey is too light on the warm backgrounds) |
 | `TimelineGrid` | Hour grid used by Day/Week planner views |
 | `MetricChartStyle` | Swift Charts styling: no gridline noise, champagne series, muted axis labels |
@@ -110,9 +111,12 @@ mode), charts expose `accessibilityChartDescriptor`-style summaries via labels.
 Text is never truncated or shrunk below its Dynamic Type size: labels wrap, rows
 stack, grids drop to fewer columns. Decorative symbols are hidden from VoiceOver.
 
-The UI test `AccessibilityAuditTests` runs Xcode's accessibility audit (contrast,
-Dynamic Type, clipped text, hit regions, descriptions, traits) on every main
-screen in CI; any finding fails the build, except contrast / clipping / Dynamic
-Type findings on content that iOS itself draws or fades under or next to the
-status bar, navigation bar, tab bar, toolbars and search fields (iOS 26 scroll-edge
-fade, glass shadows), which are listed but not failing.
+The UI test `AccessibilityAuditTests` runs Xcode's accessibility audit on every
+main screen in CI: contrast, hit regions, descriptions and traits at the default
+text size; clipped text and Dynamic Type with the app at the largest
+accessibility text size, where they are observed rather than predicted. Any
+finding fails the build, except contrast / clipping / Dynamic Type findings on
+content that iOS itself draws or fades under or next to the status bar,
+navigation bar, tab bar, toolbars and search fields (iOS 26 scroll-edge fade,
+glass shadows), which are listed but not failing. Failing screens print a small
+screenshot to the CI log.

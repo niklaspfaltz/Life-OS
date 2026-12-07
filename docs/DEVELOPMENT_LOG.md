@@ -146,3 +146,37 @@
 * **App icon**: light, dark (transparent, iOS draws the backdrop) and tinted
   variants, rendered from SVG sources in `design/app-icon` (warm white, three
   planner lines, a champagne "now" dot). The light PNG has no alpha channel.
+
+### Accessibility audit (CI)
+* `AccessibilityAuditTests` runs Xcode's `performAccessibilityAudit` on
+  onboarding, every tab, More and every More module, and reports all findings
+  of a run together. The first run found 73 issues; the last passes with none.
+* Fixes in the app: the palette's text and accent tokens were darkened for
+  contrast margins (secondary ≥ 6:1, tertiary and accents ≥ 5:1); list
+  section headers and footers use the secondary text colour; chips
+  (`FilterChip` in a wrapping `FlowLayout`), section-header actions, the
+  onboarding Skip button and the Insights chevrons have 44 pt hit regions;
+  secondary buttons are filled instead of outlined; texts wrap instead of
+  truncating; grids keep item identity when their column count changes
+  (`ColumnsLayout`); stat tiles stack at accessibility sizes (`StatRow`);
+  decorative symbols and the Planner's hour scale are hidden from VoiceOver
+  (each event reads its own time; the 24 hour stops also made the audit time
+  out); `InfoRow` no longer nests an accessibility element inside links.
+* System zones: iOS draws the bars, search fields and the iOS 26 scroll-edge
+  fade over scrolling content. Contrast, clipping and Dynamic Type findings in
+  those zones (measured from the bars' frames, plus 24 pt below navigation
+  bars and 44 pt above tab bars) are listed in the log but do not fail.
+* Text size: at the default size the clipped-text and Dynamic Type audits
+  only predict larger sizes. They flagged three texts (Insights "Average
+  sleep", the "Completed tasks per day" header, More's Settings row) in every
+  run, also after scrolling them elsewhere on screen, while the app at the
+  largest accessibility size showed all three whole and scaled. These two
+  audits now run on every screen at the largest size, where they observe;
+  they still fail the build there.
+* Audits wait until the screen has stopped moving: one taken during a push
+  transition reported contrast failures on Collector controls that pass once
+  settled.
+* The result bundle cannot be downloaded from this environment, so failing
+  screens print a reduced JPEG as base64 lines (`SCREENSHOT`) to the CI log.
+* Not covered: VoiceOver navigation order and rotor use, and real-device
+  rendering; those remain for the on-device pass.
