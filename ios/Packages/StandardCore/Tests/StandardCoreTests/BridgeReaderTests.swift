@@ -210,29 +210,3 @@ private func berlinCalendar() -> Calendar {
         #expect(deletion.summary(calendar: calendar) == "Delete note — duplicate")
     }
 }
-
-@Suite struct AssistantWireTests {
-    @Test func encodesTurnsLikeTheServerExpects() throws {
-        let context = AssistantContext(now: Date(timeIntervalSince1970: 1_781_085_600), timeZone: TimeZone(identifier: "Europe/Berlin")!,
-                                       locale: Locale(identifier: "de_DE"))
-        let user = try JSONValue.parse(String(decoding: JSONEncoder().encode(AssistantTurnRequest.user(text: "Hi", context: context)), as: UTF8.self))
-        #expect(user == ["kind": "user", "text": "Hi", "context": ["now": "2026-06-10T12:00:00+02:00", "timeZone": "Europe/Berlin", "locale": "de_DE"]])
-        let results = try JSONValue.parse(String(decoding: JSONEncoder().encode(
-            AssistantTurnRequest.toolResults([.json("toolu_1", ["count": 1]), .error("toolu_2", "Denied")])), as: UTF8.self))
-        #expect(results?["kind"] == "toolResults")
-        guard case .array(let list)? = results?["results"] else {
-            Issue.record("results missing")
-            return
-        }
-        #expect(list.count == 2)
-        #expect(list[1]["isError"] == true)
-    }
-
-    @Test func decodesTurnResults() throws {
-        let body = #"{"conversationId":"c","stopReason":"tool_use","text":"Let me check.","toolCalls":[{"id":"toolu_1","name":"get_tasks","input":{"view":"today"},"module":"tasks","access":"read"},{"id":"toolu_2","name":"create_task","input":{"title":""},"module":"tasks","access":"create","validationError":"Invalid input"}],"fallbackUsed":false,"model":"m","truncated":false}"#
-        let turn = try JSONDecoder().decode(AssistantTurnResponse.self, from: Data(body.utf8))
-        #expect(turn.needsToolResults)
-        #expect(turn.toolCalls[0].input["view"] == "today")
-        #expect(turn.toolCalls[1].validationError == "Invalid input")
-    }
-}

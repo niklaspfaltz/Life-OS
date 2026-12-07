@@ -28,8 +28,6 @@ export interface ClaudePermissions {
   healthDataAuthorized: boolean;
   /** External Claude clients (MCP) may connect. */
   externalAccessEnabled: boolean;
-  /** In-app: apply create/update tool calls without a confirmation step. */
-  autoApplyInAppChanges: boolean;
 }
 
 export function isAIModule(value: unknown): value is AIModule {
@@ -43,7 +41,7 @@ export function isSensitive(module: AIModule): boolean {
 /** Everything off. Used before the app has uploaded its settings and after "Disconnect Claude". */
 export function noPermissions(): ClaudePermissions {
   const modules = Object.fromEntries(AI_MODULES.map((m) => [m, 'off'])) as Record<AIModule, ModuleAccessLevel>;
-  return { modules, healthDataAuthorized: false, externalAccessEnabled: false, autoApplyInAppChanges: false };
+  return { modules, healthDataAuthorized: false, externalAccessEnabled: false };
 }
 
 /** The specification's default: read/write for every module except journal and health. */
@@ -51,7 +49,7 @@ export function defaultPermissions(): ClaudePermissions {
   const modules = Object.fromEntries(
     AI_MODULES.map((m) => [m, isSensitive(m) ? 'off' : 'readWrite']),
   ) as Record<AIModule, ModuleAccessLevel>;
-  return { modules, healthDataAuthorized: false, externalAccessEnabled: false, autoApplyInAppChanges: false };
+  return { modules, healthDataAuthorized: false, externalAccessEnabled: false };
 }
 
 /**
@@ -71,7 +69,6 @@ export function parsePermissions(value: unknown): ClaudePermissions | null {
   }
   result.healthDataAuthorized = raw.healthDataAuthorized === true;
   result.externalAccessEnabled = raw.externalAccessEnabled === true;
-  result.autoApplyInAppChanges = raw.autoApplyInAppChanges === true;
   return result;
 }
 

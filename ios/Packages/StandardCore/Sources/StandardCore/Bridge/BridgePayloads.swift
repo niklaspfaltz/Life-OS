@@ -1,8 +1,8 @@
 import Foundation
 
 /// Builds the mirror records described in docs/BRIDGE.md from domain snapshots.
-/// The same records feed the backend mirror (external Claude) and the local read
-/// engine (`BridgeReader`, in-app Claude), so both channels answer identically.
+/// The same records feed the backend mirror and the local read engine (`BridgeReader`),
+/// so the server and the device answer identically.
 public struct BridgePayloadBuilder: Sendable {
     public let calendar: Calendar
 

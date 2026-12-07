@@ -77,6 +77,14 @@ import Testing
         #expect(!config.moreModules.contains(.focus))
     }
 
+    @Test func tabConfigurationDecodingSkipsRemovedModules() throws {
+        let saved = Data(#"{"primary":["assistant","habits","habits","tasks"]}"#.utf8)
+        let config = try JSONDecoder().decode(TabConfiguration.self, from: saved)
+        #expect(config.primary == [.habits, .tasks, .planner])
+        let roundTrip = try JSONDecoder().decode(TabConfiguration.self, from: JSONEncoder().encode(config))
+        #expect(roundTrip == config)
+    }
+
     @Test func greetings() {
         #expect(GreetingPeriod(date: date(2026, 6, 10, 7), calendar: testCalendar) == .morning)
         #expect(GreetingPeriod(date: date(2026, 6, 10, 23), calendar: testCalendar) == .night)

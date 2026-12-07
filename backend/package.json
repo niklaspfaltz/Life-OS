@@ -2,7 +2,7 @@
   "name": "standard-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "STANDARD backend: Claude assistant proxy, device bridge and remote MCP server",
+  "description": "STANDARD backend: device bridge and remote MCP server for connecting your own Claude",
   "type": "module",
   "engines": {
     "node": ">=22.13"
@@ -15,7 +15,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "express": "^5.3.0",
     "jose": "^6.3.0",

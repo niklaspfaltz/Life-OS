@@ -99,8 +99,8 @@ SF Symbols only, weight `.light` or `.regular`, never filled and outline mixed
 within one list. Module symbols: Home `square.grid.2x2`, Planner `calendar`,
 Tasks `checklist`, Journal `book.closed`, More `ellipsis`, Health `heart`,
 Habits `circle.dashed`, Collector `archivebox`, Knowledge `books.vertical`,
-Goals `flag`, Focus `timer`, Insights `chart.xyaxis.line`, Assistant
-`sparkle`, Settings `gearshape`.
+Goals `flag`, Focus `timer`, Insights `chart.xyaxis.line`, Settings
+`gearshape`.
 
 ## Accessibility
 

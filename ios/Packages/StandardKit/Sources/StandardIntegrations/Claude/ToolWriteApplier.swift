@@ -2,9 +2,8 @@ import Foundation
 import StandardCore
 import StandardData
 
-/// Applies a validated, authorised `ToolWrite` to the repositories. Shared by the in-app
-/// assistant (after the user's approval where needed) and the bridge (external commands),
-/// so both paths change data in exactly the same way.
+/// Applies a validated, authorised `ToolWrite` to the repositories: commands from the
+/// bridge, directly or after the user's approval.
 @MainActor
 public final class ToolWriteApplier {
     public struct Outcome: Sendable {

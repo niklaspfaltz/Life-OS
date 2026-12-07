@@ -15,8 +15,4 @@ public final class DeviceCheckAttester: AppAttesting {
     public func attestKey(_ keyID: String, challenge: Data) async throws -> Data {
         try await DCAppAttestService.shared.attestKey(keyID, clientDataHash: Data(SHA256.hash(data: challenge)))
     }
-
-    public func generateAssertion(_ keyID: String, clientData: Data) async throws -> Data {
-        try await DCAppAttestService.shared.generateAssertion(keyID, clientDataHash: Data(SHA256.hash(data: clientData)))
-    }
 }

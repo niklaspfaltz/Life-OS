@@ -131,7 +131,6 @@ public enum DeepLink: Hashable, Sendable {
     case startFocus(minutes: Int?)
     case habit(UUID)
     case collectionItem(UUID)
-    case assistant
     case claudeRequests
 
     public init?(url: URL) {
@@ -145,7 +144,6 @@ public enum DeepLink: Hashable, Sendable {
         case ("focus", "start"): self = .startFocus(minutes: query.first { $0.name == "minutes" }?.value.flatMap { Int($0) })
         case ("habits", let id?): guard let uuid = UUID(uuidString: id) else { return nil }; self = .habit(uuid)
         case ("collector", let id?): guard let uuid = UUID(uuidString: id) else { return nil }; self = .collectionItem(uuid)
-        case ("assistant", _): self = .assistant
         case ("claude", "requests"): self = .claudeRequests
         case (let name, nil):
             guard let module = AppModule(rawValue: name) else { return nil }
@@ -164,7 +162,6 @@ public enum DeepLink: Hashable, Sendable {
         case .startFocus(let minutes): text = "standard://focus/start" + (minutes.map { "?minutes=\($0)" } ?? "")
         case .habit(let id): text = "standard://habits/\(id.uuidString)"
         case .collectionItem(let id): text = "standard://collector/\(id.uuidString)"
-        case .assistant: text = "standard://assistant"
         case .claudeRequests: text = "standard://claude/requests"
         }
         return URL(string: text)!

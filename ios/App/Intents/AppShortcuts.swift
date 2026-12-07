@@ -61,21 +61,6 @@ struct NewJournalEntryIntent: AppIntent {
     }
 }
 
-struct OpenAssistantIntent: AppIntent {
-    static let title: LocalizedStringResource = "Ask STANDARD Assistant"
-    static let description = IntentDescription("Opens the Claude assistant in STANDARD.")
-    static let openAppWhenRun = true
-
-    @Dependency
-    private var app: AppModel
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        app.open(DeepLink.assistant.url)
-        return .result()
-    }
-}
-
 struct StandardShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: AddTaskIntent(),
@@ -93,8 +78,5 @@ struct StandardShortcuts: AppShortcutsProvider {
         AppShortcut(intent: NewJournalEntryIntent(),
                     phrases: ["Write in my \(.applicationName) journal", "New \(.applicationName) journal entry"],
                     shortTitle: "Journal", systemImageName: "book")
-        AppShortcut(intent: OpenAssistantIntent(),
-                    phrases: ["Ask \(.applicationName) assistant", "Open \(.applicationName) assistant"],
-                    shortTitle: "Assistant", systemImageName: "sparkle")
     }
 }

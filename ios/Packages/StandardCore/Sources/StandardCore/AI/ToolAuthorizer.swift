@@ -1,15 +1,7 @@
 import Foundation
 
-/// Where a tool call comes from.
-public enum ToolChannel: String, Codable, Sendable {
-    /// The in-app assistant (the user is looking at the conversation).
-    case inApp
-    /// An external MCP client (Claude Desktop, claude.ai) via the backend bridge.
-    case external
-}
-
 public enum ToolDecision: Equatable, Sendable {
-    /// Run it now (reads; external creates/updates for authorised modules).
+    /// Run it now (reads; creates/updates for authorised modules).
     case execute
     /// Show the change to the user; apply only after approval.
     case requireConfirmation(reason: String)
@@ -23,8 +15,9 @@ public enum ToolDecision: Equatable, Sendable {
     }
 }
 
-/// The single policy that decides what Claude may do. Used on device for in-app tool calls
-/// and for commands arriving from the MCP bridge; mirrored by the backend.
+/// The single policy that decides what the user's connected Claude may do. The backend runs
+/// its port (`backend/src/lib/authorizer.ts`) for MCP calls; the device runs this one again
+/// on every command from the bridge before it applies anything.
 public struct ToolAuthorizer: Sendable {
     public let catalog: ToolCatalog
 
@@ -37,14 +30,14 @@ public struct ToolAuthorizer: Sendable {
     }
 
     public func authorize(toolName: String, arguments: [String: JSONValue], permissions: ClaudePermissions,
-                          channel: ToolChannel, targetIsExternalCalendarEvent: Bool = false) -> ToolDecision {
+                          targetIsExternalCalendarEvent: Bool = false) -> ToolDecision {
         guard let tool = catalog.tool(named: toolName) else {
             return .denied(reason: "Unknown tool \(toolName).")
         }
         guard let module = catalog.module(for: tool, arguments: arguments) else {
             return .denied(reason: "The item type is not recognised.")
         }
-        if channel == .external && !permissions.externalAccessEnabled {
+        if !permissions.externalAccessEnabled {
             return .denied(reason: "External Claude access is turned off in STANDARD.")
         }
         if module == .health && !permissions.healthDataAuthorized {
@@ -75,12 +68,7 @@ public struct ToolAuthorizer: Sendable {
             if wantsAppleCalendar || (tool.name == "update_calendar_event" && targetIsExternalCalendarEvent) {
                 return .requireConfirmation(reason: "Changes to Apple Calendar need your confirmation.")
             }
-            switch channel {
-            case .external:
-                return .execute
-            case .inApp:
-                return permissions.autoApplyInAppChanges ? .execute : .requireConfirmation(reason: "Review this change before it is applied.")
-            }
+            return .execute
         }
     }
 }

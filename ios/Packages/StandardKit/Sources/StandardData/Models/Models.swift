@@ -478,14 +478,16 @@ import StandardCore
     }
 }
 
-/// Audit trail of every Claude action, in-app and external.
+/// Audit trail of every action of the Claude apps the user connected.
 @Model public final class AIActionLog {
+    /// `inApp` marks entries from the in-app assistant of earlier versions; it is kept so
+    /// those entries still read correctly.
     public enum Source: String, Sendable { case inApp, external }
     public enum Status: String, Sendable { case read, executed, proposed, approved, rejected, failed, pendingDeletion, denied }
 
     public var id: UUID = UUID()
     public var timestamp: Date = Date()
-    public var sourceRaw: String = Source.inApp.rawValue
+    public var sourceRaw: String = Source.external.rawValue
     public var toolName: String = ""
     public var moduleRaw: String?
     public var accessRaw: String?
@@ -506,7 +508,7 @@ import StandardCore
         self.clientName = clientName
     }
 
-    public var source: Source { Source(rawValue: sourceRaw) ?? .inApp }
+    public var source: Source { Source(rawValue: sourceRaw) ?? .external }
     public var status: Status { Status(rawValue: statusRaw) ?? .executed }
     public var module: AIModule? { moduleRaw.flatMap(AIModule.init(rawValue:)) }
 }
@@ -519,7 +521,7 @@ import StandardCore
     public var entityRef: String = ""
     public var entityTitle: String = ""
     public var requestedAt: Date = Date()
-    public var sourceRaw: String = AIActionLog.Source.inApp.rawValue
+    public var sourceRaw: String = AIActionLog.Source.external.rawValue
     public var clientName: String = "STANDARD"
     public var reason: String?
     public var statusRaw: String = Status.pending.rawValue

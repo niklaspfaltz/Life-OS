@@ -21,7 +21,7 @@ public struct ExternalData: Sendable {
 }
 
 /// Turns the store into Claude-readable records (`BridgeRecord`). The same records feed the
-/// in-app assistant's reads (`BridgeReader`) and the external mirror, so both see identical data.
+/// device's reads (`BridgeReader`) and the server mirror, so both see identical data.
 @MainActor
 public final class RecordExporter {
     private let context: ModelContext

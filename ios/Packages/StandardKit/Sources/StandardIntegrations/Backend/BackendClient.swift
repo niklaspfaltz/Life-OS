@@ -22,7 +22,6 @@ public enum BackendError: Error, Equatable, LocalizedError {
     case transport(String)
     case invalidResponse
     /// The session's App Attest key is gone (for example after restoring to a new iPhone).
-    case attestationKeyLost
 
     public var errorDescription: String? {
         switch self {
@@ -30,8 +29,6 @@ public enum BackendError: Error, Equatable, LocalizedError {
         case .notSignedIn: "Sign in to use Claude."
         case .http(401, _, _): "Your session has expired. Please sign in again."
         case .http(429, _, _): "Too many requests. Please wait a moment."
-        case .attestationKeyLost: "This iPhone needs to be verified again. Sign in to Claude again in Settings."
-        case .http(503, "assistant_unavailable", _): "The assistant is not available on this server."
         case .http(_, _, let message?): message
         case .http(let status, let code, nil): "The server returned an error (\(status) \(code))."
         case .transport(let message): "The server could not be reached: \(message)"
@@ -50,7 +47,7 @@ public struct DeviceSession: Codable, Hashable, Sendable {
     public var token: String
     public var userId: String
     public var expiresAt: Date
-    /// App Attest key the server bound to this session; its requests to the assistant are signed.
+    /// App Attest key the server bound to this session at sign-in.
     public var attestKeyID: String?
 
     public var isExpired: Bool { expiresAt <= Date() }
@@ -217,26 +214,6 @@ public final class BackendClient: @unchecked Sendable {
         store(nil)
     }
 
-    // MARK: Assistant
-
-    public func assistantAvailable() async throws -> Bool {
-        struct Status: Decodable { var available: Bool }
-        let status: Status = try await send("GET", "/v1/assistant/status", body: Optional<String>.none)
-        return status.available
-    }
-
-    public func createConversation() async throws -> AssistantConversationInfo {
-        try await send("POST", "/v1/assistant/conversations", body: Optional<String>.none, asserted: true)
-    }
-
-    public func deleteConversation(_ id: String) async throws {
-        try await sendEmpty("DELETE", "/v1/assistant/conversations/\(escape(id))", body: Optional<String>.none)
-    }
-
-    public func sendTurn(_ request: AssistantTurnRequest, conversationID: String) async throws -> AssistantTurnResponse {
-        try await send("POST", "/v1/assistant/conversations/\(escape(conversationID))/turns", body: request, asserted: true)
-    }
-
     // MARK: Bridge
 
     public func permissions() async throws -> ClaudePermissions {
@@ -354,8 +331,8 @@ public final class BackendClient: @unchecked Sendable {
     }
 
     private func send<Body: Encodable, Response: Decodable>(_ method: String, _ path: String, body: Body?,
-                                                             authorized: Bool = true, asserted: Bool = false) async throws -> Response {
-        let data = try await exchange(method, path, body: body, authorized: authorized, asserted: asserted)
+                                                             authorized: Bool = true) async throws -> Response {
+        let data = try await exchange(method, path, body: body, authorized: authorized)
         do {
             return try BridgeJSON.decoder().decode(Response.self, from: data)
         } catch {
@@ -364,41 +341,13 @@ public final class BackendClient: @unchecked Sendable {
     }
 
     private func sendEmpty<Body: Encodable>(_ method: String, _ path: String, body: Body?) async throws {
-        _ = try await exchange(method, path, body: body, authorized: true, asserted: false)
+        _ = try await exchange(method, path, body: body, authorized: true)
     }
 
-    /// `asserted`: requests that spend assistant credits carry an App Attest assertion when the
-    /// session has a key. Assertion counters must increase, so a request that lost a race with
-    /// another one is retried once with a fresh assertion.
-    private func exchange<Body: Encodable>(_ method: String, _ path: String, body: Body?, authorized: Bool,
-                                           asserted: Bool) async throws -> Data {
-        var retried = false
-        while true {
-            var request = try makeRequest(method, path, body: body, authorized: authorized)
-            if asserted { try await addAssertion(to: &request) }
-            let (data, status) = try await perform(request)
-            if asserted, status == 403, !retried,
-               (try? BridgeJSON.decoder().decode(BackendErrorBody.self, from: data))?.error == "assertion_invalid" {
-                retried = true
-                continue
-            }
-            try check(data, status)
-            return data
-        }
-    }
-
-    private func addAssertion(to request: inout URLRequest) async throws {
-        guard let keyID = currentSession?.attestKeyID else { return }
-        guard let attester, attester.isSupported else { throw BackendError.attestationKeyLost }
-        let clientData = AssertionClientData.make(method: request.httpMethod ?? "GET", path: request.url?.path ?? "",
-                                                  body: request.httpBody)
-        do {
-            let assertion = try await attester.generateAssertion(keyID, clientData: clientData)
-            request.setValue(assertion.base64EncodedString(), forHTTPHeaderField: "X-Standard-Assertion")
-        } catch {
-            // The key is gone (restore to another iPhone, reinstall): only a new sign-in helps.
-            store(nil)
-            throw BackendError.attestationKeyLost
-        }
+    private func exchange<Body: Encodable>(_ method: String, _ path: String, body: Body?, authorized: Bool) async throws -> Data {
+        let request = try makeRequest(method, path, body: body, authorized: authorized)
+        let (data, status) = try await perform(request)
+        try check(data, status)
+        return data
     }
 }

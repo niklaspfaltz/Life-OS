@@ -96,7 +96,7 @@ public struct DashboardLayout: Codable, Hashable, Sendable {
 
 /// App modules (used for navigation, permissions, deep links).
 public enum AppModule: String, CaseIterable, Codable, Sendable, Identifiable {
-    case home, planner, tasks, journal, health, habits, collector, knowledge, goals, focus, insights, assistant, settings
+    case home, planner, tasks, journal, health, habits, collector, knowledge, goals, focus, insights, settings
 
     public var id: String { rawValue }
 
@@ -113,7 +113,6 @@ public enum AppModule: String, CaseIterable, Codable, Sendable, Identifiable {
         case .goals: "Goals"
         case .focus: "Focus"
         case .insights: "Insights"
-        case .assistant: "Assistant"
         case .settings: "Settings"
         }
     }
@@ -131,7 +130,6 @@ public enum AppModule: String, CaseIterable, Codable, Sendable, Identifiable {
         case .goals: "flag"
         case .focus: "timer"
         case .insights: "chart.xyaxis.line"
-        case .assistant: "sparkle"
         case .settings: "gearshape"
         }
     }
@@ -155,6 +153,15 @@ public struct TabConfiguration: Codable, Hashable, Sendable {
     }
 
     private static let defaultFallbacks: [AppModule] = [.planner, .tasks, .journal, .habits, .focus]
+
+    private enum CodingKeys: String, CodingKey { case primary }
+
+    /// Skips modules this version no longer has (such as the removed Assistant) and applies
+    /// the same rules as `init(primary:)`.
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.container(keyedBy: CodingKeys.self).decode([String].self, forKey: .primary)
+        self.init(primary: raw.compactMap(AppModule.init(rawValue:)))
+    }
 
     /// Modules listed under "More", in canonical order.
     public var moreModules: [AppModule] {

@@ -132,7 +132,7 @@ struct OnboardingView: View {
                     .font(StandardFont.title)
                     .foregroundStyle(StandardColor.textPrimary)
                 PrivacyPoint(symbol: "icloud", text: cloudText)
-                PrivacyPoint(symbol: "sparkle", text: "Claude is off until you sign in, and it only sees the modules you allow. Journal and Health stay private unless you turn them on.")
+                PrivacyPoint(symbol: "sparkle", text: "STANDARD has no AI of its own. You can connect your own Claude later in Settings → Claude, and it only sees the modules you allow. Journal and Health stay private unless you turn them on.")
                 PrivacyPoint(symbol: "hand.raised", text: "Claude never deletes anything without your approval, and every action is logged in Settings → Claude.")
             }
             .padding(StandardSpacing.screenMargin)

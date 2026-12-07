@@ -1,20 +1,20 @@
 # STANDARD backend
 
-The server side of STANDARD. It does three things and nothing else:
+The server side of STANDARD. STANDARD has no AI of its own: you connect **your own
+Claude** (claude.ai, the Claude apps, Claude Code or any MCP client) and decide in the
+app what it may see and change. The server does two things and nothing else, and it
+holds no Anthropic API key:
 
-1. **In-app assistant proxy** (`/v1/assistant`). Holds the Anthropic API key, so the
-   key never ships in the app, and runs a manual tool loop. Claude asks for tools, the
-   app runs them on the device against local data, and the app sends the results back.
-2. **Remote MCP server** (`/mcp`) for Claude Desktop, claude.ai and other MCP clients.
+1. **Remote MCP server** (`/mcp`) for Claude Desktop, claude.ai and other MCP clients.
    It uses OAuth 2.1 with PKCE, dynamic client registration, a pairing-code consent
    page, scoped permissions and an audit log.
-3. **Device bridge** (`/v1/bridge`). The app uploads an encrypted mirror of the modules
+2. **Device bridge** (`/v1/bridge`). The app uploads an encrypted mirror of the modules
    the user has allowed external Claude clients to see. It then pulls the changes those
    clients requested and applies them on the device. The device stays the source of
    truth. See [`docs/BRIDGE.md`](../docs/BRIDGE.md).
 
 Stack: Node ≥ 22.13, Express 5, built-in `node:sqlite`, zod, jose,
-`@modelcontextprotocol/sdk`, `@anthropic-ai/sdk`. There is no external database to run.
+`@modelcontextprotocol/sdk`. There is no external database to run.
 
 ## Run locally
 
@@ -24,7 +24,7 @@ npm ci
 cp .env.example .env
 # fill DATA_ENCRYPTION_KEY (openssl rand -base64 32); set DEV_AUTH=1 for local sign-in
 npm run dev          # compiles, watches, restarts; reads .env
-npm test             # vitest: OAuth, MCP, bridge, assistant, policy parity, time zones
+npm test             # vitest: OAuth, MCP, bridge, App Attest, policy parity, time zones
 npm run typecheck
 ```
 
@@ -40,9 +40,8 @@ each one. Required:
 | Variable | Purpose |
 |---|---|
 | `PUBLIC_BASE_URL` | Public https origin. The OAuth issuer is this URL and the MCP endpoint is `<url>/mcp`. |
-| `DATA_ENCRYPTION_KEY` | 32 random bytes (base64). Encrypts mirrored records, commands, OAuth client data and conversations with AES-256-GCM. |
+| `DATA_ENCRYPTION_KEY` | 32 random bytes (base64). Encrypts mirrored records, commands, OAuth client data and push tokens with AES-256-GCM. |
 | `APPLE_BUNDLE_ID` | The app's bundle id. It is the audience checked on Sign in with Apple tokens. Required in production. |
-| `ANTHROPIC_API_KEY` | Enables the in-app assistant. Without it `/v1/assistant` answers `503` and everything else works. |
 
 Optional:
 
@@ -57,8 +56,8 @@ Optional:
 
 ### App Attest
 
-With App Attest on, the server checks that requests come from the genuine STANDARD
-app on a real Apple device:
+With App Attest on, the server checks that sessions are opened by the genuine
+STANDARD app on a real Apple device:
 
 1. At sign-in the app asks for a one-time challenge (`POST /v1/auth/attest-challenge`,
    valid 5 minutes), creates a new key in the Secure Enclave and has Apple attest it
@@ -66,23 +65,13 @@ app on a real Apple device:
    Attestation root CA: the certificate chain, the nonce, the key id, the app id
    (`<Team ID>.<bundle id>`), the environment and a zero counter. It then binds the
    key to the new session.
-2. Every request that spends assistant credits (`POST /v1/assistant/conversations`
-   and `…/turns`) from an attested session carries an assertion
-   (`X-Standard-Assertion`) over the method, path and exact body. Its counter must
-   increase, so a captured request cannot be replayed or altered.
-3. Signing out removes the key; deleting the account removes all of them.
+2. Signing out removes the key; deleting the account removes all of them.
 
 `optional` accepts devices that cannot attest (simulators, some older devices) and
-records nothing for them; once a session has a key, its assistant requests must be
-asserted. `required` refuses sign-ins without a valid attestation and assistant
-requests from sessions without a key. The app needs the *App Attest* capability on
+records nothing for them. `required` refuses sign-ins without a valid attestation,
+so only the genuine app can open a session. The app needs the *App Attest* capability on
 its App ID (Apple Developer → Identifiers). Apple's fraud-metric receipt check is
 not used.
-
-The assistant defaults to `ANTHROPIC_MODEL=claude-opus-5-5` with adaptive thinking
-and `ASSISTANT_EFFORT=medium`. Requests opt into the server-side refusal fallback
-(`fallbacks: "default"`). If the primary model declines a request, the API may
-answer with the fallback model, and the response reports which model answered.
 
 ## Deploy
 
@@ -93,7 +82,7 @@ docker build -f backend/Dockerfile -t standard-backend .
 docker run -p 8787:8787 -v standard-data:/data \
   -e PUBLIC_BASE_URL=https://standard.example.com \
   -e APPLE_BUNDLE_ID=com.example.standard \
-  -e DATA_ENCRYPTION_KEY=... -e ANTHROPIC_API_KEY=... \
+  -e DATA_ENCRYPTION_KEY=... \
   standard-backend
 ```
 
@@ -134,7 +123,6 @@ revokes every token, clears the mirror and turns external access off.
 | `POST /v1/auth/apple`, `POST /v1/auth/dev`, `POST /v1/auth/logout` | – / session | Device sessions (90 days) |
 | `POST /v1/auth/attest-challenge` | – | One-time App Attest challenge (404 when `APP_ATTEST=off`) |
 | `/v1/bridge/*` | device session | Permissions, mirror, commands, status, pairing code, clients, audit, disconnect |
-| `/v1/assistant/*` | device session | Conversations and turns |
 | `DELETE /v1/account` | device session | Deletes the user and everything stored for them |
 
 ## Security properties
@@ -153,8 +141,7 @@ Each of these is covered by tests in `test/`:
   journal data are mirrored only when explicitly authorised.
 - The audit log records tool names and outcomes, never content.
 - With App Attest on, attestations must chain to Apple's root and match a one-time
-  challenge, the app id and the key; assertions must cover the exact request and
-  carry an increasing counter (tested with a test CA in `test/fixtures`).
+  challenge, the app id and the key (tested with a test CA in `test/fixtures`).
 
 Known limitations: background pushes are best effort (iOS may defer them), so a
 command can still wait until the app opens. There is a single encryption key with

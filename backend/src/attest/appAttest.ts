@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual, verify, X509Certificate, type KeyObject } from 'node:crypto';
+import { createHash, timingSafeEqual, X509Certificate, type KeyObject } from 'node:crypto';
 import { decodeCbor } from './cbor.js';
 import { appAttestNonce, certificateExtension } from './der.js';
 
@@ -145,42 +145,4 @@ export function verifyAttestation(input: AttestationCheck, policy: AttestationPo
     environment,
     receipt,
   };
-}
-
-export interface AssertionCheck {
-  /** CBOR assertion from `DCAppAttestService.generateAssertion`. */
-  assertion: Buffer;
-  /** The bytes the app hashed into the assertion's client data hash. */
-  clientData: Buffer;
-  publicKeyPem: string;
-  appId: string;
-  previousCounter: number;
-}
-
-/** Returns the assertion's counter, which the caller stores; it must only ever increase. */
-export function verifyAssertion(input: AssertionCheck): number {
-  let object: unknown;
-  try {
-    object = decodeCbor(input.assertion);
-  } catch (error) {
-    throw new AppAttestError(`Assertion is not valid CBOR: ${(error as Error).message}`);
-  }
-  const signature = bytes(field(object, 'signature'), 'signature');
-  const authData = bytes(field(object, 'authenticatorData'), 'authenticatorData');
-  if (authData.length < 37) throw new AppAttestError('Authenticator data is too short');
-
-  const nonce = sha256(authData, sha256(input.clientData));
-  let valid = false;
-  try {
-    valid = verify('sha256', nonce, input.publicKeyPem, signature);
-  } catch {
-    valid = false;
-  }
-  if (!valid) throw new AppAttestError('Assertion signature is not valid');
-  if (!same(authData.subarray(0, 32), sha256(Buffer.from(input.appId, 'utf8')))) {
-    throw new AppAttestError('Assertion is for a different app');
-  }
-  const counter = authData.readUInt32BE(33);
-  if (counter <= input.previousCounter) throw new AppAttestError('Assertion counter did not increase');
-  return counter;
 }

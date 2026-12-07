@@ -7,8 +7,6 @@ import { validateArguments } from './validator.js';
  * StandardCore; the device runs the Swift version again before it applies anything.
  */
 
-export type ToolChannel = 'inApp' | 'external';
-
 export type ToolDecision =
   | { kind: 'execute'; module: AIModule }
   | { kind: 'requireConfirmation'; module: AIModule; reason: string }
@@ -23,14 +21,13 @@ export function authorize(
   toolName: string,
   args: Record<string, unknown>,
   permissions: ClaudePermissions,
-  channel: ToolChannel,
   targetIsExternalCalendarEvent = false,
 ): ToolDecision {
   const tool = toolNamed(catalog, toolName);
   if (!tool) return { kind: 'denied', reason: `Unknown tool ${toolName}.` };
   const module = moduleFor(catalog, tool, args);
   if (!module) return { kind: 'denied', reason: 'The item type is not recognised.' };
-  if (channel === 'external' && !permissions.externalAccessEnabled) {
+  if (!permissions.externalAccessEnabled) {
     return { kind: 'denied', reason: 'External Claude access is turned off in STANDARD.' };
   }
   if (module === 'health' && !permissions.healthDataAuthorized) {
@@ -60,10 +57,7 @@ export function authorize(
       if (wantsAppleCalendar || (tool.name === 'update_calendar_event' && targetIsExternalCalendarEvent)) {
         return { kind: 'requireConfirmation', module, reason: 'Changes to Apple Calendar need your confirmation.' };
       }
-      if (channel === 'external') return { kind: 'execute', module };
-      return permissions.autoApplyInAppChanges
-        ? { kind: 'execute', module }
-        : { kind: 'requireConfirmation', module, reason: 'Review this change before it is applied.' };
+      return { kind: 'execute', module };
     }
   }
 }

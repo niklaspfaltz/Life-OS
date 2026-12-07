@@ -1,17 +1,14 @@
 import { createHash, randomBytes, X509Certificate } from 'node:crypto';
 import type { DB } from '../db.js';
-import { AppAttestError, verifyAssertion, verifyAttestation } from './appAttest.js';
+import { AppAttestError, verifyAttestation } from './appAttest.js';
 
 /**
  * App Attest for the STANDARD app (optional, see backend/README.md).
  *
  * - Sign-in: the app attests a fresh device key over a one-time server challenge; the server
  *   verifies it against Apple's root and binds the key to the new session.
- * - Assistant requests (the ones that spend Anthropic credits) from an attested session carry
- *   an assertion over the request; its counter must increase, so a captured request cannot be
- *   replayed.
- * - Mode "required" refuses sign-ins without a valid attestation and assistant requests from
- *   sessions without a key. Simulators cannot attest, so development servers use "optional".
+ * - Mode "required" refuses sign-ins without a valid attestation, so only the genuine app can
+ *   open a session. Simulators cannot attest, so development servers use "optional".
  */
 
 export type AppAttestMode = 'off' | 'optional' | 'required';
@@ -82,27 +79,6 @@ export class AppAttestService {
       .prepare('INSERT INTO attest_keys (key_id, user_id, public_key, counter, environment, created_at) VALUES (?, ?, ?, 0, ?, ?)')
       .run(keyId, userId, key.publicKeyPem, key.environment, this.now());
     return keyId;
-  }
-
-  /** Checks an assertion over `clientData` and advances the key's counter. */
-  checkAssertion(userId: string, keyId: string, assertion: string, clientData: Buffer): void {
-    if (!this.config) throw new AppAttestError('App Attest is off');
-    const row = this.db.prepare('SELECT user_id, public_key, counter FROM attest_keys WHERE key_id = ?').get(keyId) as
-      | { user_id: string; public_key: string; counter: number }
-      | undefined;
-    if (!row || row.user_id !== userId) throw new AppAttestError('Unknown key');
-    const counter = verifyAssertion({
-      assertion: Buffer.from(assertion, 'base64'),
-      clientData,
-      publicKeyPem: row.public_key,
-      appId: this.config.appId,
-      previousCounter: row.counter,
-    });
-    // Compare-and-set: of two requests racing with the same counter, only one wins.
-    const updated = this.db
-      .prepare('UPDATE attest_keys SET counter = ?, last_used_at = ? WHERE key_id = ? AND counter < ?')
-      .run(counter, this.now(), keyId, counter);
-    if (Number(updated.changes) !== 1) throw new AppAttestError('Assertion counter did not increase');
   }
 
   removeKey(keyId: string): void {

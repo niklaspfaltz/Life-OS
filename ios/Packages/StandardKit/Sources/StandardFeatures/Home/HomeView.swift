@@ -40,10 +40,6 @@ struct HomeView: View {
                 NavigationLink(value: AppModule.settings) { Image(systemName: "gearshape") }
                     .accessibilityLabel("Settings")
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: AppModule.assistant) { Image(systemName: "sparkle") }
-                    .accessibilityLabel("Assistant")
-            }
         }
         .sheet(isPresented: $showingCustomize) { DashboardCustomizeView() }
         .sheet(isPresented: $showingNewTask) { TaskEditor(task: nil) }

@@ -61,16 +61,12 @@ public struct ClaudePermissions: Codable, Hashable, Sendable {
     public var healthDataAuthorized: Bool
     /// External Claude clients (MCP) may connect. Off until the user pairs a client.
     public var externalAccessEnabled: Bool
-    /// In-app: apply create/update tool calls without a confirmation step.
-    /// Off by default — the user reviews every change.
-    public var autoApplyInAppChanges: Bool
 
     public init(modules: [AIModule: ModuleAccessLevel], healthDataAuthorized: Bool = false,
-                externalAccessEnabled: Bool = false, autoApplyInAppChanges: Bool = false) {
+                externalAccessEnabled: Bool = false) {
         self.modules = modules
         self.healthDataAuthorized = healthDataAuthorized
         self.externalAccessEnabled = externalAccessEnabled
-        self.autoApplyInAppChanges = autoApplyInAppChanges
     }
 
     /// Default from the specification: read/create/update for authorised modules; journal and
@@ -104,7 +100,7 @@ public struct ClaudePermissions: Codable, Hashable, Sendable {
 
     // Stable JSON with string keys (rather than Swift's default array encoding for enum keys).
     private enum CodingKeys: String, CodingKey {
-        case modules, healthDataAuthorized, externalAccessEnabled, autoApplyInAppChanges
+        case modules, healthDataAuthorized, externalAccessEnabled
     }
 
     public init(from decoder: Decoder) throws {
@@ -117,7 +113,6 @@ public struct ClaudePermissions: Codable, Hashable, Sendable {
         self.modules = modules
         healthDataAuthorized = try container.decodeIfPresent(Bool.self, forKey: .healthDataAuthorized) ?? false
         externalAccessEnabled = try container.decodeIfPresent(Bool.self, forKey: .externalAccessEnabled) ?? false
-        autoApplyInAppChanges = try container.decodeIfPresent(Bool.self, forKey: .autoApplyInAppChanges) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -127,6 +122,5 @@ public struct ClaudePermissions: Codable, Hashable, Sendable {
         try container.encode(raw, forKey: .modules)
         try container.encode(healthDataAuthorized, forKey: .healthDataAuthorized)
         try container.encode(externalAccessEnabled, forKey: .externalAccessEnabled)
-        try container.encode(autoApplyInAppChanges, forKey: .autoApplyInAppChanges)
     }
 }

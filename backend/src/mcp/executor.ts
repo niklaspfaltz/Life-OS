@@ -67,7 +67,7 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
   }
   const targetIsExternal = target?.kind === 'external_event' || target?.payload.source === 'apple';
 
-  const decision = authorize(ctx.catalog, toolName, args, permissions, 'external', targetIsExternal);
+  const decision = authorize(ctx.catalog, toolName, args, permissions, targetIsExternal);
   if (decision.kind === 'denied') {
     audit('denied', module, decision.reason);
     return fail(decision.reason);

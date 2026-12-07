@@ -102,7 +102,7 @@ public final class ClaudeActivityRepository {
 }
 
 extension PendingDeletion {
-    public var source: AIActionLog.Source { AIActionLog.Source(rawValue: sourceRaw) ?? .inApp }
+    public var source: AIActionLog.Source { AIActionLog.Source(rawValue: sourceRaw) ?? .external }
 }
 
 /// Finds and deletes any entity by reference. Used for approved deletion requests.

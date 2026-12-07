@@ -95,7 +95,6 @@ public struct RootView: View {
             show(.focus, primary: primary)
         case .habit: show(.habits, primary: primary)
         case .collectionItem: show(.collector, primary: primary)
-        case .assistant: show(.assistant, primary: primary)
         case .claudeRequests: sheet = .claudeRequests
         }
     }

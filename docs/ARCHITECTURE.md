@@ -23,21 +23,21 @@ responsibility lives. It is the reference for every implementation decision.
              ▼
 ┌──────────────────────────── STANDARD backend (TypeScript / Node) ───────────────────────────┐
 │  /v1/auth       Sign in with Apple → session tokens                                          │
-│  /v1/assistant  In-app Claude: stateless tool loop, server-held conversation, Anthropic API  │
 │  /v1/bridge     Authorised mirror upload, command queue, pending deletions, audit log        │
 │  /mcp           Remote MCP server (Streamable HTTP) protected by OAuth 2.1 + PKCE            │
 │  /authorize, /token, /register, /.well-known/*   OAuth authorization server                  │
 │  SQLite (node:sqlite) — users, tokens, permissions, encrypted mirror, commands, audit        │
 └──────────────────────────────────────────────────────────────────────────────────────────────┘
              │                                              ▲
-             ▼                                              │ OAuth 2.1 + MCP
-      Anthropic Messages API                  Claude Desktop / claude.ai custom connector
+                                                            │ OAuth 2.1 + MCP
+                                    Your Claude: claude.ai, Claude apps, Claude Code
 ```
 
 Key principle: **the device is the source of truth.** STANDARD works fully
 offline and without the backend. The backend only exists for things that need a
-server: keeping the Anthropic API key secret, and letting external Claude
-clients reach STANDARD while the phone is in someone's pocket.
+server: letting the user's own Claude (connected as a custom MCP connector)
+reach STANDARD while the phone is in someone's pocket. STANDARD has no AI of
+its own and holds no Anthropic API key.
 
 ## 2. Repository layout
 
@@ -59,9 +59,9 @@ ios/
                               Live Activity attributes; used by the app and the widget extension
      StandardData             SwiftData models, repositories, container factory, preferences
      StandardIntegrations     AppModel (composition), EventKit, HealthKit, notifications, Keychain,
-                              WidgetKit/ActivityKit adapters, backend client, assistant, bridge sync
+                              WidgetKit/ActivityKit adapters, backend client, bridge sync
      StandardFeatures         Feature UIs (one folder per module), settings, onboarding
-backend/                      TypeScript backend (assistant proxy, bridge, MCP, OAuth)
+backend/                      TypeScript backend (bridge, MCP, OAuth)
 scripts/                      Tooling (catalog sync, Linux Swift test runner, iOS type/syntax check)
 .github/workflows/ci.yml      CI: StandardCore tests, backend tests, unsigned iOS build on macOS
 ```
@@ -120,7 +120,7 @@ which saves the `ModelContext`, increments `revision` and notifies
 
 `RootView` uses a `TabView` with five tabs: **Home, Planner, Tasks, Journal,
 More**. More is a `NavigationStack` list of: Health, Habits, Collector,
-Knowledge, Goals, Focus, Insights, Assistant, Settings (plus Claude requests
+Knowledge, Goals, Focus, Insights, Settings (plus Claude requests
 when something waits for approval).
 
 Customisation: the user can choose which three modules occupy the tab slots
@@ -197,7 +197,7 @@ Fallback: if the user is not signed into iCloud, the container is created with
 There are two integrations that share one tool catalog
 (`shared/tool-catalog.json`) and one permission model.
 
-### 6.1 Permission model (enforced in three places)
+### 6.1 Permission model (enforced on the server and on the device)
 
 ```
 ClaudePermissions (per module): enabled? → read / create / update allowed.
@@ -208,33 +208,13 @@ journal → independent toggle, off by default.
 
 Enforcement points:
 
-1. **App** (`ToolAuthorizer` in `StandardCore`) before executing any in-app tool.
-2. **Backend assistant** only offers Claude the tools whose module is enabled.
-3. **Backend MCP** registers only tools allowed by *both* the OAuth scopes the
+1. **App** (`ToolAuthorizer` in `StandardCore`) before applying any command
+   from the bridge.
+2. **Backend MCP** registers only tools allowed by *both* the OAuth scopes the
    user granted and the current in-app permissions; it re-checks on every call
    because permissions can be revoked at any time.
 
-### 6.2 In-app assistant (Claude inside STANDARD)
-
-```
-App ──POST /v1/assistant/conversations/:id/turns { user text | tool results }──▶ Backend
-Backend: append to server-held conversation → Anthropic Messages API (manual tool loop)
-Backend ◀── assistant content (may contain tool_use)
-App ◀── { text, toolCalls[] }
-App executes read tools locally (it has EventKit/HealthKit/SwiftData),
-shows create/update calls as a proposal the user approves, turns delete into a
-PendingDeletion, logs every call to AIActionLog, then sends tool results back.
-```
-
-* Manual tool loop (not the SDK tool runner) because write actions need human
-  approval on the device.
-* The conversation is stored server-side and assistant content is appended
-  verbatim (thinking blocks included) — the client never edits history.
-* Model `claude-opus-5-5`, adaptive thinking, explicit effort, server-side
-  refusal fallback enabled. See `backend/src/assistant/`.
-* Data leaves the device only as tool results for modules the user enabled.
-
-### 6.3 External Claude via remote MCP
+### 6.2 Your Claude via remote MCP
 
 CloudKit private data is not readable by our server, so external access works
 through a **controlled bridge**, not a second independent database:
@@ -283,7 +263,7 @@ Claude apps.
 ## 7. Backend
 
 TypeScript on Node ≥ 22.13, Express 5, `@modelcontextprotocol/sdk`,
-`@anthropic-ai/sdk`, `zod`, `jose`, built-in `node:sqlite`. Single process,
+`zod`, `jose`, built-in `node:sqlite`. Single process,
 single SQLite file on a persistent volume — intentionally small. All secrets
 come from environment variables (`backend/.env.example`). See
 `backend/README.md` for configuration and deployment (`backend/Dockerfile`,
@@ -297,8 +277,8 @@ backend/src
 ├── auth/       Sign in with Apple → device sessions; dev sign-in (non-production)
 ├── bridge/     mirror + command queue, /v1/bridge routes
 ├── mcp/        reads (17 read tools over the mirror), writes (queued), executor, server
-├── oauth/      OAuth 2.1 provider for the SDK's auth router, consent page
-└── assistant/  system prompt, conversation service (manual tool loop), routes
+├── attest/     App Attest verification (attested sign-in)
+└── oauth/      OAuth 2.1 provider for the SDK's auth router, consent page
 ```
 
 ## 8. Testing strategy
@@ -309,5 +289,5 @@ backend/src
 | StandardKit (non-UI) | `scripts/check-ios.sh`: type-checks every StandardKit file that does not import an Apple-only framework against Linux shims of SwiftData/SwiftUI/Observation (Docker) |
 | All Swift files | `scripts/check-ios.sh`: `swiftc -parse` syntax check of everything under `ios/` |
 | App, widgets, UI | CI job `ios` (`.github/workflows/ci.yml`): XcodeGen + unsigned `xcodebuild` for the Simulator on macOS. No UI tests yet |
-| Backend | Vitest: permissions, OAuth + PKCE flow, MCP tool authorisation, deletions, bridge, encryption, assistant loop with a fake Anthropic client |
+| Backend | Vitest: permissions, OAuth + PKCE flow, MCP tool authorisation, deletions, bridge, encryption, App Attest, push |
 | Catalog drift | Backend test asserts the Swift resource copy equals `shared/tool-catalog.json` |

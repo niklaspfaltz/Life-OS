@@ -20,7 +20,7 @@ exposes a `snapshot` (model → value) so logic stays testable on Linux.
 | `Subtask` | Checklist item inside a task | `title`, `isCompleted`, `sortOrder` | `task` |
 | `StandardEvent` | Appointment owned by STANDARD (when not written to Apple Calendar) | `title`, `start`, `end`, `isAllDay`, `location`, `notes`, `category`, `colorHex`, `recurrenceRuleRaw`, `reminderMinutes`, `timeZoneIdentifier` | — |
 | `CalendarEventReference` | Link between an external EventKit event and STANDARD data (no copy of the event) | `eventIdentifier`, `externalIdentifier`, `calendarIdentifier`, `occurrenceDate`, `linkedEntityRefs` | — |
-| `DailyPlan` | Time-blocked plan for one day | `day`, `notes`, `sourceRaw` (manual/assistant) | `blocks` (cascade) |
+| `DailyPlan` | Time-blocked plan for one day | `day`, `notes`, `sourceRaw` (manual/planner/claude) | `blocks` (cascade) |
 | `TimeBlock` | One block in a plan | `title`, `start`, `end`, `kindRaw` (task/focus/break/personal), `taskID`, `colorHex`, `isLocked` | `plan` |
 | `Habit` | A habit or routine step | `name`, `symbol`, `colorHex`, `scheduleRaw` (JSON `HabitSchedule`), `routineRaw` (morning/evening/anytime), `category`, `reminderMinutesAfterMidnight`, `isArchived`, `sortOrder` | `completions` (cascade) |
 | `HabitCompletion` | One completion on a calendar day | `day` (start of day), `completedAt`, `note` | `habit` |
@@ -35,7 +35,7 @@ exposes a `snapshot` (model → value) so logic stays testable on Linux.
 | `GoalMilestone` | Milestone | `title`, `dueDate`, `isCompleted`, `completedAt`, `sortOrder` | `goal` |
 | `GoalCheckIn` | Historical progress point | `date`, `progress`, `note` | `goal` |
 | `FocusSession` | Recorded focus session | `startedAt`, `endedAt`, `plannedSeconds`, `focusedSeconds`, `modeRaw` (timer/pomodoro), `category`, `label`, `taskID`, `wasCompleted` | — |
-| `AIActionLog` | Audit trail of every Claude action | `timestamp`, `sourceRaw` (inApp/mcp), `toolName`, `moduleRaw`, `accessRaw`, `statusRaw` (executed/proposed/approved/rejected/failed/pendingDeletion), `summary`, `entityRef`, `detailsJSON`, `clientName` | — |
+| `AIActionLog` | Audit trail of every Claude action | `timestamp`, `sourceRaw` (external; `inApp` only on entries from earlier versions), `toolName`, `moduleRaw`, `accessRaw`, `statusRaw` (executed/proposed/approved/rejected/failed/pendingDeletion), `summary`, `entityRef`, `detailsJSON`, `clientName` | — |
 | `PendingDeletion` | Deletion requested by Claude, awaiting approval | `entityRef`, `entityTitle`, `requestedAt`, `sourceRaw`, `reason`, `statusRaw`, `resolvedAt`, `remoteCommandID` | — |
 
 `HealthSnapshot` and `UserPreference` from the original specification are

@@ -53,49 +53,46 @@ describe('authorizer', () => {
   const permissions = () => ({ ...defaultPermissions(), externalAccessEnabled: true });
 
   it('executes reads and denies unknown tools and disabled modules', () => {
-    expect(authorize(catalog, 'get_tasks', { view: 'today' }, permissions(), 'inApp').kind).toBe('execute');
-    expect(authorize(catalog, 'drop_database', {}, permissions(), 'inApp').kind).toBe('denied');
-    expect(authorize(catalog, 'search_journal', {}, permissions(), 'inApp').kind).toBe('denied');
+    expect(authorize(catalog, 'get_tasks', { view: 'today' }, permissions()).kind).toBe('execute');
+    expect(authorize(catalog, 'drop_database', {}, permissions()).kind).toBe('denied');
+    expect(authorize(catalog, 'search_journal', {}, permissions()).kind).toBe('denied');
   });
 
   it('read-only modules reject writes with the same message as the app', () => {
     const p = permissions();
     p.modules.tasks = 'readOnly';
-    expect(authorize(catalog, 'create_task', { title: 'x' }, p, 'inApp')).toEqual({ kind: 'denied', reason: 'Claude may only read Tasks.' });
+    expect(authorize(catalog, 'create_task', { title: 'x' }, p)).toEqual({ kind: 'denied', reason: 'Claude may only read Tasks.' });
   });
 
   it('requires explicit health authorisation', () => {
     const p = permissions();
     p.modules.health = 'readOnly';
-    expect(authorize(catalog, 'get_sleep_summary', {}, p, 'inApp').kind).toBe('denied');
+    expect(authorize(catalog, 'get_sleep_summary', {}, p).kind).toBe('denied');
     p.healthDataAuthorized = true;
-    expect(authorize(catalog, 'get_sleep_summary', { days: 7 }, p, 'inApp').kind).toBe('execute');
+    expect(authorize(catalog, 'get_sleep_summary', { days: 7 }, p).kind).toBe('execute');
   });
 
   it('never executes deletions', () => {
-    expect(authorize(catalog, 'request_deletion', { entityType: 'task', id: '6A3C3A64-6B0E-4E64-9C9A-4E1D3B7C1F00' }, permissions(), 'external').kind).toBe('pendingDeletion');
-    expect(authorize(catalog, 'request_deletion', { entityType: 'journal_entry', id: 'x' }, permissions(), 'external').kind).toBe('denied');
-    expect(authorize(catalog, 'request_deletion', { entityType: 'spaceship', id: 'x' }, permissions(), 'external').kind).toBe('denied');
+    expect(authorize(catalog, 'request_deletion', { entityType: 'task', id: '6A3C3A64-6B0E-4E64-9C9A-4E1D3B7C1F00' }, permissions()).kind).toBe('pendingDeletion');
+    expect(authorize(catalog, 'request_deletion', { entityType: 'journal_entry', id: 'x' }, permissions()).kind).toBe('denied');
+    expect(authorize(catalog, 'request_deletion', { entityType: 'spaceship', id: 'x' }, permissions()).kind).toBe('denied');
   });
 
-  it('confirms in-app writes unless auto-apply, plans and Apple Calendar always', () => {
+  it('applies writes, but always confirms plans and Apple Calendar changes', () => {
     const args = { title: 'Buy milk', priority: 'high' };
-    expect(authorize(catalog, 'create_task', args, permissions(), 'inApp').kind).toBe('requireConfirmation');
-    const auto = { ...permissions(), autoApplyInAppChanges: true };
-    expect(authorize(catalog, 'create_task', args, auto, 'inApp').kind).toBe('execute');
-    expect(authorize(catalog, 'create_task', args, permissions(), 'external').kind).toBe('execute');
+    const auto = permissions();
+    expect(authorize(catalog, 'create_task', args, auto).kind).toBe('execute');
     const plan = { date: '2026-06-10', blocks: [{ title: 'Study', start: '2026-06-10T09:00:00+02:00', end: '2026-06-10T10:00:00+02:00' }] };
-    expect(authorize(catalog, 'create_daily_plan', plan, auto, 'external').kind).toBe('requireConfirmation');
+    expect(authorize(catalog, 'create_daily_plan', plan, auto).kind).toBe('requireConfirmation');
     const event = { title: 'Dentist', start: '2026-06-10T09:00:00+02:00', end: '2026-06-10T10:00:00+02:00', destination: 'apple' };
-    expect(authorize(catalog, 'create_calendar_event', event, auto, 'external').kind).toBe('requireConfirmation');
-    expect(authorize(catalog, 'update_calendar_event', { id: 'abc', title: 'x' }, auto, 'external', true).kind).toBe('requireConfirmation');
+    expect(authorize(catalog, 'create_calendar_event', event, auto).kind).toBe('requireConfirmation');
+    expect(authorize(catalog, 'update_calendar_event', { id: 'abc', title: 'x' }, auto, true).kind).toBe('requireConfirmation');
   });
 
   it('honours the external access switch and rejects invalid input', () => {
     const off = { ...permissions(), externalAccessEnabled: false };
-    expect(authorize(catalog, 'get_tasks', {}, off, 'external').kind).toBe('denied');
-    expect(authorize(catalog, 'get_tasks', {}, off, 'inApp').kind).toBe('execute');
-    const decision = authorize(catalog, 'create_task', { title: '', secret: true }, permissions(), 'external');
+    expect(authorize(catalog, 'get_tasks', {}, off).kind).toBe('denied');
+    const decision = authorize(catalog, 'create_task', { title: '', secret: true }, permissions());
     expect(decision.kind === 'denied' && decision.reason.startsWith('Invalid input')).toBe(true);
   });
 });

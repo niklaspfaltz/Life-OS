@@ -28,8 +28,6 @@ declare module 'express-serve-static-core' {
     userId?: string;
     /** App Attest key bound to the session at sign-in. */
     attestKeyId?: string | null;
-    /** Exact request body, kept where an App Attest assertion covers it. */
-    rawBody?: Buffer;
   }
 }
 

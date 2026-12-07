@@ -12,7 +12,7 @@ public struct ToolDefinition: Codable, Hashable, Sendable, Identifiable {
     public var id: String { name }
 }
 
-/// The catalog of every tool Claude may call, shared by the in-app assistant and the MCP server.
+/// The catalog of every tool Claude may call, shared by the device and the MCP server.
 public struct ToolCatalog: Codable, Hashable, Sendable {
     public var version: Int
     public var modules: [AIModule]

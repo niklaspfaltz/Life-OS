@@ -16,13 +16,8 @@ const schema = z.object({
   /** Public origin of this server, e.g. https://api.example.com (used for OAuth issuer and MCP resource). */
   PUBLIC_BASE_URL: z.url(),
   DATABASE_PATH: z.string().min(1).default('./data/standard.sqlite'),
-  /** Encrypts mirrored records, queued commands and conversations at rest (AES-256-GCM). */
+  /** Encrypts mirrored records, queued commands and push tokens at rest (AES-256-GCM). */
   DATA_ENCRYPTION_KEY: base64Key,
-  /** Optional: without it the in-app assistant endpoints answer 503. */
-  ANTHROPIC_API_KEY: z.string().min(1).optional(),
-  ANTHROPIC_MODEL: z.string().min(1).default('claude-opus-5-5'),
-  ASSISTANT_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
-  ASSISTANT_MAX_TOKENS: z.coerce.number().int().min(1024).max(64000).default(16000),
   /** Audience of Sign in with Apple identity tokens (the app's bundle identifier). */
   APPLE_BUNDLE_ID: z.string().min(1).optional(),
   /** Development only: allows POST /v1/auth/dev without Apple. Refused when NODE_ENV=production. */

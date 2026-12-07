@@ -55,65 +55,58 @@ import Testing
     }
 
     @Test func readsExecute() {
-        #expect(authorizer.authorize(toolName: "get_tasks", arguments: ["view": "today"], permissions: permissions, channel: .inApp) == .execute)
+        #expect(authorizer.authorize(toolName: "get_tasks", arguments: ["view": "today"], permissions: permissions) == .execute)
     }
 
     @Test func unknownToolsAndDisabledModulesAreDenied() {
-        #expect(!authorizer.authorize(toolName: "drop_database", arguments: [:], permissions: permissions, channel: .inApp).isAllowed)
-        #expect(!authorizer.authorize(toolName: "search_journal", arguments: [:], permissions: permissions, channel: .inApp).isAllowed)
+        #expect(!authorizer.authorize(toolName: "drop_database", arguments: [:], permissions: permissions).isAllowed)
+        #expect(!authorizer.authorize(toolName: "search_journal", arguments: [:], permissions: permissions).isAllowed)
     }
 
     @Test func readOnlyModulesRejectWrites() {
         var p = permissions
         p.setLevel(.readOnly, for: .tasks)
-        #expect(authorizer.authorize(toolName: "get_tasks", arguments: [:], permissions: p, channel: .inApp) == .execute)
-        #expect(authorizer.authorize(toolName: "create_task", arguments: ["title": "x"], permissions: p, channel: .inApp)
+        #expect(authorizer.authorize(toolName: "get_tasks", arguments: [:], permissions: p) == .execute)
+        #expect(authorizer.authorize(toolName: "create_task", arguments: ["title": "x"], permissions: p)
                 == .denied(reason: "Claude may only read Tasks."))
     }
 
     @Test func healthNeedsExplicitAuthorisation() {
         var p = permissions
         p.setLevel(.readOnly, for: .health)
-        #expect(!authorizer.authorize(toolName: "get_sleep_summary", arguments: [:], permissions: p, channel: .inApp).isAllowed)
+        #expect(!authorizer.authorize(toolName: "get_sleep_summary", arguments: [:], permissions: p).isAllowed)
         p.healthDataAuthorized = true
-        #expect(authorizer.authorize(toolName: "get_sleep_summary", arguments: ["days": 7], permissions: p, channel: .inApp) == .execute)
+        #expect(authorizer.authorize(toolName: "get_sleep_summary", arguments: ["days": 7], permissions: p) == .execute)
     }
 
     @Test func deletionsNeverExecuteDirectly() {
         let decision = authorizer.authorize(toolName: "request_deletion", arguments: ["entityType": "task", "id": "6A3C3A64-6B0E-4E64-9C9A-4E1D3B7C1F00"],
-                                            permissions: permissions, channel: .external)
+                                            permissions: permissions)
         #expect(decision == .pendingDeletion)
         // Journal deletion is denied while journal access is off.
         #expect(!authorizer.authorize(toolName: "request_deletion", arguments: ["entityType": "journal_entry", "id": "x"],
-                                      permissions: permissions, channel: .external).isAllowed)
+                                      permissions: permissions).isAllowed)
         #expect(!authorizer.authorize(toolName: "request_deletion", arguments: ["entityType": "spaceship", "id": "x"],
-                                      permissions: permissions, channel: .external).isAllowed)
+                                      permissions: permissions).isAllowed)
     }
 
-    @Test func inAppWritesNeedConfirmationUnlessAutoApply() {
+    @Test func writesToAuthorisedModulesExecute() {
         let args: [String: JSONValue] = ["title": "Buy milk", "priority": "high"]
-        if case .requireConfirmation = authorizer.authorize(toolName: "create_task", arguments: args, permissions: permissions, channel: .inApp) {} else {
-            Issue.record("in-app create should require confirmation by default")
-        }
-        var p = permissions
-        p.autoApplyInAppChanges = true
-        #expect(authorizer.authorize(toolName: "create_task", arguments: args, permissions: p, channel: .inApp) == .execute)
-        #expect(authorizer.authorize(toolName: "create_task", arguments: args, permissions: permissions, channel: .external) == .execute)
+        #expect(authorizer.authorize(toolName: "create_task", arguments: args, permissions: permissions) == .execute)
     }
 
     @Test func plansAndAppleCalendarAlwaysNeedConfirmation() {
-        var p = permissions
-        p.autoApplyInAppChanges = true
+        let p = permissions
         let plan: [String: JSONValue] = ["date": "2026-06-10", "blocks": [["title": "Study", "start": "2026-06-10T09:00:00+02:00", "end": "2026-06-10T10:00:00+02:00"]]]
-        if case .requireConfirmation = authorizer.authorize(toolName: "create_daily_plan", arguments: plan, permissions: p, channel: .external) {} else {
+        if case .requireConfirmation = authorizer.authorize(toolName: "create_daily_plan", arguments: plan, permissions: p) {} else {
             Issue.record("daily plans require confirmation")
         }
         let event: [String: JSONValue] = ["title": "Dentist", "start": "2026-06-10T09:00:00+02:00", "end": "2026-06-10T10:00:00+02:00", "destination": "apple"]
-        if case .requireConfirmation = authorizer.authorize(toolName: "create_calendar_event", arguments: event, permissions: p, channel: .external) {} else {
+        if case .requireConfirmation = authorizer.authorize(toolName: "create_calendar_event", arguments: event, permissions: p) {} else {
             Issue.record("Apple Calendar writes require confirmation")
         }
         if case .requireConfirmation = authorizer.authorize(toolName: "update_calendar_event", arguments: ["id": "abc", "title": "x"], permissions: p,
-                                                             channel: .external, targetIsExternalCalendarEvent: true) {} else {
+                                                             targetIsExternalCalendarEvent: true) {} else {
             Issue.record("editing external events requires confirmation")
         }
     }
@@ -121,12 +114,11 @@ import Testing
     @Test func externalAccessCanBeSwitchedOff() {
         var p = permissions
         p.externalAccessEnabled = false
-        #expect(!authorizer.authorize(toolName: "get_tasks", arguments: [:], permissions: p, channel: .external).isAllowed)
-        #expect(authorizer.authorize(toolName: "get_tasks", arguments: [:], permissions: p, channel: .inApp) == .execute)
+        #expect(!authorizer.authorize(toolName: "get_tasks", arguments: [:], permissions: p).isAllowed)
     }
 
     @Test func invalidInputIsDenied() {
-        let decision = authorizer.authorize(toolName: "create_task", arguments: ["title": "", "secret": true], permissions: permissions, channel: .external)
+        let decision = authorizer.authorize(toolName: "create_task", arguments: ["title": "", "secret": true], permissions: permissions)
         guard case .denied(let reason) = decision else {
             Issue.record("expected denial")
             return

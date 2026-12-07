@@ -7,8 +7,7 @@ import {
 
 /**
  * The shared tool catalog (`shared/tool-catalog.json`). The same file is bundled into the
- * iOS app (StandardCore) so the in-app assistant, the device-side authorizer and the
- * MCP server agree on tool names, schemas and the module each tool belongs to.
+ * iOS app (StandardCore) so the device-side authorizer and the MCP server agree on tool names, schemas and the module each tool belongs to.
  */
 
 export type JSONSchema = Record<string, unknown>;

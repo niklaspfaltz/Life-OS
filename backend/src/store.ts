@@ -11,7 +11,7 @@ export const PAIRING_TTL_MS = 10 * 60 * 1000;
 
 export interface AuditEntry {
   userId: string;
-  channel: 'inApp' | 'external' | 'system';
+  channel: 'external' | 'system';
   clientName: string;
   toolName: string;
   module?: string | null;

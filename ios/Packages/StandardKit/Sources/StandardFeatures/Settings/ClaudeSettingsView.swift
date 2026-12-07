@@ -62,16 +62,6 @@ struct ClaudeSettingsView: View {
             }
 
             Section {
-                Toggle("Apply Assistant changes without asking", isOn: $preferences.claudePermissions.autoApplyInAppChanges)
-            } header: {
-                Text("Assistant")
-                    .sectionText()
-            } footer: {
-                Text("When off, you review every change the Assistant proposes. Deletions, daily plans and Apple Calendar changes always ask first.")
-                    .sectionText()
-            }
-
-            Section {
                 NavigationLink {
                     ClaudeConnectionsView()
                 } label: {

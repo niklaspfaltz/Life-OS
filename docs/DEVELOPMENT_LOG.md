@@ -180,3 +180,30 @@
   screens print a reduced JPEG as base64 lines (`SCREENSHOT`) to the CI log.
 * Not covered: VoiceOver navigation order and rotor use, and real-device
   rendering; those remain for the on-device pass.
+
+### No in-app AI: connect your own Claude
+* Product decision: STANDARD has no AI of its own. The user connects their own
+  Claude (claude.ai, the Claude apps, Claude Code) to STANDARD's MCP server and
+  decides per module what it may see and change.
+* Removed: the in-app assistant (chat screen, `AssistantService`, wire types,
+  Home toolbar button, `standard://assistant`, the "Ask STANDARD Assistant"
+  shortcut, the "Apply Assistant changes without asking" setting) and the
+  server's `/v1/assistant` proxy with its Anthropic API key, model settings,
+  `@anthropic-ai/sdk` dependency and conversation table (dropped by a new
+  migration).
+* The policy has one channel now: `ToolAuthorizer` and its backend port no
+  longer take a channel argument, and `autoApplyInAppChanges` is gone from
+  `ClaudePermissions` (older stored values are ignored when decoding). Writes
+  to authorised modules apply; daily plans, Apple Calendar changes and
+  deletions still wait for the user.
+* App Attest: only sign-in is attested now. Per-request assertions guarded the
+  assistant's credit-spending calls and were removed with them (server guard,
+  `verifyAssertion`, the app's assertion code).
+* Kept: MCP server, OAuth and pairing code, per-module permissions, Claude
+  requests (approvals and deletions, moved to `Claude/ClaudeRequestsView.swift`),
+  activity log, bridge sync and background push.
+* Saved tab layouts that contained the Assistant still load:
+  `TabConfiguration` skips modules it no longer knows (tested).
+* Verified here: backend typecheck and 61 tests, StandardCore 96 tests,
+  `check-ios.sh` (mirror type-check and syntax check). The iOS build and UI
+  tests run on CI.

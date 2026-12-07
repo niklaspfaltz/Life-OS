@@ -183,7 +183,7 @@ public final class BridgeSyncService {
         awaiting.removeAll { $0.id == commandID }
         let ack: BridgeCommandAck
         if approve {
-            let (value, isError) = runner.applyApproved(change, channel: .external)
+            let (value, isError) = runner.applyApproved(change)
             ack = isError ? BridgeCommandAck(commandID: commandID, status: .rejected, message: value["error"]?.stringValue)
                           : BridgeCommandAck(commandID: commandID, status: .applied)
         } else {
@@ -229,7 +229,7 @@ public final class BridgeSyncService {
         for command in commands {
             if awaiting.contains(where: { $0.id == command.id }) || knownDeletionCommands.contains(command.id) { continue }
             let resolution = await runner.handle(toolUseID: command.id, toolName: command.toolName, arguments: command.arguments,
-                                                 channel: .external, clientName: command.clientName,
+                                                 clientName: command.clientName,
                                                  assignedID: command.assignedEntityID, remoteCommandID: command.id,
                                                  forceConfirmation: command.status == .awaitingUser) { [weak self] in
                 await self?.records(for: [command.module]) ?? []

@@ -151,6 +151,10 @@ const MIGRATIONS: string[] = [
   );
   ALTER TABLE device_sessions ADD COLUMN attest_key_id TEXT REFERENCES attest_keys(key_id) ON DELETE SET NULL;
   `,
+  // The in-app assistant was removed; Claude connects only through the MCP server.
+  `
+  DROP TABLE IF EXISTS conversations;
+  `,
 ];
 
 export type DB = DatabaseSync;

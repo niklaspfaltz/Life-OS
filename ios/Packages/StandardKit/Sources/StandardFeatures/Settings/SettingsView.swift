@@ -528,7 +528,6 @@ struct AccountSettingsView: View {
         .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 Task {
-                    await app.assistant.reset()
                     await app.account.signOut()
                 }
             }
@@ -536,7 +535,6 @@ struct AccountSettingsView: View {
         .confirmationDialog("Delete your STANDARD server account?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete account", role: .destructive) {
                 Task {
-                    await app.assistant.reset()
                     if await app.account.deleteServerAccount() {
                         app.preferences.claudePermissions.externalAccessEnabled = false
                     }

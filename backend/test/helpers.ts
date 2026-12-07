@@ -2,7 +2,6 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createApp, type AppContext } from '../src/app.js';
-import type { AssistantModel } from '../src/assistant/service.js';
 import type { AppAttestConfig } from '../src/attest/service.js';
 import type { AppleTokenVerifier } from '../src/auth/device.js';
 import type { ApnsConfig, PushTransport } from '../src/push/notifier.js';
@@ -22,7 +21,6 @@ export interface TestServer extends AppContext {
 
 export async function startServer(
   options: {
-    model?: AssistantModel | null;
     apns?: ApnsConfig | null;
     pushTransport?: PushTransport;
     pushDebounceMs?: number;
@@ -38,7 +36,7 @@ export async function startServer(
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const ctx = createApp({
-    config: config(url), db, catalog, model: options.model ?? null, now: () => clock.now,
+    config: config(url), db, catalog, now: () => clock.now,
     apns: options.apns ?? null,
     appAttest: options.appAttest ?? null,
     ...(options.apple ? { apple: options.apple } : {}),
@@ -69,9 +67,6 @@ function config(base: string) {
     devAuth: true,
     TRUST_PROXY: 0,
     DATA_ENCRYPTION_KEY: TEST_KEY,
-    ANTHROPIC_MODEL: 'claude-opus-5-5',
-    ASSISTANT_EFFORT: 'medium' as const,
-    ASSISTANT_MAX_TOKENS: 16000,
   };
 }
 

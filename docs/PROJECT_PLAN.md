@@ -66,15 +66,17 @@ widgets or Live Activity at runtime.
 | 11 Home Screen widgets + Lock Screen widget (inline, rectangular, circular) | 🟡 |
 | Interactive intents (complete task, check habit, start/stop focus) | 🟡 |
 | Focus Live Activity + Dynamic Island | 🟡 |
-| Siri / Shortcuts (add task, start/stop focus, plan my day, journal, assistant) | 🟡 |
+| Siri / Shortcuts (add task, start/stop focus, plan my day, journal) | 🟡 |
 
-## Phase 6 — Claude in STANDARD
+## Phase 6 — Connect your own Claude
+STANDARD has no AI of its own. The user connects their own Claude (claude.ai, the
+Claude apps, Claude Code) to the MCP server; the in-app assistant and the server's
+Anthropic API proxy were removed.
+
 | Item | Status |
 |---|---|
-| Backend assistant endpoint (Anthropic SDK, manual tool loop) | ✅ (tested with a fake model client; no live API call made) |
-| Assistant service (on-device tool execution, approvals, audit) | ✅ type-checked |
-| Assistant UI, proposal cards, Claude requests screen | 🟡 |
-| Permissions UI (per module, separate health consent, journal confirmation, auto-apply) | 🟡 |
+| Claude requests screen (approve changes and deletions) | 🟡 |
+| Permissions UI (per module, separate health consent, journal confirmation) | 🟡 |
 | Activity log (device + server) | 🟡 |
 | Sign in with Apple; debug-only developer sign-in | 🟡 |
 
@@ -98,7 +100,7 @@ widgets or Live Activity at runtime.
 | Accessibility pass on device (VoiceOver, Dynamic Type) | ⏳ |
 | Performance profiling (Instruments) | ⏳ |
 | UI smoke test in the Simulator (launch, every tab, every More module, Settings pages, create a task) | ✅ (passes in CI, iPhone 17 Pro, iOS 26.5) |
-| App Attest (attested sign-in, signed assistant requests; `APP_ATTEST` off/optional/required) | ✅ backend (tested with a test CA) · 🟡 app (needs a device) |
+| App Attest (attested sign-in; `APP_ATTEST` off/optional/required) | ✅ backend (tested with a test CA) · 🟡 app (needs a device) |
 | App icon (light, dark, tinted; sources in `design/app-icon`) | ✅ (rendered; check on the Home Screen of a device) |
 
 ## Next recommended steps
@@ -109,7 +111,7 @@ widgets or Live Activity at runtime.
    (details in `ios/README.md`).
 2. Walk through every screen on a device; verify CloudKit sync between two
    devices, Apple Calendar edits, Health reads, widgets and the Live Activity.
-3. Deploy the backend (see `backend/README.md`), set `ANTHROPIC_API_KEY`,
+3. Deploy the backend (see `backend/README.md`), set
    `DATA_ENCRYPTION_KEY`, `APPLE_BUNDLE_ID`, `PUBLIC_BASE_URL`, and put the
    URL in `STANDARD_BACKEND_URL`.
 4. Connect Claude to `<PUBLIC_BASE_URL>/mcp` with a pairing code from

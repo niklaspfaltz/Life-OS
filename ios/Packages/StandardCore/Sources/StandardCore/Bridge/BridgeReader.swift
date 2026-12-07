@@ -1,8 +1,8 @@
 import Foundation
 
 /// Answers Claude's read tools from mirror records (docs/BRIDGE.md).
-/// Swift port of backend/src/mcp/reads.ts: the in-app assistant runs these on the device,
-/// external clients get the same answers from the server. Nothing is estimated or invented.
+/// Swift port of backend/src/mcp/reads.ts: the device answers read commands with it, and
+/// the server gives Claude the same answers from the mirror. Nothing is estimated or invented.
 public struct BridgeReader {
     public struct ReadError: Error, Equatable, Sendable {
         public var message: String

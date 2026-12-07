@@ -14,7 +14,6 @@ public final class AppModel {
     public let preferences: PreferencesStore
     public let backend: BackendClient
     public let account: AccountService
-    public let assistant: AssistantService
     public let bridge: BridgeSyncService
     public let focus: FocusController
     public let calendarProvider: CalendarProviding
@@ -71,7 +70,6 @@ public final class AppModel {
         let applier = ToolWriteApplier(store: store, calendarProvider: calendarProvider, preferences: preferences)
         let runner = ClaudeToolRunner(store: store, preferences: preferences, applier: applier, catalog: catalog)
         self.runner = runner
-        assistant = AssistantService(backend: backend, runner: runner, store: store, preferences: preferences, external: external)
         bridge = BridgeSyncService(backend: backend, runner: runner, store: store, preferences: preferences, external: external,
                                    reminders: reminders, stateDirectory: stateDirectory)
         focus = FocusController(store: store, shared: shared, reminders: reminders, activity: liveActivity, widgets: widgets,

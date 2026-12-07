@@ -115,7 +115,7 @@ public extension AppModule {
         switch self {
         case .planner: StandardColor.slateBlue
         case .habits, .health: StandardColor.olive
-        case .goals, .focus, .insights, .assistant: StandardColor.champagne
+        case .goals, .focus, .insights: StandardColor.champagne
         default: StandardColor.charcoal
         }
     }

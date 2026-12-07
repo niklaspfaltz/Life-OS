@@ -1,8 +1,7 @@
 import Foundation
 
-/// Typed form of every Claude write tool. Both the in-app assistant (after the user's
-/// approval) and the bridge command applier turn tool arguments into a `ToolWrite` and hand
-/// it to the repositories, so validation and semantics live in one tested place.
+/// Typed form of every Claude write tool. The bridge command applier turns tool arguments
+/// into a `ToolWrite` and hands it to the repositories, so validation and semantics live in one tested place.
 /// Semantic checks mirror backend/src/mcp/writes.ts `checkSemantics`.
 public enum ToolWrite: Equatable, Sendable {
     case createEvent(EventDraft)

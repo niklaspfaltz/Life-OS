@@ -2,13 +2,14 @@
 
 A personal life operating system for iPhone: planner, tasks, habits, journal,
 health, goals, focus, collection, knowledge and insights in one native app,
-with Claude as an assistant that only sees what you allow.
+STANDARD has no AI of its own: you connect your own Claude (claude.ai, the Claude
+apps or Claude Code) through STANDARD's MCP server, and it only sees what you allow.
 
 | Part | Where | Status |
 |---|---|---|
 | iOS app + widgets (SwiftUI, SwiftData + CloudKit, EventKit, HealthKit, WidgetKit, ActivityKit, App Intents) | [`ios/`](ios/README.md) | Written; built by CI on macOS, not yet run on a device |
 | Domain logic (scheduling, recurrence, habits, focus, insights, Claude policy) | `ios/Packages/StandardCore` | Tested on Linux |
-| Backend: assistant proxy, encrypted bridge, remote MCP server with OAuth 2.1 | [`backend/`](backend/README.md) | Tested |
+| Backend: encrypted bridge, remote MCP server with OAuth 2.1 | [`backend/`](backend/README.md) | Tested |
 
 ## Start here
 
@@ -21,8 +22,8 @@ with Claude as an assistant that only sees what you allow.
 
 ## Privacy in one paragraph
 
-Your data lives on your devices and in your private iCloud database. The
-Anthropic API key exists only on the STANDARD backend. Claude reaches a module
+Your data lives on your devices and in your private iCloud database. STANDARD
+holds no Anthropic API key and runs no model; the Claude you connect reaches a module
 only if you allow it (journal and health are off until you turn them on),
 deletions always wait for your approval, Apple Calendar changes need your
 confirmation, and every Claude action is logged on the device and on the

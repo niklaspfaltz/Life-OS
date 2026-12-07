@@ -1,8 +1,5 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js';
-import { assistantRouter } from './assistant/routes.js';
-import { AssistantService, type AssistantModel } from './assistant/service.js';
-import { requireAssertion } from './attest/guard.js';
 import { AppAttestService, type AppAttestConfig } from './attest/service.js';
 import { deviceAuthRouter, requireDevice, type AppleTokenVerifier } from './auth/device.js';
 import { Mirror } from './bridge/mirror.js';
@@ -21,11 +18,10 @@ import { Store } from './store.js';
 export const VERSION = '0.1.0';
 
 export interface AppDeps {
-  config: Pick<Config, 'publicBaseUrl' | 'mcpUrl' | 'devAuth' | 'TRUST_PROXY' | 'DATA_ENCRYPTION_KEY' | 'ANTHROPIC_MODEL' | 'ASSISTANT_EFFORT' | 'ASSISTANT_MAX_TOKENS'>;
+  config: Pick<Config, 'publicBaseUrl' | 'mcpUrl' | 'devAuth' | 'TRUST_PROXY' | 'DATA_ENCRYPTION_KEY'>;
   db: DB;
   catalog: ToolCatalog;
   apple?: AppleTokenVerifier;
-  model: AssistantModel | null;
   /** APNs settings; null or absent turns push off. */
   apns?: ApnsConfig | null;
   pushTransport?: PushTransport;
@@ -40,7 +36,6 @@ export interface AppContext {
   store: Store;
   mirror: Mirror;
   oauth: StandardOAuthProvider;
-  assistant: AssistantService;
   push: PushNotifier;
   attest: AppAttestService;
 }
@@ -54,9 +49,6 @@ export function createApp(deps: AppDeps): AppContext {
   mirror.onEnqueue = (userId) => push.commandsQueued(userId);
   const attest = new AppAttestService(deps.db, deps.appAttest ?? null, now);
   const oauth = new StandardOAuthProvider(deps.db, sealer, deps.config.mcpUrl, '/oauth/consent', now);
-  const assistant = new AssistantService(deps.db, sealer, store, deps.catalog, deps.model, {
-    model: deps.config.ANTHROPIC_MODEL, effort: deps.config.ASSISTANT_EFFORT, maxTokens: deps.config.ASSISTANT_MAX_TOKENS,
-  }, now);
 
   const app = express();
   app.disable('x-powered-by');
@@ -88,7 +80,6 @@ export function createApp(deps: AppDeps): AppContext {
   app.use('/v1/auth', deviceAuthRouter(store, { ...(deps.apple ? { apple: deps.apple } : {}), devAuth: deps.config.devAuth, attest }));
   const device = requireDevice(store);
   app.use('/v1/bridge', device, bridgeRouter(store, mirror, oauth, push));
-  app.use('/v1/assistant', device, assistantRouter(assistant, requireAssertion(attest)));
   app.delete('/v1/account', device, (req, res) => {
     oauth.revokeAllGrants(req.userId!);
     store.deleteUser(req.userId!);
@@ -103,5 +94,5 @@ export function createApp(deps: AppDeps): AppContext {
     if (!res.headersSent) res.status(status).json({ error: status >= 500 ? 'internal_error' : 'bad_request' });
   });
 
-  return { app, store, mirror, oauth, assistant, push, attest };
+  return { app, store, mirror, oauth, push, attest };
 }

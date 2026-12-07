@@ -45,7 +45,7 @@ public final class PreferencesStore {
     private enum Key: String, CaseIterable {
         case displayName, appearance, dashboardLayout, tabConfiguration, planner, focus, journalSerif, notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
-        case assistantSuggestionsEnabled, journalLockEnabled, showAppleReminders
+        case journalLockEnabled, showAppleReminders
 
         /// Synced through iCloud key-value storage.
         var isSynced: Bool {
@@ -74,7 +74,6 @@ public final class PreferencesStore {
     /// The user connected Apple Health in STANDARD (read authorisation itself is not observable).
     public var healthConnected: Bool { didSet { store(healthConnected, .healthConnected) } }
     public var calendarConnected: Bool { didSet { store(calendarConnected, .calendarConnected) } }
-    public var assistantSuggestionsEnabled: Bool { didSet { store(assistantSuggestionsEnabled, .assistantSuggestionsEnabled) } }
     /// The journal needs Face ID / passcode to open (this device only; see JournalLock).
     public var journalLockEnabled: Bool { didSet { store(journalLockEnabled, .journalLockEnabled) } }
     /// Show Apple Reminders in the planner (needs Reminders access on this device).
@@ -106,7 +105,6 @@ public final class PreferencesStore {
         handlesClaudeRequests = load(Bool.self, .handlesClaudeRequests) ?? false
         healthConnected = load(Bool.self, .healthConnected) ?? false
         calendarConnected = load(Bool.self, .calendarConnected) ?? false
-        assistantSuggestionsEnabled = load(Bool.self, .assistantSuggestionsEnabled) ?? true
         journalLockEnabled = load(Bool.self, .journalLockEnabled) ?? false
         showAppleReminders = load(Bool.self, .showAppleReminders) ?? false
         cloud?.onExternalChange = { [weak self] keys in
@@ -137,7 +135,6 @@ public final class PreferencesStore {
         handlesClaudeRequests = false
         healthConnected = false
         calendarConnected = false
-        assistantSuggestionsEnabled = true
         journalLockEnabled = false
         showAppleReminders = false
     }
