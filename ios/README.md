@@ -68,8 +68,9 @@ push, Sign in with Apple or App Attest capabilities, so in this build:
 data stays on the iPhone (no iCloud sync), widgets cannot read the app's data,
 and connecting Claude needs a deployed server plus a paid developer account.
 Planner, tasks, journal, habits, focus, goals, collector, knowledge, insights,
-Apple Calendar, Reminders and notifications work. Health needs the HealthKit
-capability, which free signatures may not include.
+Apple Calendar, Reminders and notifications work. The `.ipa` carries the
+HealthKit entitlement in an ad-hoc signature so that Sideloadly signs it in;
+Health on iPad needs iPadOS 17 or later.
 
 ## 3. Things to know
 

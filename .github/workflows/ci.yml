@@ -94,6 +94,22 @@ jobs:
           ls "$app/PlugIns"
           mkdir -p ipa/Payload
           cp -R "$app" ipa/Payload/
+          # Ad-hoc signature that carries the HealthKit entitlement: Sideloadly re-signs with
+          # the entitlements it finds, and without this one HealthKit refuses every request.
+          # iCloud, App Group, push and Sign in with Apple are left out; a free Apple ID
+          # cannot sign them.
+          cat > sideload.entitlements <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>com.apple.developer.healthkit</key><true/>
+            <key>com.apple.developer.healthkit.access</key><array/>
+          </dict></plist>
+          PLIST
+          payload=ipa/Payload/STANDARD.app
+          find "$payload" -depth \( -name "*.appex" -o -name "*.framework" -o -name "*.dylib" \) -exec codesign -f -s - {} \;
+          codesign -f -s - --entitlements sideload.entitlements "$payload"
+          codesign -d --entitlements - "$payload"
           (cd ipa && zip -qry ../STANDARD-unsigned.ipa Payload)
           ls -l STANDARD-unsigned.ipa
       - uses: actions/upload-artifact@v4
