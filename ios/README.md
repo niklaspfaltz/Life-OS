@@ -49,6 +49,28 @@ server with `APP_ATTEST` on accepts development builds only with
 
 The project file is generated: change `project.yml`, not the `.xcodeproj`.
 
+## 2a. Install without a Mac (Sideloadly)
+
+CI builds an unsigned iPhone app on every push (`STANDARD-ipa` artifact of the
+*CI* workflow run, kept 30 days). Sideloadly signs it with your Apple ID:
+
+1. GitHub → *Actions* → the latest green *CI* run → *Artifacts* →
+   `STANDARD-ipa`. Unzip it to get `STANDARD-unsigned.ipa`.
+2. Connect the iPhone (iOS 18 or later) by cable, open Sideloadly, choose the
+   `.ipa`, enter your Apple ID, *Start*.
+3. iPhone: Settings → General → VPN & Device Management → trust your Apple ID.
+   On iOS 16 and later also turn on Settings → Privacy & Security →
+   Developer Mode (the iPhone restarts).
+
+With a free Apple ID the app runs for 7 days and must then be installed again
+(your data stays). That signature does not include the iCloud, App Group,
+push, Sign in with Apple or App Attest capabilities, so in this build:
+data stays on the iPhone (no iCloud sync), widgets cannot read the app's data,
+and connecting Claude needs a deployed server plus a paid developer account.
+Planner, tasks, journal, habits, focus, goals, collector, knowledge, insights,
+Apple Calendar, Reminders and notifications work. Health needs the HealthKit
+capability, which free signatures may not include.
+
 ## 3. Things to know
 
 * **iCloud sync** needs an iCloud account on the device. Without one, or with

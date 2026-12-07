@@ -79,6 +79,28 @@ jobs:
           grep -E "warning:" build.log | sort -u | head -200
           grep -E "(BUILD|TEST BUILD) (SUCCEEDED|FAILED)" build.log
           exit $status
+      - name: Device build for sideloading (unsigned .ipa)
+        # An unsigned iPhone build that Sideloadly (or a similar tool) signs with the user's
+        # own Apple ID. Without iCloud and App Group entitlements the app keeps its data
+        # locally, which is why the CloudKit container is left empty here as well.
+        run: |
+          status=0
+          xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            STANDARD_CLOUDKIT_CONTAINER= build > device.log 2>&1 || status=$?
+          if [ $status -ne 0 ]; then grep -E "error:" device.log | sort -u | head -100; tail -20 device.log; exit $status; fi
+          app=build/device/Build/Products/Release-iphoneos/STANDARD.app
+          ls "$app/PlugIns"
+          mkdir -p ipa/Payload
+          cp -R "$app" ipa/Payload/
+          (cd ipa && zip -qry ../STANDARD-unsigned.ipa Payload)
+          ls -l STANDARD-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STANDARD-ipa
+          path: STANDARD-unsigned.ipa
+          retention-days: 30
       - name: UI smoke test (launches the app, opens every screen)
         run: |
           status=0
