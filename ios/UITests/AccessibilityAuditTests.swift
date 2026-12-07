@@ -12,7 +12,16 @@ import XCTest
 /// effects (or the bars' own system-drawn controls, such as search fields), not STANDARD's views.
 /// They are listed in the report, with their frames, but do not fail the test. Every other
 /// finding fails it.
+///
+/// Text size: at the default size the clipped-text and Dynamic Type audits only predict what
+/// happens at larger sizes. In CI these predictions flagged the same texts wherever they sat
+/// on screen, while the app run at the largest size showed them whole and scaled (screenshots
+/// in the log). So those two audits run where they can observe instead of predict: on every
+/// screen at the largest accessibility text size (`testLargestTextSize…`), failing the same way.
 final class AccessibilityAuditTests: XCTestCase {
+    /// Everything except the two text-size audits, which run at the largest size.
+    private static let defaultSizeTypes = XCUIAccessibilityAuditType.all.subtracting([.textClipped, .dynamicType])
+    private static let largestSizeTypes: XCUIAccessibilityAuditType = [.textClipped, .dynamicType]
     private static let systemBarTypes: XCUIAccessibilityAuditType = [.contrast, .textClipped, .dynamicType]
     /// Extent of the system's fade and shadow next to the bars (see above).
     private static let belowNavigationBar: CGFloat = 24
@@ -25,23 +34,22 @@ final class AccessibilityAuditTests: XCTestCase {
 
         let skip = app.buttons["Skip"]
         XCTAssertTrue(skip.waitForExistence(timeout: 30), "Onboarding did not appear")
-        audit(app, screen: "Onboarding", into: &findings)
+        audit(app, screen: "Onboarding", types: Self.defaultSizeTypes, into: &findings)
         skip.tap()
 
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 10), "Tab bar did not appear")
         for tab in Self.tabs {
             tabBar.buttons[tab].tap()
-            audit(app, screen: tab, into: &findings)
+            audit(app, screen: tab, types: Self.defaultSizeTypes, into: &findings)
         }
 
         tabBar.buttons["More"].tap()
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
-        audit(app, screen: "More", into: &findings)
+        audit(app, screen: "More", types: Self.defaultSizeTypes, into: &findings)
         for module in Self.moreModules {
             open(app, app.buttons[module].firstMatch, expecting: module)
-            audit(app, screen: module, into: &findings)
-            if module == "Insights" { diagnoseAfterScrolling(app, screen: module, into: &findings) }
+            audit(app, screen: module, types: Self.defaultSizeTypes, into: &findings)
             goBack(app, to: "More")
         }
 
@@ -56,8 +64,8 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.failures.isEmpty, "\(findings.failures.count) accessibility issue(s):\n\(report)")
     }
 
-    /// The audit's Dynamic Type checks predict from the default text size. This test runs the app
-    /// at the largest accessibility text size and checks that no text is cut off there.
+    /// Runs the app at the largest accessibility text size and audits every screen for text that
+    /// is cut off or does not scale.
     @MainActor
     func testLargestTextSizeKeepsTextWhole() throws {
         let app = launchForUITests(arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
@@ -66,7 +74,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
         let skip = app.buttons["Skip"]
         XCTAssertTrue(skip.waitForExistence(timeout: 30), "Onboarding did not appear")
-        audit(app, screen: "Onboarding, \(largest)", types: .textClipped, into: &findings)
+        audit(app, screen: "Onboarding, \(largest)", types: Self.largestSizeTypes, into: &findings)
         printScreenshot(app, "Onboarding, \(largest)")
         skip.tap()
 
@@ -74,18 +82,19 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(tabBar.waitForExistence(timeout: 10), "Tab bar did not appear")
         for tab in Self.tabs {
             tabBar.buttons[tab].tap()
-            audit(app, screen: "\(tab), \(largest)", types: .textClipped, into: &findings)
+            audit(app, screen: "\(tab), \(largest)", types: Self.largestSizeTypes, into: &findings)
             printScreenshot(app, "\(tab), \(largest)")
         }
         tabBar.buttons["More"].tap()
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
-        audit(app, screen: "More, \(largest)", types: .textClipped, into: &findings)
+        audit(app, screen: "More, \(largest)", types: Self.largestSizeTypes, into: &findings)
         printScreenshot(app, "More, \(largest)")
         for module in Self.moreModules {
             let row = app.buttons[module].firstMatch
             reveal(app, row)
+            if module == "Settings" { printScreenshot(app, "More, \(largest), Settings row") }
             open(app, row, expecting: module)
-            audit(app, screen: "\(module), \(largest)", types: .textClipped, into: &findings)
+            audit(app, screen: "\(module), \(largest)", types: Self.largestSizeTypes, into: &findings)
             printScreenshot(app, "\(module), \(largest)")
             goBack(app, to: "More")
         }
@@ -95,28 +104,11 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.failures.isEmpty, "\(findings.failures.count) issue(s) at the largest text size:\n\(findings.report)")
     }
 
-    /// Diagnostic only: audits the screen's text checks again after scrolling, to tell findings
-    /// that follow the content from findings that depend on where it sits on screen.
     @MainActor
-    private func diagnoseAfterScrolling(_ app: XCUIApplication, screen: String, into findings: inout AuditFindings) {
-        app.swipeUp()
-        var failures: [String] = []
-        var underBars: [String] = []
-        do {
-            try runAudit(app, screen: "\(screen), scrolled", bars: systemBarFrames(app), types: [.textClipped, .dynamicType],
-                         failures: &failures, underBars: &underBars)
-        } catch {
-            failures.append("[\(screen), scrolled] audit could not run: \(error.localizedDescription)")
-        }
-        findings.notes += failures.map { "diagnostic \($0)" }
-        findings.notes += underBars.map { "diagnostic, under bars: \($0)" }
-        printScreenshot(app, "\(screen), scrolled")
-        app.swipeDown()
-    }
-
-    @MainActor
-    private func audit(_ app: XCUIApplication, screen: String, types: XCUIAccessibilityAuditType = .all,
+    private func audit(_ app: XCUIApplication, screen: String, types: XCUIAccessibilityAuditType,
                        into findings: inout AuditFindings) {
+        // An audit taken during a push or tab transition sees text and backgrounds out of step.
+        waitForSettledScreen(app)
         let bars = systemBarFrames(app)
         var failures: [String] = []
         var underBars: [String] = []

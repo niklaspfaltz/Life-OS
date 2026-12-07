@@ -31,6 +31,32 @@ extension XCTestCase {
         if let name { capture(app, name) }
     }
 
+    /// Waits until no element moves between two looks a moment apart (push and tab
+    /// transitions have finished), for at most `timeout` seconds.
+    @MainActor
+    func waitForSettledScreen(_ app: XCUIApplication, timeout: TimeInterval = 4) {
+        let deadline = Date().addingTimeInterval(timeout)
+        var previous = layoutFrames(app)
+        while Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.3)
+            let current = layoutFrames(app)
+            if current == previous, !current.isEmpty { return }
+            previous = current
+        }
+    }
+
+    @MainActor
+    private func layoutFrames(_ app: XCUIApplication) -> [CGRect] {
+        guard let root = try? app.snapshot() else { return [] }
+        var frames: [CGRect] = []
+        var pending: [XCUIElementSnapshot] = [root]
+        while let node = pending.popLast() {
+            frames.append(node.frame)
+            pending.append(contentsOf: node.children)
+        }
+        return frames
+    }
+
     /// Scrolls until the element is on screen: rows of a lazy list exist only once scrolled to.
     @MainActor
     func reveal(_ app: XCUIApplication, _ element: XCUIElement) {

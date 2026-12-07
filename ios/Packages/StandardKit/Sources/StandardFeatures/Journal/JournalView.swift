@@ -71,7 +71,7 @@ struct JournalListView: View {
         let groups = Dictionary(grouping: entries) { DayMath.monthInterval(containing: $0.day, calendar: calendar).start }
         List {
             Section {
-                HStack {
+                StatRow {
                     StatTile("Streak", value: "\(app.store.journal.writingStreak()) d")
                     StatTile("Entries", value: "\(app.store.journal.entries().count)")
                     StatTile("This month", value: "\(app.store.journal.entries().filter { DayMath.monthInterval(containing: Date(), calendar: calendar).contains($0.day) }.count)")

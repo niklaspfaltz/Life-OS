@@ -21,7 +21,7 @@ struct PlanDaySheet: View {
             List {
                 if let suggestion {
                     Section {
-                        HStack {
+                        StatRow {
                             StatTile("Load", value: suggestion.load.level.title)
                             StatTile("Free", value: DurationText.hoursMinutes(Double(suggestion.load.freeMinutes) * 60))
                         }

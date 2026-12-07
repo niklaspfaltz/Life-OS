@@ -298,6 +298,24 @@ public struct QuickActionButton: View {
 /// A label and a read-only value in a list row. The value uses the design system's secondary
 /// text colour (the system grey is too light on STANDARD's warm backgrounds); at accessibility
 /// text sizes the value moves under the label instead of being cut off.
+/// Stat tiles side by side; stacked at accessibility text sizes, where side-by-side columns
+/// would break their words mid-word.
+public struct StatRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private let content: Content
+
+    public init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    public var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: StandardSpacing.m))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: StandardSpacing.s))
+        layout { content }
+    }
+}
+
 public struct InfoRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let title: String

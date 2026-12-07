@@ -76,7 +76,7 @@ struct HealthView: View {
             SectionHeader("Sleep")
             StandardCard {
                 VStack(alignment: .leading, spacing: StandardSpacing.m) {
-                    HStack {
+                    StatRow {
                         StatTile("Last night", value: nights.last.map { DurationText.hoursMinutes($0.asleep) } ?? "—", provenance: .recorded)
                         StatTile("7-night average", value: summary.averageAsleep.map(DurationText.hoursMinutes) ?? "—")
                         StatTile("Bedtime spread", value: summary.bedtimeVariabilityMinutes.map { "±\(Int($0.rounded())) min" } ?? "—")
@@ -104,11 +104,11 @@ struct HealthView: View {
             SectionHeader("Today")
             StandardCard {
                 VStack(alignment: .leading, spacing: StandardSpacing.m) {
-                    HStack {
+                    StatRow {
                         StatTile("Steps", value: today?.steps.map { $0.formatted() } ?? "—")
                         StatTile("Active energy", value: today?.activeEnergyKilocalories.map { "\(Int($0.rounded())) kcal" } ?? "—")
                     }
-                    HStack {
+                    StatRow {
                         StatTile("Exercise", value: today?.exerciseMinutes.map { "\($0) min" } ?? "—")
                         StatTile("Resting HR", value: today?.restingHeartRate.map { "\(Int($0.rounded())) bpm" } ?? "—")
                     }

@@ -113,7 +113,7 @@ struct HomeView: View {
         let open = app.store.tasks.tasks(matching: TaskQuery(view: .today), now: now).filter { !$0.isCompleted }.count
         let next = todayEvents(now: now, calendar: calendar).first { !$0.isAllDay && $0.end > now }
         return StandardCard {
-            HStack(alignment: .top) {
+            StatRow {
                 StatTile("Open today", value: "\(open)", footnote: open == 1 ? "task" : "tasks")
                 StatTile("Next", value: next.map { $0.start.formatted(date: .omitted, time: .shortened) } ?? "—",
                          footnote: next?.title ?? "Nothing scheduled")
@@ -215,7 +215,7 @@ struct HomeView: View {
                     Text("Connect Apple Health in Settings to see your sleep.").font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
                 } else if let nights = app.recentSleep, let last = nights.last {
                     let summary = SleepAnalyzer.summary(of: nights, calendar: app.store.tasks.calendar)
-                    HStack {
+                    StatRow {
                         StatTile("Last night", value: DurationText.hoursMinutes(last.asleep), provenance: .recorded)
                         StatTile("7-day average", value: summary.averageAsleep.map(DurationText.hoursMinutes) ?? "—")
                     }

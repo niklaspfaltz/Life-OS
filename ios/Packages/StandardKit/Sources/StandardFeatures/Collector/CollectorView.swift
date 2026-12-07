@@ -17,7 +17,7 @@ struct CollectorView: View {
         let stats = app.store.collector.statistics()
         ScrollView {
             VStack(alignment: .leading, spacing: StandardSpacing.l) {
-                HStack {
+                StatRow {
                     StatTile("Owned", value: "\(stats.ownedCount)")
                     StatTile("Wishlist", value: "\(stats.wishlistCount)")
                     StatTile("Recorded value", value: stats.recordedPurchaseTotals.first.map(MoneyText.format) ?? "—",

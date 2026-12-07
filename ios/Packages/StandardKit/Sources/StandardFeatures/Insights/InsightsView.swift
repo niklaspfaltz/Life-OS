@@ -9,6 +9,7 @@ import StandardIntegrations
 /// Every number is either recorded or marked as an estimate; nothing is invented.
 struct InsightsView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var period: Period = .week
     @State private var anchor = Date()
     @State private var sleepNights: [SleepNight]?
@@ -46,7 +47,8 @@ struct InsightsView: View {
                     .accessibilityLabel("Next")
                 }
                 .foregroundStyle(StandardColor.textPrimary)
-                ColumnsLayout(columns: 2) {
+                // One column at accessibility text sizes: two would break the labels mid-word.
+                ColumnsLayout(columns: dynamicTypeSize.isAccessibilitySize ? 1 : 2) {
                     tile("Tasks completed", "\(summary.tasksCompleted)", change: summary.tasksCompletedChange)
                     tile("Focus", DurationText.hoursMinutes(Double(summary.focusMinutes) * 60), change: summary.focusMinutesChange, unit: "min")
                     metricTile("Habit completion", summary.habitCompletionRate) { "\(Int(($0 * 100).rounded()))%" }
