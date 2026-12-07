@@ -60,6 +60,33 @@ final class AccessibilityAuditTests: XCTestCase {
         let bars = systemBarFrames(app)
         var failures: [String] = []
         var underBars: [String] = []
+        // The audit occasionally times out on a busy CI machine; one retry, then it counts as a failure.
+        for attempt in 1...2 {
+            failures = []
+            underBars = []
+            do {
+                try runAudit(app, screen: screen, bars: bars, failures: &failures, underBars: &underBars)
+                break
+            } catch {
+                if attempt == 2 { failures.append("[\(screen)] audit could not run: \(error.localizedDescription)") }
+            }
+        }
+        findings.failures += failures
+        findings.underSystemBars += underBars
+        if !bars.isEmpty {
+            findings.notes.append("[\(screen)] system zones: " + bars.map(Self.describe).joined(separator: ", "))
+        }
+    }
+
+    @MainActor
+    private func runAudit(_ app: XCUIApplication, screen: String, bars: [CGRect],
+                          failures: inout [String], underBars: inout [String]) throws {
+        var found: [String] = []
+        var system: [String] = []
+        defer {
+            failures = found
+            underBars = system
+        }
         do {
             try app.performAccessibilityAudit(for: .all) { issue in
                 let element = issue.element
@@ -68,22 +95,17 @@ final class AccessibilityAuditTests: XCTestCase {
                 var line = "[\(screen)] \(issue.compactDescription)"
                 if !names.isEmpty { line += " — \(names.joined(separator: " / "))" }
                 if let frame { line += " at \(Self.describe(frame))" }
+                // Search fields are UIKit's own control (UISearchBarTextField), drawn in the bar.
                 let systemDrawn = element?.elementType == .searchField
+                    || issue.detailedDescription.contains("UISearchBarTextField")
                     || (frame.map { frame in bars.contains { $0.intersects(frame) } } ?? false)
                 if systemDrawn, Self.systemBarTypes.contains(issue.auditType) {
-                    underBars.append(line)
+                    system.append(line)
                 } else {
-                    failures.append(line + " | \(issue.detailedDescription)")
+                    found.append(line + " | \(issue.detailedDescription)")
                 }
                 return true // collected; asserted once at the end
             }
-        } catch {
-            failures.append("[\(screen)] audit could not run: \(error.localizedDescription)")
-        }
-        findings.failures += failures
-        findings.underSystemBars += underBars
-        if !bars.isEmpty {
-            findings.notes.append("[\(screen)] system zones: " + bars.map(Self.describe).joined(separator: ", "))
         }
     }
 

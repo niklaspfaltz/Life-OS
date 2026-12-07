@@ -264,7 +264,7 @@ public struct SecondaryButtonStyle: ButtonStyle {
             .padding(.vertical, StandardSpacing.xs)
             .padding(.horizontal, StandardSpacing.m)
             .frame(minHeight: 44)
-            .overlay(Capsule().strokeBorder(StandardColor.separator))
+            .background(StandardColor.surface, in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -380,7 +380,57 @@ public struct FlowLayout: Layout {
     }
 }
 
-/// Capsule filter chip; the selected one is filled. At least 44 pt tall.
+/// Equal-width columns, rows as tall as their tallest item. Unlike a lazy grid it keeps every
+/// item's identity when the column count changes (for example with Dynamic Type).
+public struct ColumnsLayout: Layout {
+    private let columns: Int
+    private let spacing: CGFloat
+
+    public init(columns: Int, spacing: CGFloat = StandardSpacing.s) {
+        self.columns = max(columns, 1)
+        self.spacing = spacing
+    }
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? idealWidth(subviews)
+        let heights = rowHeights(width: width, subviews: subviews)
+        let height = heights.reduce(0, +) + spacing * CGFloat(max(heights.count - 1, 0))
+        return CGSize(width: width, height: height)
+    }
+
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let column = columnWidth(bounds.width)
+        let heights = rowHeights(width: bounds.width, subviews: subviews)
+        var y = bounds.minY
+        for (row, height) in heights.enumerated() {
+            for index in row * columns..<min((row + 1) * columns, subviews.count) {
+                let x = bounds.minX + CGFloat(index - row * columns) * (column + spacing)
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: column, height: height))
+            }
+            y += height + spacing
+        }
+    }
+
+    private func columnWidth(_ width: CGFloat) -> CGFloat {
+        max((width - spacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
+    }
+
+    private func idealWidth(_ subviews: Subviews) -> CGFloat {
+        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return widest * CGFloat(columns) + spacing * CGFloat(columns - 1)
+    }
+
+    private func rowHeights(width: CGFloat, subviews: Subviews) -> [CGFloat] {
+        let column = columnWidth(width)
+        return stride(from: 0, to: subviews.count, by: columns).map { start in
+            subviews[start..<min(start + columns, subviews.count)]
+                .map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }
+                .max() ?? 0
+        }
+    }
+}
+
+/// Capsule filter chip: cream, or charcoal when selected. 44 pt tall.
 public struct FilterChip: View {
     private let title: String
     private let selected: Bool
@@ -394,14 +444,13 @@ public struct FilterChip: View {
 
     public var body: some View {
         Button(action: action) {
+            // The capsule fills the whole 44 pt frame, so the text always sits on one colour.
             Text(title).font(StandardFont.footnote.weight(selected ? .semibold : .regular))
                 .foregroundStyle(selected ? StandardColor.background : StandardColor.textPrimary)
-                .padding(.horizontal, StandardSpacing.s)
-                .padding(.vertical, 6)
-                .background(selected ? StandardColor.charcoal : StandardColor.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(selected ? Color.clear : StandardColor.separator))
+                .padding(.horizontal, StandardSpacing.m)
                 .frame(minHeight: 44)
-                .contentShape(Rectangle())
+                .background(selected ? StandardColor.charcoal : StandardColor.surface, in: Capsule())
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

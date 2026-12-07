@@ -316,8 +316,7 @@ struct HomeView: View {
             SectionHeader("Quick actions")
             // Four across; two across at large text sizes so the titles stay whole.
             let columns = dynamicTypeSize >= .xxLarge ? 2 : 4
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: StandardSpacing.s), count: columns),
-                      spacing: StandardSpacing.s) {
+            ColumnsLayout(columns: columns) {
                 QuickActionButton("Task", symbol: "plus") { showingNewTask = true }
                 QuickActionButton("Journal", symbol: "square.and.pencil") { showingJournal = true }
                 QuickActionButton("Focus", symbol: "timer") { app.pendingDeepLink = .module(.focus) }

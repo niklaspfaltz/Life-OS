@@ -46,7 +46,7 @@ struct InsightsView: View {
                     .accessibilityLabel("Next")
                 }
                 .foregroundStyle(StandardColor.textPrimary)
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: StandardSpacing.s) {
+                ColumnsLayout(columns: 2) {
                     tile("Tasks completed", "\(summary.tasksCompleted)", change: summary.tasksCompletedChange)
                     tile("Focus", DurationText.hoursMinutes(Double(summary.focusMinutes) * 60), change: summary.focusMinutesChange, unit: "min")
                     metricTile("Habit completion", summary.habitCompletionRate) { "\(Int(($0 * 100).rounded()))%" }

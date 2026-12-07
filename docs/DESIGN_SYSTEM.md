@@ -76,10 +76,11 @@ Continuous corner style everywhere.
 | `TagChip` | Small capsule with hairline border |
 | `EmptyStateView` | SF Symbol in light weight, one-line title, one-line hint, optional action |
 | `LoadingStateView` | Quiet shimmer placeholder rows (respects Reduce Motion) |
-| `PrimaryButtonStyle` / `SecondaryButtonStyle` | Charcoal filled / hairline outline |
+| `PrimaryButtonStyle` / `SecondaryButtonStyle` | Charcoal filled / cream filled (44 pt tall) |
 | `QuickActionButton` | Icon + label tile for Home quick actions (four across, two across at large text sizes) |
 | `InfoRow` | Read-only label + value row for lists; value in secondary text, stacked at accessibility sizes |
-| `FilterChip` + `FlowLayout` | Capsule filter chips that wrap onto new rows instead of scrolling off screen |
+| `FilterChip` + `FlowLayout` | 44 pt capsule filter chips that wrap onto new rows instead of scrolling off screen |
+| `ColumnsLayout` | Small equal-width grids (Home quick actions, Insights tiles); keeps item identity when the column count changes |
 | `.sectionText()` | Section header and footer text in lists and forms (the system grey is too light on the warm backgrounds) |
 | `TimelineGrid` | Hour grid used by Day/Week planner views |
 | `MetricChartStyle` | Swift Charts styling: no gridline noise, champagne series, muted axis labels |

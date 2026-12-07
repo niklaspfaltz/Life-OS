@@ -90,10 +90,10 @@ struct FocusView: View {
             Text("\(preferences.focus.focusMinutes)").font(StandardFont.metricLarge(size: timerSize)) + Text(" min").font(StandardFont.title).foregroundStyle(StandardColor.textSecondary)
             HStack(spacing: StandardSpacing.s) {
                 ForEach([15, 25, 45, 60, 90], id: \.self) { minutes in
-                    Button("\(minutes)") { preferences.focus.focusMinutes = minutes }
-                        .buttonStyle(SecondaryButtonStyle())
-                        .opacity(preferences.focus.focusMinutes == minutes ? 1 : 0.6)
-                        .accessibilityLabel("\(minutes) minutes")
+                    FilterChip("\(minutes)", selected: preferences.focus.focusMinutes == minutes) {
+                        preferences.focus.focusMinutes = minutes
+                    }
+                    .accessibilityLabel("\(minutes) minutes")
                 }
             }
             StandardCard {
