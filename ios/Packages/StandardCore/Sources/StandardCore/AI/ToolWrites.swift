@@ -25,6 +25,8 @@ public enum ToolWrite: Equatable, Sendable {
     case addCustomEntry(CustomEntryDraft)
     case updateCustomEntry(CustomEntryPatch)
     case updateAppLayout(AppLayoutPatch)
+    case setAvailabilityRule(AvailabilityRuleDraft)
+    case addActivityIdea(ActivityIdeaDraft)
     case requestDeletion(DeletionRequest)
 
     /// Entity the write targets (updates, completion, deletion); nil for creates.
@@ -43,6 +45,37 @@ public enum ToolWrite: Equatable, Sendable {
         case .requestDeletion(let r): r.id
         default: nil
         }
+    }
+}
+
+/// `set_availability_rule`: what entries with a title or in a calendar mean for free time.
+public struct AvailabilityRuleDraft: Equatable, Sendable {
+    public var match: AvailabilityRule.Match
+    public var value: String
+    public var category: TimeCategory
+
+    public init(match: AvailabilityRule.Match, value: String, category: TimeCategory) {
+        self.match = match
+        self.value = value
+        self.category = category
+    }
+}
+
+/// `add_activity_idea`: an idea the day planner may suggest.
+public struct ActivityIdeaDraft: Equatable, Sendable {
+    public var title: String
+    public var minutes: Int
+    public var category: ActivityIdea.Category
+    public var times: [ActivityIdea.TimeOfDay]
+    public var freeDaysOnly: Bool
+
+    public init(title: String, minutes: Int, category: ActivityIdea.Category, times: [ActivityIdea.TimeOfDay] = [],
+                freeDaysOnly: Bool = false) {
+        self.title = title
+        self.minutes = minutes
+        self.category = category
+        self.times = times
+        self.freeDaysOnly = freeDaysOnly
     }
 }
 
@@ -481,6 +514,36 @@ public enum ToolWriteParser {
             return .updateCustomEntry(patch)
         case "update_app_layout":
             return .updateAppLayout(try AppLayoutPatch(arguments: arguments))
+        case "set_availability_rule":
+            guard let match = a.string("match").flatMap(AvailabilityRule.Match.init(rawValue:)) else {
+                throw ToolWriteError("match must be title or calendar.")
+            }
+            let value = try a.requiredString("value")
+            guard value.count <= AvailabilityRule.maxValueLength else {
+                throw ToolWriteError("value may be at most \(AvailabilityRule.maxValueLength) characters.")
+            }
+            guard let category = a.string("category").flatMap(TimeCategory.init(rawValue:)) else {
+                throw ToolWriteError("category must be one of \(TimeCategory.allCases.map(\.rawValue).joined(separator: ", ")).")
+            }
+            return .setAvailabilityRule(AvailabilityRuleDraft(match: match, value: value, category: category))
+        case "add_activity_idea":
+            let title = try a.requiredString("title")
+            guard title.count <= ActivityIdea.titleLimit else { throw ToolWriteError("title may be at most \(ActivityIdea.titleLimit) characters.") }
+            guard let minutes = a.int("minutes"), ActivityIdea.minutesRange.contains(minutes) else {
+                throw ToolWriteError("minutes must be a whole number from \(ActivityIdea.minutesRange.lowerBound) to \(ActivityIdea.minutesRange.upperBound).")
+            }
+            guard let category = a.string("category").flatMap(ActivityIdea.Category.init(rawValue:)) else {
+                throw ToolWriteError("category must be one of \(ActivityIdea.Category.allCases.map(\.rawValue).joined(separator: ", ")).")
+            }
+            var times: [ActivityIdea.TimeOfDay] = []
+            for raw in a.strings("times") ?? [] {
+                guard let time = ActivityIdea.TimeOfDay(rawValue: raw) else {
+                    throw ToolWriteError("times may only contain morning, midday, afternoon and evening.")
+                }
+                if !times.contains(time) { times.append(time) }
+            }
+            return .addActivityIdea(ActivityIdeaDraft(title: title, minutes: minutes, category: category, times: times,
+                                                      freeDaysOnly: a.bool("freeDaysOnly") ?? false))
         case "request_deletion":
             return .requestDeletion(DeletionRequest(entityType: try a.requiredString("entityType"), id: try a.requiredString("id"),
                                                     reason: a.string("reason")))
@@ -701,6 +764,11 @@ public extension ToolWrite {
             return "Update a module entry"
         case .updateAppLayout(let patch):
             return patch.summary
+        case .setAvailabilityRule(let r):
+            let rule = AvailabilityRule(match: r.match, value: r.value, category: r.category, origin: .claude, createdAt: Date())
+            return "\(rule.summary): \(r.category.title.lowercased())"
+        case .addActivityIdea(let i):
+            return "Add idea “\(i.title)” (\(ActivityIdea.duration(i.minutes)))"
         case .requestDeletion(let r):
             return "Delete \(r.entityType.replacingOccurrences(of: "_", with: " "))" + (r.reason.map { " — \($0)" } ?? "")
         }

@@ -47,9 +47,14 @@ struct STANDARDApp: App {
                 model.becameActive()
             case .background:
                 model.enteredBackground()
+                BackgroundRefresh.schedule()
             default:
                 break
             }
+        }
+        .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
+            BackgroundRefresh.schedule()
+            await AppDelegate.model?.backgroundRefresh()
         }
     }
 }
@@ -89,6 +94,8 @@ enum AppLaunch {
                                  stateDirectory: support)
             // Apple Calendar or Reminders changed outside STANDARD.
             calendarProvider.onChange = { [weak model] in model?.externalCalendarDidChange() }
+            // A sheet that depends on the time of day would make UI tests flaky.
+            if uiTesting { model.opensMorningPlanner = false }
             return .ready(model)
         } catch {
             return .failed(error.localizedDescription)

@@ -33,6 +33,7 @@ public struct PlannerPreferences: Codable, Hashable, Sendable {
 public final class PreferencesStore {
     private enum Key: String, CaseIterable {
         case displayName, appearance, accent, density, layoutHistory, dashboardLayout, tabConfiguration, planner, focus, journalSerif
+        case planning, morningPlannerShownDay
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
         case journalLockEnabled, showAppleReminders
@@ -41,7 +42,7 @@ public final class PreferencesStore {
         var isSynced: Bool {
             switch self {
             case .displayName, .appearance, .accent, .density, .layoutHistory, .dashboardLayout, .tabConfiguration, .planner, .focus,
-                 .journalSerif: true
+                 .journalSerif, .planning, .morningPlannerShownDay: true
             default: false
             }
         }
@@ -56,6 +57,11 @@ public final class PreferencesStore {
     /// Look-and-layout changes Claude made with the user's approval, for undo.
     public var layoutHistory: AppLayoutHistory { didSet { store(layoutHistory, .layoutHistory); layoutDidChange() } }
     public var planner: PlannerPreferences { didSet { store(planner, .planner) } }
+    /// What calendar entries mean, liked and turned-down ideas, the morning planner (see PlanningProfile).
+    public var planning: PlanningProfile { didSet { store(planning, .planning); onPlanningChange?() } }
+    /// Day key of the morning the day planner last opened by itself (synced, so it opens once
+    /// per morning, not once per device).
+    public var morningPlannerShownDay: String? { didSet { store(morningPlannerShownDay, .morningPlannerShownDay) } }
     public var focus: FocusConfiguration { didSet { store(focus, .focus) } }
     public var journalSerif: Bool { didSet { store(journalSerif, .journalSerif) } }
     public var notifications: NotificationPreferences { didSet { store(notifications, .notifications) } }
@@ -77,6 +83,9 @@ public final class PreferencesStore {
     /// Called after any part of the look and layout (or its history) changed, here or on
     /// another device: the app re-shares the layout with Claude and refreshes the widgets.
     @ObservationIgnored public var onLayoutChange: (@MainActor () -> Void)?
+    /// Called after the planning profile changed, here or on another device: suggestions are
+    /// worked out again and Claude sees the new rules.
+    @ObservationIgnored public var onPlanningChange: (@MainActor () -> Void)?
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let cloud: KeyValueMirror?
@@ -98,6 +107,8 @@ public final class PreferencesStore {
         dashboardLayout = load(DashboardLayout.self, .dashboardLayout) ?? .default
         tabConfiguration = load(TabConfiguration.self, .tabConfiguration) ?? .default
         planner = load(PlannerPreferences.self, .planner) ?? PlannerPreferences()
+        planning = load(PlanningProfile.self, .planning) ?? PlanningProfile()
+        morningPlannerShownDay = load(String.self, .morningPlannerShownDay)
         focus = load(FocusConfiguration.self, .focus) ?? FocusConfiguration()
         journalSerif = load(Bool.self, .journalSerif) ?? true
         notifications = load(NotificationPreferences.self, .notifications) ?? NotificationPreferences()
@@ -162,6 +173,18 @@ public final class PreferencesStore {
 
     public func canUndoLayoutChange(_ id: UUID) -> Bool { layoutHistory.canUndo(id, current: layout) }
 
+    // MARK: Day planning
+
+    /// Changes the planning profile in one step (one write, one sync, one change callback).
+    /// Nothing is stored when `change` throws.
+    @discardableResult
+    public func updatePlanning<T>(_ change: (inout PlanningProfile) throws -> T) rethrows -> T {
+        var profile = planning
+        let result = try change(&profile)
+        if profile != planning { planning = profile }
+        return result
+    }
+
     /// Erases every preference (Settings → Delete all data).
     public func reset() {
         for key in Key.allCases { defaults.removeObject(forKey: key.rawValue) }
@@ -173,6 +196,8 @@ public final class PreferencesStore {
         dashboardLayout = .default
         tabConfiguration = .default
         planner = PlannerPreferences()
+        planning = PlanningProfile()
+        morningPlannerShownDay = nil
         focus = FocusConfiguration()
         journalSerif = true
         notifications = NotificationPreferences()
@@ -215,6 +240,8 @@ public final class PreferencesStore {
                     v.defaultAppleCalendarID = planner.defaultAppleCalendarID
                     planner = v
                 }
+            case .planning: if let v = try? decoder.decode(PlanningProfile.self, from: data) { planning = v }
+            case .morningPlannerShownDay: if let v = try? decoder.decode(String?.self, from: data) { morningPlannerShownDay = v }
             case .focus: if let v = try? decoder.decode(FocusConfiguration.self, from: data) { focus = v }
             case .journalSerif: if let v = try? decoder.decode(Bool.self, from: data) { journalSerif = v }
             default: break

@@ -29,7 +29,7 @@ widgets or Live Activity at runtime.
 | Preferences / theme management (synced cosmetic prefs via iCloud KV) | ✅ type-checked · 🟡 UI |
 | SwiftData schema + repositories + change coordinator | ✅ type-checked |
 | Schema V2 (custom modules) with migration from V1 | ✅ (migration test passes in CI) |
-| StandardCore domain package + tests | ✅ (137 tests) |
+| StandardCore domain package + tests | ✅ (171 tests) |
 
 ## Phase 2 — Core productivity
 | Item | Status |
@@ -39,6 +39,7 @@ widgets or Live Activity at runtime.
 | Time blocking, conflict detection, free time, plan suggestion, reschedule | ✅ logic · 🟡 UI |
 | Tasks: lists, views, subtasks, recurrence, search/filter/sort | ✅ logic · 🟡 UI |
 | Habits: schedules, streaks, history, routines | ✅ logic · 🟡 UI |
+| Day planner: what calendar entries mean (work, school, time off, holiday; tap to correct), free time, suggestions (ideas, tasks, habits, goals) with Plan · Not today · Not interested, opens in the morning, Home card "Ideas for today" | ✅ logic (tested) · 🟡 device flow test and UI (next CI run) |
 
 ## Phase 3 — Personal modules
 | Item | Status |
@@ -61,6 +62,7 @@ widgets or Live Activity at runtime.
 | HealthKit (sleep, steps, distance, energy, heart rate, workouts; read only) | ✅ sleep maths · 🟡 integration |
 | CloudKit via SwiftData (local fallback, account status in Settings) | 🟡 (needs team + container) |
 | Notifications (task, event, habit, routine reminders, focus phase end, Claude requests) | 🟡 |
+| Background refresh (`BGAppRefreshTask`): day planner shared with Claude every morning | ✅ schedule (tested) · 🟡 on a device (iOS decides when it runs) |
 | Data export (JSON) and delete-all with confirmation | 🟡 |
 
 ## Phase 5 — Widgets & intents
@@ -83,6 +85,7 @@ Anthropic API proxy were removed.
 | Activity log (device + server) | 🟡 |
 | Claude proposes modules and module changes (approval with a list of changes, undo); entries via tools | ✅ policy and tools (tested on both sides) · 🟡 app |
 | Claude proposes look and layout changes (accent, appearance, density, Home cards, tab bar; approval, history, undo part by part) | ✅ policy, tools and history (tested on both sides) · 🟡 device flow test and UI (next CI run) |
+| Claude reads 14 days of free and busy time, day kinds and suggestions (`get_day_context`); sets rules for what entries mean and adds ideas (never over the user's rules) | ✅ policy, tools and read parity (tested on both sides) · 🟡 device flow test (next CI run) |
 | Sign in with Apple; debug-only developer sign-in | 🟡 |
 
 ## Phase 7 — External MCP
@@ -98,6 +101,10 @@ Anthropic API proxy were removed.
 | Backend Docker image | ✅ runtime stage verified · build stage not run here (no npm access inside docker build) |
 
 ## Phase 8 — Quality
+CI has not run since 5cc477c: GitHub does not start the jobs because the account's
+Actions billing is exhausted (private repository, macOS minutes count 10x). Rows marked
+"next CI run" wait for it.
+
 | Item | Status |
 |---|---|
 | CI (StandardCore tests, backend tests, unsigned iOS build) | ✅ (all targets compile on Xcode 26, 0 errors, 0 warnings) |

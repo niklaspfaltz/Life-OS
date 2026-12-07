@@ -254,7 +254,7 @@ public final class ExternalDataLoader {
     /// - Parameter includeHealth: only true when the caller is allowed to use health data
     ///   (on-device display, or Claude with explicit health authorisation).
     public func load(eventWindow: DateInterval?, includeHealth: Bool, healthDays: Int = 30) async -> ExternalData {
-        var data = ExternalData(appLayout: preferences.layout, layoutHistory: preferences.layoutHistory)
+        var data = ExternalData(appLayout: preferences.layout, layoutHistory: preferences.layoutHistory, planning: preferences.planning)
         if let eventWindow, calendar.access.canRead {
             data.appleEvents = calendar.events(in: eventWindow)
         }

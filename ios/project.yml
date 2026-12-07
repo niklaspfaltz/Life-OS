@@ -65,7 +65,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        UIBackgroundModes: [remote-notification]
+        UIBackgroundModes: [fetch, remote-notification]
+        BGTaskSchedulerPermittedIdentifiers: [standard.daily-refresh]
         NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLName: $(STANDARD_APP_BUNDLE_ID)

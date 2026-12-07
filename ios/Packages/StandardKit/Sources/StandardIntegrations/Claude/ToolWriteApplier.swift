@@ -171,6 +171,24 @@ public final class ToolWriteApplier {
                            result: ["status": "applied", "kind": "app_layout", "id": .string(BridgePayloadBuilder.appLayoutID),
                                     "changes": .array(changes.map { .string($0) })])
 
+        case .setAvailabilityRule(let draft):
+            let rule = try changePlanning {
+                try $0.setRule(match: draft.match, value: draft.value, category: draft.category, origin: .claude, now: Date())
+            }
+            let entries = rule.match == .title ? "Entries with “\(rule.value)” in the title" : "Entries in the calendar “\(rule.value)”"
+            return Outcome(entityRef: Self.planningRef, summary: write.summary(calendar: calendar),
+                           result: ["status": "applied", "kind": "availability_rule", "id": .string(rule.id.uuidString),
+                                    "message": .string("\(entries) now count as “\(rule.category.title)”. get_day_context shows it after STANDARD's next sync; the user can remove the rule in Settings → Planner.")])
+
+        case .addActivityIdea(let draft):
+            let idea = try changePlanning {
+                try $0.addIdea(title: draft.title, minutes: draft.minutes, category: draft.category, times: draft.times,
+                               freeDaysOnly: draft.freeDaysOnly, origin: .claude)
+            }
+            return Outcome(entityRef: Self.planningRef, summary: write.summary(calendar: calendar),
+                           result: ["status": "applied", "kind": "activity_idea", "id": .string(idea.id),
+                                    "message": .string("STANDARD now suggests “\(idea.title)” when there is time for it. The user can turn it down or remove it.")])
+
         case .requestDeletion(let request):
             let pending = try store.claude.requestDeletion(request, source: source, clientName: clientName, remoteCommandID: remoteCommandID)
             return Outcome(entityRef: pending.entityRef, summary: "Asked to delete “\(pending.entityTitle)”",
@@ -202,6 +220,17 @@ public final class ToolWriteApplier {
             }
         default:
             return []
+        }
+    }
+
+    private static let planningRef = "planning_profile:\(BridgePayloadBuilder.planningProfileID)"
+
+    /// Changes the planning profile; what it refuses becomes the tool error Claude sees.
+    private func changePlanning<T>(_ change: (inout PlanningProfile) throws -> T) throws -> T {
+        do {
+            return try preferences.updatePlanning(change)
+        } catch let error as PlanningError {
+            throw ToolWriteError(error.message)
         }
     }
 

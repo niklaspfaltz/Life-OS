@@ -265,8 +265,17 @@ public final class BridgeSyncService {
     private func records(for modules: Set<AIModule>) async -> [BridgeRecord] {
         let (allowed, includeHealth) = mirroredModules()
         let wanted = modules.intersection(allowed)
-        let data = await external.load(eventWindow: wanted.contains(.calendar) ? store.exporter.eventWindow(now: Date()) : nil,
-                                       includeHealth: includeHealth && wanted.contains(.health))
+        // The day planner needs Apple Calendar events of the next two weeks even without calendar
+        // access: it shares free and busy times, and entry titles only with calendar access.
+        let now = Date()
+        let eventWindow: DateInterval? = if wanted.contains(.calendar) {
+            store.exporter.eventWindow(now: now)
+        } else if wanted.contains(.planner) {
+            store.exporter.plannerWindow(now: now)
+        } else {
+            nil
+        }
+        let data = await external.load(eventWindow: eventWindow, includeHealth: includeHealth && wanted.contains(.health))
         return store.exporter.records(for: wanted, external: data, includeHealth: includeHealth)
     }
 

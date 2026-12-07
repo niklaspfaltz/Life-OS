@@ -53,14 +53,24 @@ import Testing
     @Test func layoutDecodingIgnoresUnknownSectionsAndAddsMissingOnes() throws {
         let json = #"{"order":["tasks","futureSection","agenda","tasks"],"hidden":["sleep","alsoUnknown"]}"#
         let layout = try JSONDecoder().decode(DashboardLayout.self, from: Data(json.utf8))
-        #expect(Array(layout.order.prefix(2)) == [.tasks, .agenda])
+        #expect(layout.order.first == .tasks)
+        #expect(layout.order.firstIndex(of: .tasks)! < layout.order.firstIndex(of: .agenda)!)
         #expect(layout.order.count == DashboardSection.allCases.count)
         #expect(layout.hidden == [.sleep])
         #expect(!layout.visibleSections.contains(.sleep))
     }
 
+    @Test func cardsAddedByAnUpdateFollowTheirDefaultNeighbour() throws {
+        // A layout saved before "Ideas for today" existed.
+        let saved = #"{"order":["tasks","agenda","todayOverview","quickActions","habits","myModules","dailyProgress","sleep","focus","goals","journalPrompt"],"hidden":["sleep"]}"#
+        let layout = try JSONDecoder().decode(DashboardLayout.self, from: Data(saved.utf8))
+        #expect(layout.order == [.tasks, .agenda, .dayIdeas, .todayOverview, .quickActions, .habits, .myModules, .dailyProgress,
+                                 .sleep, .focus, .goals, .journalPrompt])
+        #expect(layout.isVisible(.dayIdeas) && !layout.isVisible(.sleep))
+    }
+
     @Test func moveAndVisibility() {
-        var layout = DashboardLayout(order: [.agenda, .tasks, .habits], hidden: [])
+        var layout = DashboardLayout(order: [.agenda, .tasks, .habits] + DashboardSection.allCases, hidden: [])
         layout.move(fromOffsets: IndexSet(integer: 0), toOffset: 3)
         #expect(Array(layout.order.prefix(3)) == [.tasks, .habits, .agenda])
         layout.setVisible(.tasks, false)

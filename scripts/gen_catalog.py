@@ -35,9 +35,14 @@ BLOCK = obj({
 MODES = ["system", "light", "dark"]
 ACCENTS = ["champagne", "sage", "ocean", "plum", "rose", "graphite"]
 DENSITIES = ["comfortable", "compact"]
-HOME_SECTIONS = ["todayOverview", "agenda", "tasks", "habits", "myModules", "sleep", "goals", "focus", "dailyProgress",
+HOME_SECTIONS = ["todayOverview", "agenda", "dayIdeas", "tasks", "habits", "myModules", "sleep", "goals", "focus", "dailyProgress",
                  "quickActions", "journalPrompt"]
 TAB_MODULES = ["planner", "tasks", "journal", "health", "habits", "collector", "knowledge", "goals", "focus", "insights", "modules"]
+
+# Day planning (keep in sync with TimeCategory, ActivityIdea.Category and ActivityIdea.TimeOfDay in StandardCore).
+TIME_CATEGORIES = ["work", "school", "vacation", "holiday", "appointment", "flexible"]
+IDEA_CATEGORIES = ["movement", "outdoors", "mind", "rest", "learning", "creative", "social", "home", "planning"]
+TIMES_OF_DAY = ["morning", "midday", "afternoon", "evening"]
 
 # Custom modules (keep in sync with CustomModuleSymbols / CustomModuleLimits in StandardCore).
 CUSTOM_SYMBOLS = ["square.grid.2x2.fill", "drop.fill", "cup.and.saucer.fill", "wineglass.fill", "fork.knife", "carrot.fill", "figure.walk", "figure.run", "dumbbell.fill", "bicycle", "bed.double.fill", "heart.fill", "pills.fill", "brain.head.profile", "face.smiling", "leaf.fill", "sun.max.fill", "moon.fill", "bolt.fill", "flame.fill", "scalemass.fill", "book.fill", "graduationcap.fill", "pencil", "paintbrush.fill", "music.note", "gamecontroller.fill", "camera.fill", "airplane", "car.fill", "house.fill", "briefcase.fill", "cart.fill", "creditcard.fill", "dollarsign.circle.fill", "pawprint.fill", "phone.fill", "tv.fill", "clock.fill", "star.fill", "checkmark.circle.fill", "chart.bar.fill", "sparkles"]
@@ -191,6 +196,38 @@ tools = [
   ("update_daily_plan", "planner", "update", "Replace the blocks of an existing daily plan (proposal, user approves).",
    obj({"date": DATE, "blocks": {"type": "array", "items": BLOCK, "maxItems": 40},
         "notes": {"type": "string", "maxLength": 2000}}, ["date", "blocks"])),
+  ("get_day_context", "planner", "read",
+   "What the user's days look like, refreshed whenever the app opens: for each day what is on, what kind of day it is "
+   "(workday, school day, time off, public holiday, weekend or open), what each calendar entry means (work, school, time off, "
+   "appointment or not blocking) and how that was decided (classifiedBy: the user's or Claude's rule, the calendar's name, a "
+   "keyword, marked free, or standard), busy and free time within the user's active hours, and for today and tomorrow "
+   "STANDARD's own suggestions. Also the user's planning preferences: rules, own ideas, ideas they are not interested in and "
+   "ideas they plan often. Titles are included when Calendar is allowed. Shared for today and the next 13 days.",
+   obj({"date": {"type": "string", "description": "First day, YYYY-MM-DD in the user's time zone (default today)."},
+        "days": {"type": "integer", "minimum": 1, "maximum": 14, "description": "Number of days from date (default 1)."}})),
+  ("set_availability_rule", "planner", "update",
+   "Say what certain calendar entries mean for the user's free time, e.g. that titles containing \"Schicht\" are work or "
+   "that everything in the calendar \"Schulferien\" is time off. It applies to every matching entry, now and later, and "
+   "replaces an earlier rule for the same title or calendar. Use it when get_day_context shows an entry whose meaning is "
+   "wrong or only guessed (classifiedBy standard or keyword). The user sees the rule in STANDARD and can remove it; rules "
+   "the user made cannot be changed.",
+   obj({"match": {"type": "string", "enum": ["title", "calendar"],
+                  "description": "title: the entry's title contains value (case and accents do not matter). calendar: the entry is in the calendar named value."},
+        "value": {"type": "string", "minLength": 1, "maxLength": 80},
+        "category": {"type": "string", "enum": TIME_CATEGORIES,
+                     "description": "work and school block their time, all-day entries the whole active day; vacation and holiday free the day, so recurring work and school entries on it are ignored; appointment blocks its time; flexible does not block time."}},
+       ["match", "value", "category"])),
+  ("add_activity_idea", "planner", "create",
+   "Add an idea STANDARD's day planner can suggest for free time, e.g. a sport the user does or something they want to do "
+   "more often. It is suggested when it fits the free time, the time of day and the kind of day; the user can plan it, "
+   "skip it for a day or mark it as not interesting.",
+   obj({"title": {"type": "string", "minLength": 1, "maxLength": 60},
+        "minutes": {"type": "integer", "minimum": 5, "maximum": 480},
+        "category": {"type": "string", "enum": IDEA_CATEGORIES},
+        "times": {"type": "array", "items": {"type": "string", "enum": TIMES_OF_DAY}, "maxItems": 4,
+                  "description": "When it fits: morning 05–11, midday 11–14, afternoon 14–18, evening 18–23. Leave out for any time."},
+        "freeDaysOnly": {"type": "boolean", "description": "Only on weekends, public holidays and days off."}},
+       ["title", "minutes", "category"])),
   # FOCUS
   ("get_focus_history", "focus", "read", "Focus sessions and totals for recent days.", obj({"days": DAYS(7)})),
   # INSIGHTS

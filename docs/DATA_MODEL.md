@@ -52,6 +52,15 @@ deliberately **not** SwiftData entities:
   and layout (`AppLayout`: appearance, accent, density, Home cards, tab bar)
   and the history of the changes Claude made to it (`AppLayoutHistory`, the
   last 20, synced so undo works on every device).
+* The day planner's settings are a `PlanningProfile` in the same store: rules
+  for what calendar entries mean (by title or calendar, made by the user or by
+  Claude), own ideas for free time, ideas the user turned down, suggestions
+  skipped for the day, how often an idea was planned, active hours, the morning
+  planner and its cut-off time. The day the morning planner last opened
+  (`morningPlannerShownDay`) syncs too, so it opens once per morning across
+  devices. Like every synced preference, the profile syncs as one value:
+  when two devices change it before they sync, the later change wins.
+  Planned suggestions become blocks of that day's `DailyPlan`.
 
 ## Entity references
 
@@ -77,6 +86,8 @@ Claude bridge refer to any entity uniformly.
 | `ClaudePermissions`, `ToolCatalog`, `ToolAuthorizer` | Claude permission policy |
 | `CustomModuleDefinition`, `CustomField`, `CustomEntryValidator`, `CustomModuleStats`, `CustomModulePatch`, `CustomModuleChanges` | Custom modules: limits and validation, day summaries and goals, human-readable change lists for approvals and history |
 | `AppLayout`, `AccentPreset`, `LayoutDensity`, `AppLayoutPatch`, `AppLayoutChanges`, `AppLayoutHistory` | Look and layout: the presets Claude may choose from, proposal validation, change lists for approvals, history with undo part by part |
+| `EventClassifier`, `AvailabilityRule`, `TimeCategory`, `AvailabilityCalculator`, `DayAvailability` | What calendar entries mean (rules, then calendar names, keywords, free/busy marks) and a day's kind, busy and free time within the active hours |
+| `ActivityIdea`, `PlanningProfile`, `DaySuggestionEngine`, `DayOutlookBuilder`, `RefreshSchedule` | Ideas for free time, the planning preferences, suggestions from ideas, tasks, habits and goals, the 14-day outlook shared with Claude, and when the background refresh is asked for |
 | `WidgetSnapshot`, `WidgetIntentAction` | App ↔ widget contract (the snapshot also carries the accent, so widgets match the app) |
 | `BridgeRecord`, `BridgeCommand` | App ↔ backend bridge contract |
 

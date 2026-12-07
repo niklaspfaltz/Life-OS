@@ -116,9 +116,11 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
       status: awaitingUser ? 'awaitingUser' : 'pending',
     });
 
+    let mirrored = false;
     if (!awaitingUser && writeTarget) {
       const payload = customPayload !== undefined ? customPayload : optimisticPayload(toolName, args, target, now, timeZone);
       if (payload) {
+        mirrored = true;
         ctx.mirror.put(ctx.userId, {
           module: decision.module,
           kind: target?.kind ?? writeTarget.kind,
@@ -154,7 +156,10 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
       isError: false,
       result: {
         status: 'queued', requestId: command.id, ...(assignedEntityID ? { id: assignedEntityID } : {}),
-        message: 'Accepted. STANDARD applies the change on the user’s device the next time it syncs; reads already reflect it.',
+        message: mirrored
+          ? 'Accepted. STANDARD applies the change on the user’s device the next time it syncs; reads already reflect it.'
+          // Without a mirror record (e.g. planner rules), reads change only once the device has applied it.
+          : 'Accepted. STANDARD applies the change on the user’s device the next time it syncs; reads show it after that.',
       },
     };
   } catch (error) {

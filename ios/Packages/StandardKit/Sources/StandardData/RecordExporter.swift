@@ -2,10 +2,11 @@ import Foundation
 import SwiftData
 import StandardCore
 
-/// Data that does not live in SwiftData: Apple Calendar events, Apple Health values and the
-/// look and layout from the preferences, read live and handed in here.
+/// Data that does not live in SwiftData: Apple Calendar events, Apple Health values, the
+/// look and layout and the planning profile from the preferences, read live and handed in here.
 public struct ExternalData: Sendable {
     /// Apple Calendar occurrences; `id` must be `BridgePayloadBuilder.externalEventID(…)`.
+    /// They must cover the next two weeks for the day planner.
     public var appleEvents: [AgendaEvent]
     public var healthDays: [HealthDaySummary]
     /// nil when Health is not connected (sleep is then omitted, never zero).
@@ -13,14 +14,17 @@ public struct ExternalData: Sendable {
     /// The look and layout and Claude's changes to it; nil leaves the layout record out.
     public var appLayout: AppLayout?
     public var layoutHistory: AppLayoutHistory
+    /// The day-planning preferences; nil leaves the day planner's records out.
+    public var planning: PlanningProfile?
 
     public init(appleEvents: [AgendaEvent] = [], healthDays: [HealthDaySummary] = [], sleepNights: [SleepNight]? = nil,
-                appLayout: AppLayout? = nil, layoutHistory: AppLayoutHistory = AppLayoutHistory()) {
+                appLayout: AppLayout? = nil, layoutHistory: AppLayoutHistory = AppLayoutHistory(), planning: PlanningProfile? = nil) {
         self.appleEvents = appleEvents
         self.healthDays = healthDays
         self.sleepNights = sleepNights
         self.appLayout = appLayout
         self.layoutHistory = layoutHistory
+        self.planning = planning
     }
 
     public static let none = ExternalData()
@@ -64,6 +68,16 @@ public final class RecordExporter {
         if modules.contains(.planner) {
             records += fetch(DailyPlan.self).map {
                 builder.dailyPlan(id: $0.id, day: $0.day, blocks: $0.plannedBlocks, notes: $0.notes, updatedAt: $0.updatedAt)
+            }
+            if let profile = external.planning {
+                // Suggestions only draw on what Claude may read; titles of entries only with calendar access.
+                let days = dayOutlook(from: now, days: BridgePayloadBuilder.dayContextDays, appleEvents: external.appleEvents,
+                                      profile: profile, sources: modules, suggestionDays: BridgePayloadBuilder.suggestionDays, now: now)
+                records += days.map {
+                    builder.dayContext($0.availability, suggestions: $0.suggestions, includeTitles: modules.contains(.calendar),
+                                       activeHours: profile.activeHours, updatedAt: now)
+                }
+                records.append(builder.planningProfile(profile, updatedAt: now))
             }
         }
         if modules.contains(.habits) {
@@ -122,6 +136,29 @@ public final class RecordExporter {
         return records
     }
 
+    /// The day planner's view of `days` days from `start`: entries, free time and suggestions.
+    /// - Parameters:
+    ///   - appleEvents: Apple Calendar events covering the days.
+    ///   - sources: suggestions use tasks, habits and goals only when their module is in here.
+    public func dayOutlook(from start: Date, days: Int, appleEvents: [AgendaEvent], profile: PlanningProfile,
+                           sources: Set<AIModule> = Set(AIModule.allCases), suggestionDays: Int, now: Date = Date()) -> [DayOutlook] {
+        let first = calendar.startOfDay(for: start)
+        let window = DateInterval(start: first, end: DayMath.addDays(max(days, 1), to: first, calendar: calendar))
+        var events: [AgendaEvent] = []
+        for event in fetch(StandardEvent.self) { events += event.occurrences(in: window, calendar: calendar) }
+        events += appleEvents.filter { $0.start < window.end && $0.end >= window.start }
+        let windowStart = window.start, windowEnd = window.end
+        let plans = (try? context.fetch(FetchDescriptor<DailyPlan>(predicate: #Predicate { $0.day >= windowStart && $0.day < windowEnd }))) ?? []
+        let input = DayOutlookInput(
+            events: events,
+            plannedBlocks: plans.flatMap(\.plannedBlocks),
+            tasks: sources.contains(.tasks) ? fetch(TaskItem.self).filter { !$0.isCompleted }.map(\.snapshot) : [],
+            habits: sources.contains(.habits) ? fetch(Habit.self).filter { !$0.isArchived }.map(\.snapshot) : [],
+            goals: sources.contains(.goals) ? fetch(Goal.self).filter { !$0.isArchived }.map(\.snapshot) : [],
+            profile: profile)
+        return DayOutlookBuilder.build(from: first, days: days, input: input, suggestionDays: suggestionDays, now: now, calendar: calendar)
+    }
+
     /// Everything `InsightsCalculator` needs, from the store.
     public func insightsInput(sleepNights: [SleepNight]?) -> InsightsInput {
         InsightsInput(tasks: fetch(TaskItem.self).map(\.snapshot),
@@ -130,6 +167,12 @@ public final class RecordExporter {
                       sleepNights: sleepNights,
                       goals: fetch(Goal.self).filter { !$0.isArchived }.map(\.snapshot),
                       journalDays: fetch(JournalEntry.self).map(\.day))
+    }
+
+    /// The days the day planner shares with Claude (today and the next 13 days).
+    public func plannerWindow(now: Date) -> DateInterval {
+        let today = calendar.startOfDay(for: now)
+        return DateInterval(start: today, end: DayMath.addDays(BridgePayloadBuilder.dayContextDays, to: today, calendar: calendar))
     }
 
     public func eventWindow(now: Date) -> DateInterval {

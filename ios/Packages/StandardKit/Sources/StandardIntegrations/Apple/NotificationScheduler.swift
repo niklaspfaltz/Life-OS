@@ -86,7 +86,7 @@ public final class NotificationScheduler: ReminderScheduling {
         // Daily routines repeat on their own, so they need no re-planning.
         if let minutes = preferences.morningPlanMinutes {
             requests.append(repeating(Prefix.routine + "morning", minutes: minutes,
-                                      content: Self.content(title: "Plan your day", body: "Take a minute to shape today.", link: .module(.planner))))
+                                      content: Self.content(title: "Plan your day", body: "Take a minute to shape today.", link: .dayPlanner)))
         }
         if let minutes = preferences.journalReminderMinutes {
             requests.append(repeating(Prefix.routine + "journal", minutes: minutes,

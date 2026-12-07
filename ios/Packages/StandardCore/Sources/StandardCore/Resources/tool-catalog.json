@@ -1215,6 +1215,130 @@
       }
     },
     {
+      "name": "get_day_context",
+      "module": "planner",
+      "access": "read",
+      "description": "What the user's days look like, refreshed whenever the app opens: for each day what is on, what kind of day it is (workday, school day, time off, public holiday, weekend or open), what each calendar entry means (work, school, time off, appointment or not blocking) and how that was decided (classifiedBy: the user's or Claude's rule, the calendar's name, a keyword, marked free, or standard), busy and free time within the user's active hours, and for today and tomorrow STANDARD's own suggestions. Also the user's planning preferences: rules, own ideas, ideas they are not interested in and ideas they plan often. Titles are included when Calendar is allowed. Shared for today and the next 13 days.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "First day, YYYY-MM-DD in the user's time zone (default today)."
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 14,
+            "description": "Number of days from date (default 1)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_availability_rule",
+      "module": "planner",
+      "access": "update",
+      "description": "Say what certain calendar entries mean for the user's free time, e.g. that titles containing \"Schicht\" are work or that everything in the calendar \"Schulferien\" is time off. It applies to every matching entry, now and later, and replaces an earlier rule for the same title or calendar. Use it when get_day_context shows an entry whose meaning is wrong or only guessed (classifiedBy standard or keyword). The user sees the rule in STANDARD and can remove it; rules the user made cannot be changed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "match": {
+            "type": "string",
+            "enum": [
+              "title",
+              "calendar"
+            ],
+            "description": "title: the entry's title contains value (case and accents do not matter). calendar: the entry is in the calendar named value."
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "work",
+              "school",
+              "vacation",
+              "holiday",
+              "appointment",
+              "flexible"
+            ],
+            "description": "work and school block their time, all-day entries the whole active day; vacation and holiday free the day, so recurring work and school entries on it are ignored; appointment blocks its time; flexible does not block time."
+          }
+        },
+        "required": [
+          "match",
+          "value",
+          "category"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_activity_idea",
+      "module": "planner",
+      "access": "create",
+      "description": "Add an idea STANDARD's day planner can suggest for free time, e.g. a sport the user does or something they want to do more often. It is suggested when it fits the free time, the time of day and the kind of day; the user can plan it, skip it for a day or mark it as not interesting.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 480
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "movement",
+              "outdoors",
+              "mind",
+              "rest",
+              "learning",
+              "creative",
+              "social",
+              "home",
+              "planning"
+            ]
+          },
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "morning",
+                "midday",
+                "afternoon",
+                "evening"
+              ]
+            },
+            "maxItems": 4,
+            "description": "When it fits: morning 05–11, midday 11–14, afternoon 14–18, evening 18–23. Leave out for any time."
+          },
+          "freeDaysOnly": {
+            "type": "boolean",
+            "description": "Only on weekends, public holidays and days off."
+          }
+        },
+        "required": [
+          "title",
+          "minutes",
+          "category"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "get_focus_history",
       "module": "focus",
       "access": "read",
@@ -1816,6 +1940,7 @@
               "enum": [
                 "todayOverview",
                 "agenda",
+                "dayIdeas",
                 "tasks",
                 "habits",
                 "myModules",
@@ -1828,7 +1953,7 @@
               ]
             },
             "minItems": 1,
-            "maxItems": 11,
+            "maxItems": 12,
             "description": "Cards Home shows, in order; cards not listed are hidden. Each card once."
           },
           "tabs": {

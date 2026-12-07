@@ -43,6 +43,7 @@ final class AccessibilityAuditTests: XCTestCase {
             tabBar.buttons[tab].tap()
             audit(app, screen: tab, types: Self.defaultSizeTypes, into: &findings)
         }
+        auditDayPlanner(app, screen: "Day planner", types: Self.defaultSizeTypes, into: &findings)
 
         tabBar.buttons["More"].tap()
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
@@ -85,6 +86,7 @@ final class AccessibilityAuditTests: XCTestCase {
             audit(app, screen: "\(tab), \(largest)", types: Self.largestSizeTypes, into: &findings)
             printScreenshot(app, "\(tab), \(largest)")
         }
+        auditDayPlanner(app, screen: "Day planner, \(largest)", types: Self.largestSizeTypes, into: &findings)
         tabBar.buttons["More"].tap()
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
         audit(app, screen: "More, \(largest)", types: Self.largestSizeTypes, into: &findings)
@@ -102,6 +104,22 @@ final class AccessibilityAuditTests: XCTestCase {
         for finding in findings.failures { print("ACCESSIBILITY (largest text): \(finding)") }
         for finding in findings.underSystemBars { print("ACCESSIBILITY (largest text, under system bars, not failing): \(finding)") }
         XCTAssertTrue(findings.failures.isEmpty, "\(findings.failures.count) issue(s) at the largest text size:\n\(findings.report)")
+    }
+
+    /// The day planner opens by itself in the morning (not in UI tests); here it is opened from
+    /// the planner's toolbar.
+    @MainActor
+    private func auditDayPlanner(_ app: XCUIApplication, screen: String, types: XCUIAccessibilityAuditType,
+                                 into findings: inout AuditFindings) {
+        app.tabBars.firstMatch.buttons["Planner"].tap()
+        let open = app.buttons["Day planner"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5), "The planner has no Day planner button")
+        open.tap()
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "The day planner did not open")
+        audit(app, screen: screen, types: types, into: &findings)
+        printScreenshot(app, screen)
+        done.tap()
     }
 
     @MainActor

@@ -499,6 +499,30 @@ export function getAppLayout(ctx: ReadContext, _args: Args): unknown {
   return record.payload;
 }
 
+// MARK: Day planning
+
+/**
+ * The days the app shared (today and the next 13): what is on and what it means, busy and
+ * free time and STANDARD's suggestions, plus the user's planning preferences.
+ */
+export function getDayContext(ctx: ReadContext, args: Args): unknown {
+  const records = ctx.list(['day_context']);
+  if (records.length === 0) throw new ToolInputError('STANDARD has not shared its day planning yet. Ask the user to open the app once.');
+  const from = args.date === undefined || args.date === null ? dayKey(ctx.now, ctx.timeZone) : requireDay(args.date, 'date');
+  const count = daysOf(args, 1, 14);
+  const to = addDays(from, count - 1);
+  const days = records
+    .filter((r) => r.id >= from && r.id <= to)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map((r) => out(r));
+  const profile = ctx.get('planning_profile', 'current');
+  const result: Payload = { timeZone: ctx.timeZone, from, to, days, profile: profile ? profile.payload : null };
+  if (days.length < count) {
+    result.note = 'STANDARD shares its day planning for today and the next 13 days and refreshes it when the app opens.';
+  }
+  return result;
+}
+
 export const READ_TOOLS: Record<string, (ctx: ReadContext, args: Args) => unknown> = {
   get_calendar_events: getCalendarEvents,
   get_available_time: getAvailableTime,
@@ -520,4 +544,5 @@ export const READ_TOOLS: Record<string, (ctx: ReadContext, args: Args) => unknow
   get_custom_modules: getCustomModules,
   get_custom_entries: getCustomEntries,
   get_app_layout: getAppLayout,
+  get_day_context: getDayContext,
 };

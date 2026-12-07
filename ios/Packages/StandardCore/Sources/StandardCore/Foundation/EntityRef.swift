@@ -27,6 +27,10 @@ public enum EntityKind: String, Codable, CaseIterable, Sendable {
     case periodSummary = "period_summary"
     /// Bridge-only: the app's look and layout (id = "current").
     case appLayout = "app_layout"
+    /// Bridge-only: one day as the day planner sees it (id = day key).
+    case dayContext = "day_context"
+    /// Bridge-only: the user's day-planning preferences (id = "current").
+    case planningProfile = "planning_profile"
 }
 
 /// A stable, CloudKit-friendly reference to any entity: `"<kind>:<uuid>"`.

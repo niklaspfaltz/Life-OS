@@ -17,10 +17,12 @@ public struct AgendaEvent: Identifiable, Hashable, Sendable, Codable {
     /// External events from read-only calendars cannot be edited.
     public var isEditable: Bool
     public var isRecurring: Bool
+    /// The calendar shows the entry as "free" (EventKit availability). nil when unknown.
+    public var showsAsFree: Bool?
 
     public init(id: String, title: String, start: Date, end: Date, isAllDay: Bool = false, location: String? = nil,
                 notes: String? = nil, calendarName: String? = nil, colorHex: String? = nil, source: Source,
-                isEditable: Bool = true, isRecurring: Bool = false) {
+                isEditable: Bool = true, isRecurring: Bool = false, showsAsFree: Bool? = nil) {
         self.id = id
         self.title = title
         self.start = start
@@ -33,6 +35,7 @@ public struct AgendaEvent: Identifiable, Hashable, Sendable, Codable {
         self.source = source
         self.isEditable = isEditable
         self.isRecurring = isRecurring
+        self.showsAsFree = showsAsFree
     }
 
     public var interval: DateInterval { DateInterval(start: start, end: end) }

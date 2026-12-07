@@ -326,13 +326,13 @@ public struct BridgePayloadBuilder: Sendable {
 
     // MARK: Helpers
 
-    private func date(_ value: Date?) -> JSONValue? {
+    func date(_ value: Date?) -> JSONValue? {
         value.map { .string(ISODate.format($0, timeZone: timeZone)) }
     }
 
-    private func strings(_ values: [String]) -> JSONValue { .array(values.map(JSONValue.string)) }
+    func strings(_ values: [String]) -> JSONValue { .array(values.map(JSONValue.string)) }
 
-    private func nonEmpty(_ value: String?) -> JSONValue? {
+    func nonEmpty(_ value: String?) -> JSONValue? {
         guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return .string(value)
     }

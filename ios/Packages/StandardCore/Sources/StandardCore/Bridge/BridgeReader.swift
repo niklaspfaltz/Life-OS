@@ -36,7 +36,7 @@ public struct BridgeReader {
         "get_sleep_summary", "get_activity_summary", "search_journal", "get_journal_entry",
         "search_collection", "get_collection_item", "search_notes", "get_goals", "get_daily_plan",
         "get_focus_history", "get_weekly_summary", "get_monthly_summary", "get_custom_modules", "get_custom_entries",
-        "get_app_layout",
+        "get_app_layout", "get_day_context",
     ]
 
     /// Kinds a read tool needs, so callers can build only those records.
@@ -55,6 +55,7 @@ public struct BridgeReader {
         case "get_weekly_summary", "get_monthly_summary": [.periodSummary]
         case "get_custom_modules", "get_custom_entries": [.customModule, .customEntry]
         case "get_app_layout": [.appLayout]
+        case "get_day_context": [.dayContext, .planningProfile]
         default: []
         }
     }
@@ -82,6 +83,7 @@ public struct BridgeReader {
         case "get_custom_modules": return customModules()
         case "get_custom_entries": return try customEntries(a)
         case "get_app_layout": return try appLayout()
+        case "get_day_context": return try dayContext(a)
         default: throw ReadError("Unknown read tool \(toolName).")
         }
     }
@@ -542,6 +544,30 @@ public struct BridgeReader {
             throw ReadError("STANDARD has not shared its look and layout yet. Ask the user to open the app once.")
         }
         return record.payload
+    }
+
+    // MARK: Day planning
+
+    /// The days the app shared (today and the next 13), with what is on, free time and
+    /// suggestions, and the user's planning preferences.
+    private func dayContext(_ a: Args) throws -> JSONValue {
+        let records = list([.dayContext])
+        guard !records.isEmpty else {
+            throw ReadError("STANDARD has not shared its day planning yet. Ask the user to open the app once.")
+        }
+        let from = a["date"] == nil ? DayMath.dayKey(now, calendar: calendar) : try requireDay(a["date"], "date")
+        let count = daysOf(a, 1, max: 14)
+        guard let start = DayMath.parseDayKey(from, calendar: calendar) else { throw ReadError("date must be a date like 2026-03-01.") }
+        let to = DayMath.dayKey(DayMath.addDays(count - 1, to: start, calendar: calendar), calendar: calendar)
+        let days = records.filter { $0.id >= from && $0.id <= to }.sorted { $0.id < $1.id }.map { out($0) }
+        var result: [String: JSONValue] = [
+            "timeZone": .string(calendar.timeZone.identifier), "from": .string(from), "to": .string(to), "days": .array(days),
+            "profile": get(.planningProfile, BridgePayloadBuilder.planningProfileID)?.payload ?? .null,
+        ]
+        if days.count < count {
+            result["note"] = "STANDARD shares its day planning for today and the next 13 days and refreshes it when the app opens."
+        }
+        return .object(result)
     }
 
     // MARK: Helpers

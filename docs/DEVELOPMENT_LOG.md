@@ -293,3 +293,58 @@
   `LayoutTests` in `STANDARDTests` run the device flow (proposal, approval,
   read back, undo, module off) in the Simulator on CI. Not verified yet: the
   SwiftUI screens beyond compiling, and anything on a device.
+
+### CI blocked by Actions billing
+* Since 5cc477c GitHub has not started the CI jobs: "The job was not started
+  because recent account payments have failed or your spending limit needs to
+  be increased." The repository is private and macOS minutes count 10x, so the
+  included minutes are used up. Nothing in the code causes it. Until it runs
+  again there is no new `.ipa`, and the Simulator tests (`STANDARDTests`, UI
+  smoke test, accessibility audit) of this session are unverified. A re-run of
+  the workflow verifies the commits.
+
+### Day planner
+* What calendar entries mean: `EventClassifier` reads rules first (the user's
+  before Claude's), then public-holiday calendars, then keywords in the title and
+  then in the calendar's name (German and English: Arbeit, Schicht, Schule,
+  Ferien, Urlaub, …). A timed entry the calendar shows as free does not block
+  time. Categories: work, school, time off, public holiday, appointment, doesn't
+  block. On a holiday or during time off, recurring work and school entries are
+  ignored, so the day is free.
+* `AvailabilityCalculator` turns a day into its kind (holiday, time off,
+  weekend, workday, school day, open), busy time and free slots within the
+  active hours (default 07:00–22:00; today's free time starts now).
+* `DaySuggestionEngine` fills free slots with ideas (37 built-in ones such as a
+  run or a walk, plus the user's and Claude's own), overdue, due or important
+  tasks (only when they fit and "Suggest open tasks" is on), habits not done
+  yet and goals. Each suggestion has Plan (becomes a block of the day's plan),
+  Not today and, for ideas, Not interested with undo; turned-down ideas come
+  back in Settings → Planner → Day planner.
+* The day planner opens by itself the first time STANDARD is used in the
+  morning (04:00 until a chosen time, default 12:00; once a day across
+  devices, not over a deep link or onboarding). It is also in the Planner's
+  toolbar, the morning reminder and the new Home card "Ideas for today". Tap
+  the label of an entry to say what entries with that title, or everything in
+  that calendar, mean.
+* Claude: mirror kinds `day_context` (14 days) and `planning_profile`, read
+  with `get_day_context`; `set_availability_rule` and `add_activity_idea` apply
+  without a prompt, never override the user's rules and show as "set by
+  Claude" in Settings. Titles go to Claude only with calendar access; tasks,
+  habits and goals only appear among the suggestions when their module is
+  allowed. A background refresh (`BGAppRefreshTask`, early morning, at the
+  earliest six hours after the last) keeps the shared days current without
+  opening the app, as far as iOS allows.
+* The server's queued answer no longer claims reads already reflect a write
+  when there is no optimistic record (planner writes): it says reads show it
+  after the app's next sync.
+* Verified here: StandardCore 171 tests (classifier, availability, holidays and
+  time off, suggestions, not interested and not today, the outlook, refresh
+  schedule, payloads, policy, read parity of `get_day_context` with the server),
+  backend typecheck and 78 tests (policy, semantic checks, the MCP flow with
+  queued commands and scopes), `check-ios.sh` (type-check of the non-UI code,
+  syntax of all 86 files). Written but not run yet (needs the macOS CI job):
+  `DayPlannerStoreTests` (profile stored and reset, 14 days shared within the
+  permissions, a planned suggestion takes its time, Claude's rules, ideas,
+  refusal, activity log and read-only), and the accessibility audit of the day
+  planner. Not verified: the SwiftUI screens beyond the syntax check, the
+  morning pop-up and the background refresh on a device.

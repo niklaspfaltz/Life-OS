@@ -141,6 +141,14 @@ export function checkSemantics(toolName: string, args: Args): void {
       unique('tabs', 'a module');
       break;
     }
+    case 'set_availability_rule':
+      // Same rules as PlanningProfile.setRule in StandardCore.
+      if (typeof args.value !== 'string' || args.value.trim() === '') throw new ToolInputError('value is required.');
+      break;
+    case 'add_activity_idea':
+      // Same rules as PlanningProfile.addIdea in StandardCore.
+      if (typeof args.title !== 'string' || args.title.trim() === '') throw new ToolInputError('title is required.');
+      break;
     default:
       break;
   }

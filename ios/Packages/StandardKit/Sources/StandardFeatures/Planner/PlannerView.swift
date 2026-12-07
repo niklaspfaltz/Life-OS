@@ -62,6 +62,10 @@ struct PlannerView: View {
                     .disabled(calendar.isDateInToday(day))
             }
             ToolbarItem(placement: .topBarTrailing) {
+                Button { app.showsDayPlanner = true } label: { Image(systemName: "sun.horizon") }
+                    .accessibilityLabel("Day planner")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { planning = true } label: { Image(systemName: "wand.and.stars") }
                     .accessibilityLabel("Plan my day")
             }

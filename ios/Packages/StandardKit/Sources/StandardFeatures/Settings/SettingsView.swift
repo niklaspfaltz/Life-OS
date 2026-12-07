@@ -265,6 +265,13 @@ struct PlannerSettingsView: View {
         @Bindable var preferences = app.preferences
         Form {
             Section {
+                NavigationLink("Day planner") { DayPlannerSettingsView() }
+            } footer: {
+                Text("The morning planner, what calendar entries mean, and the ideas STANDARD suggests for free time.")
+                    .sectionText()
+            }
+
+            Section {
                 MinutesTimePicker(title: "Day starts", minutes: $preferences.planner.dayStartMinutes)
                 MinutesTimePicker(title: "Day ends", minutes: $preferences.planner.dayEndMinutes)
                 if preferences.planner.dayEndMinutes <= preferences.planner.dayStartMinutes {

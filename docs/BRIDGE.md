@@ -93,9 +93,20 @@ The payloads are plain JSON. Dates are ISO 8601 with an offset or `Z`. Day keys 
 | `health_day` | health | `day`, `sleep` { `asleepSeconds`, `inBedSeconds`, `bedtime`, `wakeTime`, `stages` { stage: seconds } }, `steps`, `activeEnergyKcal`, `exerciseMinutes`, `standHours`, `workouts` [{ `activity`, `start`, `durationMinutes`, `energyKcal`? }]. The id is the day key. |
 | `period_summary` | insights | `period` (`week`/`month`), `start` (day key), plus the fields of `PeriodSummary` from `InsightsCalculator`. Ids: `week:2026-06-08`, `month:2026-06`. |
 | `app_layout` | appearance | One record, id `current`: `mode` (`system`/`light`/`dark`), `accent` (preset id), `density` (`comfortable`/`compact`), `homeSections` [the Home cards shown, in order], `hiddenHomeSections`, `tabs` [the three tab-bar modules], `recentChanges` [{ `date`, `summary`, `changes` [string], `undone` }] (newest first, at most 10), `options` (every value `update_app_layout` accepts, with names; accents also with `description`, `light` and `dark` hex). |
+| `day_context` | planner | One record per day for today and the next 13 days; the id is the day key. `date`, `weekday`, `kind` (`holiday`/`vacation`/`weekend`/`workday`/`schoolday`/`open`), `isFreeDay`, `freeBecause`, `activeHours` { `start`, `end` } (`HH:mm`), `entries` [{ `eventId`, `title`, `calendarName`, `start`, `end`, `isAllDay`, `isRecurring`, `category` (`work`/`school`/`vacation`/`holiday`/`appointment`/`flexible`), `classifiedBy` (`userRule`/`claudeRule`/`calendarName`/`keyword`/`markedFree`/`standard`), `blocksTime`, `ignoredBecause`? (`freeDay`: a recurring work or school entry on a holiday or during time off) }], `busy` [{ `start`, `end` }] and `free` [{ `start`, `end`, `minutes` }] within the active hours (free time of today from now on, each slot at least 15 minutes), `freeMinutes`. Today and tomorrow also carry `suggestions` [{ `id`, `kind` (`activity`/`task`/`habit`/`goal`), `refId`, `title`, `start`, `end`, `minutes`, `reason`, `category`? }]. `title`, `calendarName` and `freeBecause` only when the calendar module is allowed; task, habit and goal suggestions only when their module is allowed. |
+| `planning_profile` | planner | One record, id `current`: `activeHours`, `morningPlanner`, `morningPlannerUntil` (`HH:mm`), `suggestTasks`, `rules` [{ `id`, `match` (`title`/`calendar`), `value`, `category`, `origin` (`user`/`claude`) }], `customIdeas` [{ `id`, `title`, `minutes`, `category`, `times`, `freeDaysOnly`, `origin`, `notInterested` }], `notInterested` [{ `id`, `title` }] (ideas the user turned down), `oftenPlanned` [{ `id`, `title`, `count` }] (at most 10), `options` (`categories`, `ideaCategories`, `timesOfDay`). |
 
 Health values are what Apple Health recorded. They are uploaded only after the user
 has explicitly authorised sharing health data with Claude.
+
+The day planner's records are computed on the device from STANDARD's own events,
+Apple Calendar, the daily plans, open tasks, habits, goals and the planning profile.
+The app rebuilds them on every upload: when it opens, after changes, and in a
+background refresh (`BGAppRefreshTask` `standard.daily-refresh`). The app asks iOS to
+run it no earlier than 04:30 the next morning or six hours after the last run,
+whichever comes first. iOS decides when it actually runs, and does not run it while
+the app is force-quit or Background App Refresh is off.
+`get_day_context` tells Claude when the shared days run out instead of guessing.
 
 ## Commands — `GET /v1/bridge/commands`
 
@@ -117,6 +128,12 @@ Returns the open commands, oldest first:
 * For creates, `assignedEntityID` is the id the new entity **must** get. The server has
   already used it for an optimistic mirror record, so Claude can refer to the entity
   straight away.
+* The day planner's writes, `set_availability_rule` and `add_activity_idea`, are
+  `pending` but get no optimistic mirror record: what they change shows only in the
+  days the app computes. The queued answer tells Claude that reads show the change
+  after the app's next sync, instead of claiming they already do. On the device, a rule
+  from Claude never replaces a rule the user made for the same title or calendar; the
+  app rejects such a command and says so.
 
 The app re-checks every command against its own current permissions and validator
 before it applies anything.

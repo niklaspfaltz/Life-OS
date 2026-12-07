@@ -12,11 +12,12 @@ enum RootTab: Hashable {
 }
 
 /// Sheets opened from deep links (widgets, notifications, App Intents).
-enum RootSheet: Identifiable {
+enum RootSheet: Identifiable, Equatable {
     case newTask
     case task(UUID)
     case newJournalEntry
     case claudeRequests
+    case dayPlanner
 
     var id: String {
         switch self {
@@ -24,6 +25,7 @@ enum RootSheet: Identifiable {
         case .task(let id): "task-\(id)"
         case .newJournalEntry: "newJournal"
         case .claudeRequests: "claudeRequests"
+        case .dayPlanner: "dayPlanner"
         }
     }
 }
@@ -60,13 +62,19 @@ public struct RootView: View {
         .preferredColorScheme(app.preferences.appearance.colorScheme)
         .environment(\.standardDensity, app.preferences.density)
         .onChange(of: app.preferences.accent, initial: true) { _, accent in StandardTheme.shared.accent = accent }
-        .sheet(item: $sheet) { sheet in
+        .sheet(item: $sheet, onDismiss: { app.showsDayPlanner = false }) { sheet in
             switch sheet {
             case .newTask: TaskEditor(task: nil)
             case .task(let id): TaskEditor(task: app.store.tasks.task(id: id))
             case .newJournalEntry: JournalEditor(entry: nil, day: Date())
             case .claudeRequests: NavigationStack { ClaudeRequestsView() }
+            case .dayPlanner: DayPlannerView()
             }
+        }
+        // The day planner (in the morning by itself, or from Home). It never covers another sheet.
+        .onChange(of: app.showsDayPlanner, initial: true) { _, shows in
+            guard shows else { return }
+            if sheet == nil { sheet = .dayPlanner } else if sheet != .dayPlanner { app.showsDayPlanner = false }
         }
         .fullScreenCover(isPresented: Binding(get: { !app.preferences.onboardingCompleted }, set: { _ in })) {
             OnboardingView()
@@ -98,6 +106,7 @@ public struct RootView: View {
         case .habit: show(.habits, primary: primary)
         case .collectionItem: show(.collector, primary: primary)
         case .claudeRequests: sheet = .claudeRequests
+        case .dayPlanner: sheet = .dayPlanner
         }
     }
 

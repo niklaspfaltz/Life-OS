@@ -36,6 +36,12 @@ public final class AppModel {
     /// Bumped when Apple Calendar or Reminders changed outside STANDARD, so screens that show
     /// them reload.
     public private(set) var externalChangeCount = 0
+    /// Today and tomorrow as the day planner sees them: entries, free time and suggestions.
+    public private(set) var dayOutlook: [DayOutlook] = []
+    /// The day planner is open (it opens by itself the first time the app is used in the morning).
+    public var showsDayPlanner = false
+    /// UI tests turn the morning planner off: a sheet that depends on the time of day would make them flaky.
+    @ObservationIgnored public var opensMorningPlanner = true
 
     @ObservationIgnored private var snapshotTask: Task<Void, Never>?
     @ObservationIgnored private var started = false
@@ -75,6 +81,7 @@ public final class AppModel {
         focus = FocusController(store: store, shared: shared, reminders: reminders, activity: liveActivity, widgets: widgets,
                                 preferences: preferences)
         preferences.onLayoutChange = { [weak self] in self?.layoutDidChange() }
+        preferences.onPlanningChange = { [weak self] in self?.planningDidChange() }
     }
 
     /// Runs once after launch.
@@ -96,12 +103,22 @@ public final class AppModel {
     public func becameActive() {
         applyWidgetActions()
         focus.reload()
+        openMorningPlannerIfDue()
         refreshSnapshot()
         account.refresh()
         Task {
             await bridge.sync()
             await bridge.refreshStatus()
         }
+    }
+
+    /// Background app refresh (usually early in the morning): Claude's copy of the day, the
+    /// calendar and the rest is brought up to date before the user opens the app, and the
+    /// widgets show the new day.
+    public func backgroundRefresh() async {
+        start()
+        await writeSnapshot()
+        await bridge.syncAfterPush()
     }
 
     /// A background push said Claude commands are waiting (the app may have been launched for it).
@@ -128,10 +145,59 @@ public final class AppModel {
         if let link = DeepLink(url: url) { pendingDeepLink = link }
     }
 
-    /// Notification and calendar preferences changed.
+    /// Notification and calendar preferences changed (hidden calendars change what Claude sees too).
     public func preferencesDidChange() {
         rescheduleReminders()
         refreshSnapshot()
+        bridge.markDirty()
+    }
+
+    // MARK: Day planner
+
+    /// Works out today's and tomorrow's outlook again from the data at hand (Apple Calendar is
+    /// not read again here; that happens with the widget snapshot).
+    public func refreshDayOutlook(now: Date = Date()) {
+        dayOutlook = store.exporter.dayOutlook(from: now, days: 2, appleEvents: todayAppleEvents, profile: preferences.planning,
+                                               suggestionDays: 2, now: now)
+    }
+
+    /// Opens the day planner the first time the app becomes active in the morning (from 4:00
+    /// until the time set in Settings → Planner), once per day across the user's devices.
+    public func openMorningPlannerIfDue(now: Date = Date()) {
+        let profile = preferences.planning
+        guard opensMorningPlanner, profile.morningPlanner, preferences.onboardingCompleted, pendingDeepLink == nil else { return }
+        let calendar = store.planner.calendar
+        let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+        let day = DayMath.dayKey(now, calendar: calendar)
+        guard minutes >= 4 * 60, minutes < profile.morningPlannerUntil, preferences.morningPlannerShownDay != day else { return }
+        preferences.morningPlannerShownDay = day
+        refreshDayOutlook(now: now)
+        showsDayPlanner = true
+    }
+
+    /// Adds a suggestion to the day's plan; ideas planned often come up more often.
+    public func plan(_ suggestion: DaySuggestion) throws {
+        try store.planner.addBlock(DayOutlookBuilder.block(for: suggestion), on: suggestion.interval.start)
+        if suggestion.kind == .activity { preferences.updatePlanning { $0.notePlanned(suggestion.refID) } }
+        refreshDayOutlook()
+    }
+
+    /// Hides a suggestion for the rest of its day.
+    public func skipForToday(_ suggestion: DaySuggestion) {
+        let day = DayMath.dayKey(suggestion.interval.start, calendar: store.planner.calendar)
+        preferences.updatePlanning { $0.skip(suggestion.id, on: day) }
+    }
+
+    /// Never suggests this idea again (Settings → Planner can bring it back).
+    public func markNotInterested(_ suggestion: DaySuggestion) {
+        guard suggestion.canMarkNotInterested else { return }
+        preferences.updatePlanning { $0.markNotInterested(suggestion.refID) }
+    }
+
+    /// The planning profile changed (here, by Claude or on another device).
+    private func planningDidChange() {
+        refreshDayOutlook()
+        bridge.markDirty()
     }
 
     /// The look and layout changed (in Settings, by an approved Claude change, an undo, or on
@@ -222,6 +288,7 @@ public final class AppModel {
         let data = await externalData.load(eventWindow: window, includeHealth: true, healthDays: 8)
         todayAppleEvents = data.appleEvents
         recentSleep = data.sleepNights
+        refreshDayOutlook(now: now)
         let snapshot = store.snapshots.build(displayName: preferences.displayName, appleEvents: data.appleEvents,
                                              sleepNights: data.sleepNights, focus: focus.state, accent: preferences.accent, now: now)
         shared.saveSnapshot(snapshot)

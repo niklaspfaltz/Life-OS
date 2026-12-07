@@ -132,6 +132,8 @@ public enum DeepLink: Hashable, Sendable {
     case habit(UUID)
     case collectionItem(UUID)
     case claudeRequests
+    /// The day planner sheet (the morning reminder opens it).
+    case dayPlanner
 
     public init?(url: URL) {
         guard url.scheme == "standard", let host = url.host() else { return nil }
@@ -145,6 +147,7 @@ public enum DeepLink: Hashable, Sendable {
         case ("habits", let id?): guard let uuid = UUID(uuidString: id) else { return nil }; self = .habit(uuid)
         case ("collector", let id?): guard let uuid = UUID(uuidString: id) else { return nil }; self = .collectionItem(uuid)
         case ("claude", "requests"): self = .claudeRequests
+        case ("planner", "day"): self = .dayPlanner
         case (let name, nil):
             guard let module = AppModule(rawValue: name) else { return nil }
             self = .module(module)
@@ -163,6 +166,7 @@ public enum DeepLink: Hashable, Sendable {
         case .habit(let id): text = "standard://habits/\(id.uuidString)"
         case .collectionItem(let id): text = "standard://collector/\(id.uuidString)"
         case .claudeRequests: text = "standard://claude/requests"
+        case .dayPlanner: text = "standard://planner/day"
         }
         return URL(string: text)!
     }

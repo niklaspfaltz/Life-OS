@@ -4,6 +4,8 @@ import Foundation
 public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifiable {
     case todayOverview
     case agenda
+    /// The day planner's suggestions for free time today.
+    case dayIdeas
     case tasks
     case habits
     case myModules
@@ -20,6 +22,7 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
         switch self {
         case .todayOverview: "Today"
         case .agenda: "Agenda"
+        case .dayIdeas: "Ideas for today"
         case .tasks: "Tasks"
         case .habits: "Habits"
         case .myModules: "My modules"
@@ -38,11 +41,12 @@ public struct DashboardLayout: Codable, Hashable, Sendable {
     public private(set) var order: [DashboardSection]
     public private(set) var hidden: Set<DashboardSection>
 
-    public static let `default` = DashboardLayout(
-        order: [.todayOverview, .quickActions, .agenda, .tasks, .habits, .myModules, .dailyProgress, .sleep, .focus, .goals,
-                .journalPrompt],
-        hidden: []
-    )
+    static let defaultOrder: [DashboardSection] = [
+        .todayOverview, .quickActions, .agenda, .dayIdeas, .tasks, .habits, .myModules, .dailyProgress, .sleep, .focus, .goals,
+        .journalPrompt,
+    ]
+
+    public static let `default` = DashboardLayout(order: defaultOrder, hidden: [])
 
     public init(order: [DashboardSection], hidden: Set<DashboardSection>) {
         self.order = order
@@ -69,13 +73,21 @@ public struct DashboardLayout: Codable, Hashable, Sendable {
 
     public mutating func reset() { self = .default }
 
-    /// Ensures every known section appears exactly once (new sections added by app updates
-    /// are appended; duplicates removed).
+    /// Ensures every known section appears exactly once (duplicates removed). Sections added by
+    /// an app update go right after the card they follow by default, or last.
     mutating func normalize() {
         var seen = Set<DashboardSection>()
         order = order.filter { seen.insert($0).inserted }
         for section in DashboardSection.allCases where !seen.contains(section) {
-            order.append(section)
+            let defaults = Self.defaultOrder
+            if let index = defaults.firstIndex(of: section),
+               let previous = defaults[..<index].last(where: { seen.contains($0) }),
+               let position = order.firstIndex(of: previous) {
+                order.insert(section, at: position + 1)
+            } else {
+                order.append(section)
+            }
+            seen.insert(section)
         }
     }
 

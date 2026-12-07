@@ -99,6 +99,27 @@ struct HomeView: View {
         case .dailyProgress: progress(now: now, calendar: calendar)
         case .quickActions: quickActions
         case .journalPrompt: journalPrompt(now: now, calendar: calendar)
+        case .dayIdeas: dayIdeas(now: now, calendar: calendar)
+        }
+    }
+
+    /// What could fill today's free time, with the kind of day; the day planner shows more.
+    private func dayIdeas(now: Date, calendar: Calendar) -> some View {
+        let today = app.dayOutlook.first { calendar.isDate($0.availability.day, inSameDayAs: now) }
+        let items = Array((today?.suggestions ?? []).filter { $0.interval.end > now }.prefix(3))
+        return VStack(alignment: .leading, spacing: StandardSpacing.s) {
+            SectionHeader("Ideas for today", actionTitle: "Plan day") { app.showsDayPlanner = true }
+            StandardCard(padding: StandardSpacing.s) {
+                VStack(alignment: .leading, spacing: StandardSpacing.xs) {
+                    if let today { DayKindLine(availability: today.availability).padding(.horizontal, StandardSpacing.xxs) }
+                    if items.isEmpty {
+                        Text(today == nil ? "Looking at your day…" : "Nothing to suggest right now.")
+                            .font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary).padding(StandardSpacing.xxs)
+                    } else {
+                        DaySuggestionList(suggestions: items)
+                    }
+                }
+            }
         }
     }
 

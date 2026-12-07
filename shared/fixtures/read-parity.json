@@ -732,6 +732,187 @@
      ]
     }
    }
+  },
+  {
+   "module": "planner",
+   "kind": "day_context",
+   "id": "2026-06-09",
+   "updatedAt": "2026-06-10T06:00:00Z",
+   "payload": {
+    "date": "2026-06-09",
+    "weekday": "Tuesday",
+    "kind": "open",
+    "isFreeDay": false,
+    "activeHours": {
+     "start": "07:00",
+     "end": "22:00"
+    },
+    "entries": [],
+    "busy": [],
+    "free": [
+     {
+      "start": "2026-06-09T07:00:00+02:00",
+      "end": "2026-06-09T22:00:00+02:00",
+      "minutes": 900
+     }
+    ],
+    "freeMinutes": 900
+   }
+  },
+  {
+   "module": "planner",
+   "kind": "day_context",
+   "id": "2026-06-10",
+   "updatedAt": "2026-06-10T06:00:00Z",
+   "payload": {
+    "date": "2026-06-10",
+    "weekday": "Wednesday",
+    "kind": "workday",
+    "isFreeDay": false,
+    "activeHours": {
+     "start": "07:00",
+     "end": "22:00"
+    },
+    "entries": [
+     {
+      "eventId": "ek-0001",
+      "title": "Arbeit",
+      "start": "2026-06-10T09:00:00+02:00",
+      "end": "2026-06-10T17:00:00+02:00",
+      "isAllDay": false,
+      "isRecurring": true,
+      "category": "work",
+      "classifiedBy": "keyword",
+      "blocksTime": true
+     }
+    ],
+    "busy": [
+     {
+      "start": "2026-06-10T09:00:00+02:00",
+      "end": "2026-06-10T17:00:00+02:00"
+     }
+    ],
+    "free": [
+     {
+      "start": "2026-06-10T07:00:00+02:00",
+      "end": "2026-06-10T09:00:00+02:00",
+      "minutes": 120
+     },
+     {
+      "start": "2026-06-10T17:00:00+02:00",
+      "end": "2026-06-10T22:00:00+02:00",
+      "minutes": 300
+     }
+    ],
+    "freeMinutes": 420,
+    "suggestions": [
+     {
+      "id": "activity:run",
+      "kind": "activity",
+      "refId": "run",
+      "title": "Go for a run",
+      "start": "2026-06-10T07:00:00+02:00",
+      "end": "2026-06-10T07:30:00+02:00",
+      "minutes": 30,
+      "reason": "Free until 09:00",
+      "category": "movement"
+     }
+    ]
+   }
+  },
+  {
+   "module": "planner",
+   "kind": "day_context",
+   "id": "2026-06-11",
+   "updatedAt": "2026-06-10T06:00:00Z",
+   "payload": {
+    "date": "2026-06-11",
+    "weekday": "Thursday",
+    "kind": "holiday",
+    "isFreeDay": true,
+    "activeHours": {
+     "start": "07:00",
+     "end": "22:00"
+    },
+    "entries": [
+     {
+      "eventId": "ek-0002",
+      "title": "Fronleichnam",
+      "calendarName": "Feiertage",
+      "start": "2026-06-11T00:00:00+02:00",
+      "end": "2026-06-12T00:00:00+02:00",
+      "isAllDay": true,
+      "isRecurring": false,
+      "category": "holiday",
+      "classifiedBy": "calendarName",
+      "blocksTime": false
+     },
+     {
+      "eventId": "ek-0003",
+      "title": "Arbeit",
+      "start": "2026-06-11T09:00:00+02:00",
+      "end": "2026-06-11T17:00:00+02:00",
+      "isAllDay": false,
+      "isRecurring": true,
+      "category": "work",
+      "classifiedBy": "keyword",
+      "blocksTime": false,
+      "ignoredBecause": "freeDay"
+     }
+    ],
+    "busy": [],
+    "free": [
+     {
+      "start": "2026-06-11T07:00:00+02:00",
+      "end": "2026-06-11T22:00:00+02:00",
+      "minutes": 900
+     }
+    ],
+    "freeMinutes": 900,
+    "suggestions": []
+   }
+  },
+  {
+   "module": "planner",
+   "kind": "planning_profile",
+   "id": "current",
+   "updatedAt": "2026-06-10T06:00:00Z",
+   "payload": {
+    "activeHours": {
+     "start": "07:00",
+     "end": "22:00"
+    },
+    "morningPlanner": true,
+    "morningPlannerUntil": "12:00",
+    "suggestTasks": true,
+    "rules": [
+     {
+      "id": "6F9619FF-8B86-D011-B42D-00C04FC964FF",
+      "match": "title",
+      "value": "Schicht",
+      "category": "work",
+      "origin": "user"
+     }
+    ],
+    "customIdeas": [],
+    "notInterested": [
+     {
+      "id": "yoga",
+      "title": "Yoga"
+     }
+    ],
+    "oftenPlanned": [],
+    "options": {
+     "categories": [
+      "work",
+      "school",
+      "vacation",
+      "holiday",
+      "appointment",
+      "flexible"
+     ]
+    }
+   }
   }
  ],
  "calls": [
@@ -2126,6 +2307,475 @@
       }
      ]
     }
+   }
+  },
+  {
+   "tool": "get_day_context",
+   "arguments": {},
+   "expected": {
+    "timeZone": "Europe/Berlin",
+    "from": "2026-06-10",
+    "to": "2026-06-10",
+    "days": [
+     {
+      "id": "2026-06-10",
+      "date": "2026-06-10",
+      "weekday": "Wednesday",
+      "kind": "workday",
+      "isFreeDay": false,
+      "activeHours": {
+       "start": "07:00",
+       "end": "22:00"
+      },
+      "entries": [
+       {
+        "eventId": "ek-0001",
+        "title": "Arbeit",
+        "start": "2026-06-10T09:00:00+02:00",
+        "end": "2026-06-10T17:00:00+02:00",
+        "isAllDay": false,
+        "isRecurring": true,
+        "category": "work",
+        "classifiedBy": "keyword",
+        "blocksTime": true
+       }
+      ],
+      "busy": [
+       {
+        "start": "2026-06-10T09:00:00+02:00",
+        "end": "2026-06-10T17:00:00+02:00"
+       }
+      ],
+      "free": [
+       {
+        "start": "2026-06-10T07:00:00+02:00",
+        "end": "2026-06-10T09:00:00+02:00",
+        "minutes": 120
+       },
+       {
+        "start": "2026-06-10T17:00:00+02:00",
+        "end": "2026-06-10T22:00:00+02:00",
+        "minutes": 300
+       }
+      ],
+      "freeMinutes": 420,
+      "suggestions": [
+       {
+        "id": "activity:run",
+        "kind": "activity",
+        "refId": "run",
+        "title": "Go for a run",
+        "start": "2026-06-10T07:00:00+02:00",
+        "end": "2026-06-10T07:30:00+02:00",
+        "minutes": 30,
+        "reason": "Free until 09:00",
+        "category": "movement"
+       }
+      ]
+     }
+    ],
+    "profile": {
+     "activeHours": {
+      "start": "07:00",
+      "end": "22:00"
+     },
+     "morningPlanner": true,
+     "morningPlannerUntil": "12:00",
+     "suggestTasks": true,
+     "rules": [
+      {
+       "id": "6F9619FF-8B86-D011-B42D-00C04FC964FF",
+       "match": "title",
+       "value": "Schicht",
+       "category": "work",
+       "origin": "user"
+      }
+     ],
+     "customIdeas": [],
+     "notInterested": [
+      {
+       "id": "yoga",
+       "title": "Yoga"
+      }
+     ],
+     "oftenPlanned": [],
+     "options": {
+      "categories": [
+       "work",
+       "school",
+       "vacation",
+       "holiday",
+       "appointment",
+       "flexible"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_day_context",
+   "arguments": {
+    "date": "2026-06-10",
+    "days": 2
+   },
+   "expected": {
+    "timeZone": "Europe/Berlin",
+    "from": "2026-06-10",
+    "to": "2026-06-11",
+    "days": [
+     {
+      "id": "2026-06-10",
+      "date": "2026-06-10",
+      "weekday": "Wednesday",
+      "kind": "workday",
+      "isFreeDay": false,
+      "activeHours": {
+       "start": "07:00",
+       "end": "22:00"
+      },
+      "entries": [
+       {
+        "eventId": "ek-0001",
+        "title": "Arbeit",
+        "start": "2026-06-10T09:00:00+02:00",
+        "end": "2026-06-10T17:00:00+02:00",
+        "isAllDay": false,
+        "isRecurring": true,
+        "category": "work",
+        "classifiedBy": "keyword",
+        "blocksTime": true
+       }
+      ],
+      "busy": [
+       {
+        "start": "2026-06-10T09:00:00+02:00",
+        "end": "2026-06-10T17:00:00+02:00"
+       }
+      ],
+      "free": [
+       {
+        "start": "2026-06-10T07:00:00+02:00",
+        "end": "2026-06-10T09:00:00+02:00",
+        "minutes": 120
+       },
+       {
+        "start": "2026-06-10T17:00:00+02:00",
+        "end": "2026-06-10T22:00:00+02:00",
+        "minutes": 300
+       }
+      ],
+      "freeMinutes": 420,
+      "suggestions": [
+       {
+        "id": "activity:run",
+        "kind": "activity",
+        "refId": "run",
+        "title": "Go for a run",
+        "start": "2026-06-10T07:00:00+02:00",
+        "end": "2026-06-10T07:30:00+02:00",
+        "minutes": 30,
+        "reason": "Free until 09:00",
+        "category": "movement"
+       }
+      ]
+     },
+     {
+      "id": "2026-06-11",
+      "date": "2026-06-11",
+      "weekday": "Thursday",
+      "kind": "holiday",
+      "isFreeDay": true,
+      "activeHours": {
+       "start": "07:00",
+       "end": "22:00"
+      },
+      "entries": [
+       {
+        "eventId": "ek-0002",
+        "title": "Fronleichnam",
+        "calendarName": "Feiertage",
+        "start": "2026-06-11T00:00:00+02:00",
+        "end": "2026-06-12T00:00:00+02:00",
+        "isAllDay": true,
+        "isRecurring": false,
+        "category": "holiday",
+        "classifiedBy": "calendarName",
+        "blocksTime": false
+       },
+       {
+        "eventId": "ek-0003",
+        "title": "Arbeit",
+        "start": "2026-06-11T09:00:00+02:00",
+        "end": "2026-06-11T17:00:00+02:00",
+        "isAllDay": false,
+        "isRecurring": true,
+        "category": "work",
+        "classifiedBy": "keyword",
+        "blocksTime": false,
+        "ignoredBecause": "freeDay"
+       }
+      ],
+      "busy": [],
+      "free": [
+       {
+        "start": "2026-06-11T07:00:00+02:00",
+        "end": "2026-06-11T22:00:00+02:00",
+        "minutes": 900
+       }
+      ],
+      "freeMinutes": 900,
+      "suggestions": []
+     }
+    ],
+    "profile": {
+     "activeHours": {
+      "start": "07:00",
+      "end": "22:00"
+     },
+     "morningPlanner": true,
+     "morningPlannerUntil": "12:00",
+     "suggestTasks": true,
+     "rules": [
+      {
+       "id": "6F9619FF-8B86-D011-B42D-00C04FC964FF",
+       "match": "title",
+       "value": "Schicht",
+       "category": "work",
+       "origin": "user"
+      }
+     ],
+     "customIdeas": [],
+     "notInterested": [
+      {
+       "id": "yoga",
+       "title": "Yoga"
+      }
+     ],
+     "oftenPlanned": [],
+     "options": {
+      "categories": [
+       "work",
+       "school",
+       "vacation",
+       "holiday",
+       "appointment",
+       "flexible"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_day_context",
+   "arguments": {
+    "date": "2026-06-11",
+    "days": 5
+   },
+   "expected": {
+    "timeZone": "Europe/Berlin",
+    "from": "2026-06-11",
+    "to": "2026-06-15",
+    "days": [
+     {
+      "id": "2026-06-11",
+      "date": "2026-06-11",
+      "weekday": "Thursday",
+      "kind": "holiday",
+      "isFreeDay": true,
+      "activeHours": {
+       "start": "07:00",
+       "end": "22:00"
+      },
+      "entries": [
+       {
+        "eventId": "ek-0002",
+        "title": "Fronleichnam",
+        "calendarName": "Feiertage",
+        "start": "2026-06-11T00:00:00+02:00",
+        "end": "2026-06-12T00:00:00+02:00",
+        "isAllDay": true,
+        "isRecurring": false,
+        "category": "holiday",
+        "classifiedBy": "calendarName",
+        "blocksTime": false
+       },
+       {
+        "eventId": "ek-0003",
+        "title": "Arbeit",
+        "start": "2026-06-11T09:00:00+02:00",
+        "end": "2026-06-11T17:00:00+02:00",
+        "isAllDay": false,
+        "isRecurring": true,
+        "category": "work",
+        "classifiedBy": "keyword",
+        "blocksTime": false,
+        "ignoredBecause": "freeDay"
+       }
+      ],
+      "busy": [],
+      "free": [
+       {
+        "start": "2026-06-11T07:00:00+02:00",
+        "end": "2026-06-11T22:00:00+02:00",
+        "minutes": 900
+       }
+      ],
+      "freeMinutes": 900,
+      "suggestions": []
+     }
+    ],
+    "profile": {
+     "activeHours": {
+      "start": "07:00",
+      "end": "22:00"
+     },
+     "morningPlanner": true,
+     "morningPlannerUntil": "12:00",
+     "suggestTasks": true,
+     "rules": [
+      {
+       "id": "6F9619FF-8B86-D011-B42D-00C04FC964FF",
+       "match": "title",
+       "value": "Schicht",
+       "category": "work",
+       "origin": "user"
+      }
+     ],
+     "customIdeas": [],
+     "notInterested": [
+      {
+       "id": "yoga",
+       "title": "Yoga"
+      }
+     ],
+     "oftenPlanned": [],
+     "options": {
+      "categories": [
+       "work",
+       "school",
+       "vacation",
+       "holiday",
+       "appointment",
+       "flexible"
+      ]
+     }
+    },
+    "note": "STANDARD shares its day planning for today and the next 13 days and refreshes it when the app opens."
+   }
+  },
+  {
+   "tool": "get_day_context",
+   "arguments": {
+    "date": null,
+    "days": 0
+   },
+   "expected": {
+    "timeZone": "Europe/Berlin",
+    "from": "2026-06-10",
+    "to": "2026-06-10",
+    "days": [
+     {
+      "id": "2026-06-10",
+      "date": "2026-06-10",
+      "weekday": "Wednesday",
+      "kind": "workday",
+      "isFreeDay": false,
+      "activeHours": {
+       "start": "07:00",
+       "end": "22:00"
+      },
+      "entries": [
+       {
+        "eventId": "ek-0001",
+        "title": "Arbeit",
+        "start": "2026-06-10T09:00:00+02:00",
+        "end": "2026-06-10T17:00:00+02:00",
+        "isAllDay": false,
+        "isRecurring": true,
+        "category": "work",
+        "classifiedBy": "keyword",
+        "blocksTime": true
+       }
+      ],
+      "busy": [
+       {
+        "start": "2026-06-10T09:00:00+02:00",
+        "end": "2026-06-10T17:00:00+02:00"
+       }
+      ],
+      "free": [
+       {
+        "start": "2026-06-10T07:00:00+02:00",
+        "end": "2026-06-10T09:00:00+02:00",
+        "minutes": 120
+       },
+       {
+        "start": "2026-06-10T17:00:00+02:00",
+        "end": "2026-06-10T22:00:00+02:00",
+        "minutes": 300
+       }
+      ],
+      "freeMinutes": 420,
+      "suggestions": [
+       {
+        "id": "activity:run",
+        "kind": "activity",
+        "refId": "run",
+        "title": "Go for a run",
+        "start": "2026-06-10T07:00:00+02:00",
+        "end": "2026-06-10T07:30:00+02:00",
+        "minutes": 30,
+        "reason": "Free until 09:00",
+        "category": "movement"
+       }
+      ]
+     }
+    ],
+    "profile": {
+     "activeHours": {
+      "start": "07:00",
+      "end": "22:00"
+     },
+     "morningPlanner": true,
+     "morningPlannerUntil": "12:00",
+     "suggestTasks": true,
+     "rules": [
+      {
+       "id": "6F9619FF-8B86-D011-B42D-00C04FC964FF",
+       "match": "title",
+       "value": "Schicht",
+       "category": "work",
+       "origin": "user"
+      }
+     ],
+     "customIdeas": [],
+     "notInterested": [
+      {
+       "id": "yoga",
+       "title": "Yoga"
+      }
+     ],
+     "oftenPlanned": [],
+     "options": {
+      "categories": [
+       "work",
+       "school",
+       "vacation",
+       "holiday",
+       "appointment",
+       "flexible"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_day_context",
+   "arguments": {
+    "date": "2026-6-11"
+   },
+   "expected": {
+    "error": "date must be a date like 2026-03-01."
    }
   }
  ]

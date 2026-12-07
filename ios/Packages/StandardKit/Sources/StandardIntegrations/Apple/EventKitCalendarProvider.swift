@@ -129,7 +129,18 @@ public final class EventKitCalendarProvider: CalendarProviding, AppleRemindersPr
         return AgendaEvent(id: id, title: event.title ?? "Untitled", start: event.startDate, end: event.endDate,
                            isAllDay: event.isAllDay, location: event.location, notes: event.notes,
                            calendarName: event.calendar?.title, colorHex: Self.hex(event.calendar?.cgColor), source: .apple,
-                           isEditable: event.calendar?.allowsContentModifications ?? false, isRecurring: event.hasRecurrenceRules)
+                           isEditable: event.calendar?.allowsContentModifications ?? false, isRecurring: event.hasRecurrenceRules,
+                           showsAsFree: Self.showsAsFree(event.availability))
+    }
+
+    /// nil when the calendar does not record availability (then the title and calendar decide).
+    private static func showsAsFree(_ availability: EKEventAvailability) -> Bool? {
+        switch availability {
+        case .free: true
+        case .busy, .unavailable, .tentative: false
+        case .notSupported: nil
+        @unknown default: nil
+        }
     }
 
     private func occurrence(_ ref: (identifier: String, occurrence: Date)) -> EKEvent? {
