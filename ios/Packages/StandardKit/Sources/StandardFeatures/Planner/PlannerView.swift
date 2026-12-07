@@ -240,6 +240,9 @@ struct DayTimeline: View {
                                     .lineLimit(1)
                                     .frame(width: gutter - StandardSpacing.xs, alignment: .trailing)
                                     .padding(.top, 3)
+                                    // A visual scale: each event and block reads its own times, and
+                                    // 24 hour stops would bury them for VoiceOver.
+                                    .accessibilityHidden(true)
                                 Rectangle().fill(StandardColor.separator).frame(height: 1)
                             }
                             .frame(height: hourHeight, alignment: .top)

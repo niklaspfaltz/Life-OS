@@ -320,9 +320,8 @@ public struct InfoRow: View {
                 .multilineTextAlignment(stacked ? .leading : .trailing)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-        .accessibilityValue(value)
+        // No accessibility element of its own: inside a NavigationLink the link reads both texts,
+        // and a nested element there is one the accessibility audit cannot locate.
     }
 }
 

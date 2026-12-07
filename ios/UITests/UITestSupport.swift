@@ -31,6 +31,13 @@ extension XCTestCase {
         if let name { capture(app, name) }
     }
 
+    /// Scrolls until the element is on screen: rows of a lazy list exist only once scrolled to.
+    @MainActor
+    func reveal(_ app: XCUIApplication, _ element: XCUIElement) {
+        for _ in 0..<6 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeDown() }
+    }
+
     @MainActor
     func goBack(_ app: XCUIApplication, to title: String) {
         app.navigationBars.buttons.element(boundBy: 0).tap()

@@ -41,6 +41,7 @@ final class AccessibilityAuditTests: XCTestCase {
         for module in Self.moreModules {
             open(app, app.buttons[module].firstMatch, expecting: module)
             audit(app, screen: module, into: &findings)
+            if module == "Insights" { diagnoseAfterScrolling(app, screen: module, into: &findings) }
             goBack(app, to: "More")
         }
 
@@ -51,7 +52,7 @@ final class AccessibilityAuditTests: XCTestCase {
         add(attachment)
         for finding in findings.failures { print("ACCESSIBILITY: \(finding)") }
         for finding in findings.underSystemBars { print("ACCESSIBILITY (under system bars, not failing): \(finding)") }
-        for note in findings.notes { print("ACCESSIBILITY (zones): \(note)") }
+        for note in findings.notes { print("ACCESSIBILITY (notes): \(note)") }
         XCTAssertTrue(findings.failures.isEmpty, "\(findings.failures.count) accessibility issue(s):\n\(report)")
     }
 
@@ -80,16 +81,37 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
         audit(app, screen: "More, \(largest)", types: .textClipped, into: &findings)
         printScreenshot(app, "More, \(largest)")
-        for module in ["Insights", "Settings"] {
-            open(app, app.buttons[module].firstMatch, expecting: module)
+        for module in Self.moreModules {
+            let row = app.buttons[module].firstMatch
+            reveal(app, row)
+            open(app, row, expecting: module)
             audit(app, screen: "\(module), \(largest)", types: .textClipped, into: &findings)
             printScreenshot(app, "\(module), \(largest)")
             goBack(app, to: "More")
         }
 
-        for finding in findings.failures { print("ACCESSIBILITY: \(finding)") }
-        for finding in findings.underSystemBars { print("ACCESSIBILITY (under system bars, not failing): \(finding)") }
+        for finding in findings.failures { print("ACCESSIBILITY (largest text): \(finding)") }
+        for finding in findings.underSystemBars { print("ACCESSIBILITY (largest text, under system bars, not failing): \(finding)") }
         XCTAssertTrue(findings.failures.isEmpty, "\(findings.failures.count) issue(s) at the largest text size:\n\(findings.report)")
+    }
+
+    /// Diagnostic only: audits the screen's text checks again after scrolling, to tell findings
+    /// that follow the content from findings that depend on where it sits on screen.
+    @MainActor
+    private func diagnoseAfterScrolling(_ app: XCUIApplication, screen: String, into findings: inout AuditFindings) {
+        app.swipeUp()
+        var failures: [String] = []
+        var underBars: [String] = []
+        do {
+            try runAudit(app, screen: "\(screen), scrolled", bars: systemBarFrames(app), types: [.textClipped, .dynamicType],
+                         failures: &failures, underBars: &underBars)
+        } catch {
+            failures.append("[\(screen), scrolled] audit could not run: \(error.localizedDescription)")
+        }
+        findings.notes += failures.map { "diagnostic \($0)" }
+        findings.notes += underBars.map { "diagnostic, under bars: \($0)" }
+        printScreenshot(app, "\(screen), scrolled")
+        app.swipeDown()
     }
 
     @MainActor
