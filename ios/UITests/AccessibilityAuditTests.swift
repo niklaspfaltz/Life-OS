@@ -4,13 +4,19 @@ import XCTest
 /// element descriptions, traits) on every main screen. All findings of one run are
 /// collected and reported together, so one CI run shows the whole list.
 ///
-/// One exception: iOS draws its navigation bar, tab bar, toolbars and search fields over the
-/// content that scrolls beneath them and fades that content out. Contrast, clipped-text and
-/// Dynamic Type findings on elements that overlap those system bars describe that system effect
-/// (or the bars' own system-drawn controls), not STANDARD's views. They are still listed in the
-/// report, with their frames, but do not fail the test. Every other finding fails it.
+/// One exception: iOS draws the status bar, navigation bar, tab bar, toolbars and search fields
+/// over the content that scrolls beneath them. On iOS 26 it also fades content in a band next to
+/// the bars (the scroll-edge effect; measured in CI: text 21 pt above the tab bar still fails) and
+/// the toolbar buttons' glass casts a shadow just below the navigation bar. Contrast,
+/// clipped-text and Dynamic Type findings on elements in those zones describe these system
+/// effects (or the bars' own system-drawn controls, such as search fields), not STANDARD's views.
+/// They are listed in the report, with their frames, but do not fail the test. Every other
+/// finding fails it.
 final class AccessibilityAuditTests: XCTestCase {
     private static let systemBarTypes: XCUIAccessibilityAuditType = [.contrast, .textClipped, .dynamicType]
+    /// Extent of the system's fade and shadow next to the bars (see above).
+    private static let belowNavigationBar: CGFloat = 24
+    private static let aboveTabBar: CGFloat = 44
 
     @MainActor
     func testMainScreensPassAccessibilityAudit() throws {
@@ -45,6 +51,7 @@ final class AccessibilityAuditTests: XCTestCase {
         add(attachment)
         for finding in findings.failures { print("ACCESSIBILITY: \(finding)") }
         for finding in findings.underSystemBars { print("ACCESSIBILITY (under system bars, not failing): \(finding)") }
+        for note in findings.notes { print("ACCESSIBILITY (zones): \(note)") }
         XCTAssertTrue(findings.failures.isEmpty, "\(findings.failures.count) accessibility issue(s):\n\(report)")
     }
 
@@ -61,11 +68,12 @@ final class AccessibilityAuditTests: XCTestCase {
                 var line = "[\(screen)] \(issue.compactDescription)"
                 if !names.isEmpty { line += " — \(names.joined(separator: " / "))" }
                 if let frame { line += " at \(Self.describe(frame))" }
-                if let frame, Self.systemBarTypes.contains(issue.auditType),
-                   bars.contains(where: { $0.intersects(frame) }) {
+                let systemDrawn = element?.elementType == .searchField
+                    || (frame.map { frame in bars.contains { $0.intersects(frame) } } ?? false)
+                if systemDrawn, Self.systemBarTypes.contains(issue.auditType) {
                     underBars.append(line)
                 } else {
-                    failures.append(line)
+                    failures.append(line + " | \(issue.detailedDescription)")
                 }
                 return true // collected; asserted once at the end
             }
@@ -75,15 +83,24 @@ final class AccessibilityAuditTests: XCTestCase {
         findings.failures += failures
         findings.underSystemBars += underBars
         if !bars.isEmpty {
-            findings.notes.append("[\(screen)] system bars: " + bars.map(Self.describe).joined(separator: ", "))
+            findings.notes.append("[\(screen)] system zones: " + bars.map(Self.describe).joined(separator: ", "))
         }
     }
 
+    /// Zones the system draws over: from the top of the screen (status bar) to just below each
+    /// navigation bar, from just above each tab bar or toolbar to the bottom, and search fields.
     @MainActor
     private func systemBarFrames(_ app: XCUIApplication) -> [CGRect] {
-        let bars = app.navigationBars.allElementsBoundByIndex + app.tabBars.allElementsBoundByIndex
-            + app.toolbars.allElementsBoundByIndex + app.searchFields.allElementsBoundByIndex
-        return bars.filter(\.exists).map(\.frame).filter { !$0.isEmpty }
+        func frames(_ query: XCUIElementQuery) -> [CGRect] {
+            query.allElementsBoundByIndex.filter(\.exists).map(\.frame).filter { !$0.isEmpty }
+        }
+        let top = frames(app.navigationBars).map {
+            CGRect(x: $0.minX, y: 0, width: $0.width, height: $0.maxY + Self.belowNavigationBar)
+        }
+        let bottom = (frames(app.tabBars) + frames(app.toolbars)).map {
+            CGRect(x: $0.minX, y: $0.minY - Self.aboveTabBar, width: $0.width, height: $0.height + Self.aboveTabBar)
+        }
+        return top + bottom + frames(app.searchFields)
     }
 
     private static func describe(_ frame: CGRect) -> String {

@@ -112,5 +112,6 @@ stack, grids drop to fewer columns. Decorative symbols are hidden from VoiceOver
 The UI test `AccessibilityAuditTests` runs Xcode's accessibility audit (contrast,
 Dynamic Type, clipped text, hit regions, descriptions, traits) on every main
 screen in CI; any finding fails the build, except contrast / clipping / Dynamic
-Type findings on content that iOS itself draws or fades under the navigation bar,
-tab bar, toolbars and search fields, which are listed but not failing.
+Type findings on content that iOS itself draws or fades under or next to the
+status bar, navigation bar, tab bar, toolbars and search fields (iOS 26 scroll-edge
+fade, glass shadows), which are listed but not failing.

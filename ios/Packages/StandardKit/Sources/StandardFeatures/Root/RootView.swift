@@ -169,7 +169,11 @@ struct MoreView: View {
             }
             Section {
                 NavigationLink(value: AppModule.settings) {
-                    Label("Settings", systemImage: AppModule.settings.symbol)
+                    Label {
+                        Text(AppModule.settings.title)
+                    } icon: {
+                        Image(systemName: AppModule.settings.symbol).foregroundStyle(AppModule.settings.tint)
+                    }
                 }
             }
         }

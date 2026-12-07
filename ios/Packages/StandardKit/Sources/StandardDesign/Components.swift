@@ -283,7 +283,7 @@ public struct QuickActionButton: View {
     public var body: some View {
         Button(action: action) {
             VStack(spacing: StandardSpacing.xs) {
-                Image(systemName: symbol).font(.system(size: 20, weight: .light)).accessibilityHidden(true)
+                Image(systemName: symbol).font(.title3.weight(.light)).accessibilityHidden(true)
                 Text(title).font(StandardFont.footnote)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -324,7 +324,9 @@ public struct InfoRow: View {
                 .multilineTextAlignment(stacked ? .leading : .trailing)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
     }
 }
 

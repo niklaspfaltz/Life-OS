@@ -26,8 +26,10 @@ struct PlannerView: View {
         let timed = events.filter { !$0.isAllDay }
         let blocks = app.store.planner.plan(for: day)?.sortedBlocks ?? []
         VStack(spacing: 0) {
+            // Top padding keeps the weekday letters clear of the toolbar buttons' glass shadow.
             WeekStrip(selected: $day, calendar: calendar)
                 .padding(.horizontal, StandardSpacing.screenMargin)
+                .padding(.top, StandardSpacing.xs)
                 .padding(.bottom, StandardSpacing.xs)
             Divider()
             if !allDay.isEmpty {

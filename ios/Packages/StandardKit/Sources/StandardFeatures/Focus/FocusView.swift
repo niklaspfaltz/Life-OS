@@ -105,7 +105,7 @@ struct FocusView: View {
                         Stepper("Rounds: \(preferences.focus.totalCycles)", value: $preferences.focus.totalCycles, in: 1...12)
                         Stepper("Long break every \(preferences.focus.cyclesBeforeLongBreak)", value: $preferences.focus.cyclesBeforeLongBreak, in: 1...8)
                     }
-                    TextField("What are you focusing on? (optional)", text: $label)
+                    TextField("What are you focusing on? (optional)", text: $label, axis: .vertical)
                     Picker("Task", selection: $taskID) {
                         Text("No task").tag(UUID?.none)
                         ForEach(app.store.tasks.tasks(matching: TaskQuery(view: .today))) { Text($0.title).tag(UUID?.some($0.id)) }
