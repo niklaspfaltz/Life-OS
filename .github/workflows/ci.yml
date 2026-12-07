@@ -95,6 +95,9 @@ jobs:
         if: always()
         run: |
           status=0
+          # The test run leaves the Simulator shut down; appearance and recording need it booted.
+          xcrun simctl boot "$SIMULATOR_ID" || true
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
           for appearance in light dark; do
             xcrun simctl ui "$SIMULATOR_ID" appearance $appearance
             if [ $appearance = light ]; then
