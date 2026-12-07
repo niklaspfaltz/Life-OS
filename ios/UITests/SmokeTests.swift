@@ -99,7 +99,7 @@ final class SmokeTests: XCTestCase {
         open(app, row, expecting: "Water")
         app.buttons["Add entry"].firstMatch.tap()
 
-        let amount = app.textFields["entry.amount_ml"]
+        let amount = app.textFields["entry.amount"]
         XCTAssertTrue(amount.waitForExistence(timeout: 5), "No amount field")
         amount.tap()
         amount.typeText("250")
