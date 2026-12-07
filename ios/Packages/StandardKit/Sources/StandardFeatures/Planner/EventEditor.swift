@@ -88,10 +88,11 @@ struct EventEditor: View {
                         .disabled(!(app.calendarProvider.access.canRead || app.calendarProvider.access == .writeOnly))
                     } footer: {
                         Text(destination == .apple ? "Saved to your default Apple calendar (Settings → Calendar)." : "Kept in STANDARD and synced with iCloud.")
+                            .sectionText()
                     }
                 }
                 if !isApple {
-                    Section("Colour") {
+                    Section {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack {
                                 ForEach(StandardColor.categoryPalette, id: \.self) { hex in
@@ -104,11 +105,11 @@ struct EventEditor: View {
                                 }
                             }
                         }
-                    }
+                    } header: { Text("Colour").sectionText() }
                 }
-                Section("Notes") {
+                Section {
                     TextField("Notes", text: $notes, axis: .vertical).lineLimit(3...10)
-                }
+                } header: { Text("Notes").sectionText() }
                 .disabled(isReadOnly)
                 if let existing {
                     Section {

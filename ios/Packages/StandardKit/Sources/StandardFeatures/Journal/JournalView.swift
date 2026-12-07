@@ -175,7 +175,7 @@ struct JournalEditor: View {
                         .font(StandardFont.journal(serif: app.preferences.journalSerif))
                         .lineLimit(8...)
                 }
-                Section("Mood") {
+                Section {
                     HStack {
                         ForEach(Mood.allCases, id: \.self) { value in
                             Button { mood = mood == value ? nil : value } label: {
@@ -191,16 +191,16 @@ struct JournalEditor: View {
                             .accessibilityAddTraits(mood == value ? .isSelected : [])
                         }
                     }
-                }
-                Section("Grateful for") {
+                } header: { Text("Mood").sectionText() }
+                Section {
                     ForEach(gratitude.indices, id: \.self) { index in
                         TextField("\(index + 1).", text: $gratitude[index])
                     }
-                }
-                Section("Reflection") {
+                } header: { Text("Grateful for").sectionText() }
+                Section {
                     TextField("What did you learn? What would you change?", text: $reflection, axis: .vertical).lineLimit(2...6)
-                }
-                Section("Photos") {
+                } header: { Text("Reflection").sectionText() }
+                Section {
                     let photos = (entry?.photos ?? []).sorted { $0.createdAt < $1.createdAt }
                     if !photos.isEmpty || !newPhotos.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -218,8 +218,8 @@ struct JournalEditor: View {
                     PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 6, matching: .images) {
                         Label("Add photos", systemImage: "photo.on.rectangle")
                     }
-                }
-                Section("Tags") { TagField(tags: $tags) }
+                } header: { Text("Photos").sectionText() }
+                Section { TagField(tags: $tags) } header: { Text("Tags").sectionText() }
                 if entry != nil {
                     Section { Button("Delete entry", role: .destructive) { confirmDelete = true } }
                 }

@@ -29,12 +29,10 @@ struct CollectorView: View {
                     Text("All").tag(CollectorFilter.Ownership.all)
                 }
                 .pickerStyle(.segmented)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        chip("All", selected: filter.category == nil) { filter.category = nil }
-                        ForEach(app.store.collector.categories()) { category in
-                            chip(category.name, selected: filter.category == category.name) { filter.category = category.name }
-                        }
+                FlowLayout {
+                    FilterChip("All", selected: filter.category == nil) { filter.category = nil }
+                    ForEach(app.store.collector.categories()) { category in
+                        FilterChip(category.name, selected: filter.category == category.name) { filter.category = category.name }
                     }
                 }
                 if items.isEmpty {
@@ -77,16 +75,6 @@ struct CollectorView: View {
         .sheet(isPresented: $creating) { CollectorItemEditor(item: nil, wishlist: filter.ownership == .wishlist) }
     }
 
-    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(StandardFont.footnote.weight(selected ? .semibold : .regular))
-                .padding(.horizontal, StandardSpacing.s).padding(.vertical, 6)
-                .foregroundStyle(selected ? StandardColor.background : StandardColor.textPrimary)
-                .background(selected ? StandardColor.charcoal : StandardColor.surface, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
 }
 
 enum MoneyText {
@@ -164,21 +152,21 @@ struct CollectorItemDetail: View {
                     }
                 }
             }
-            Section("Details") {
-                LabeledContent("Category", value: item.category?.name ?? "Other")
-                LabeledContent("Status", value: item.isWishlist ? "Wishlist" : "Owned")
-                if let date = item.purchaseDate { LabeledContent("Purchased", value: date.formatted(date: .abbreviated, time: .omitted)) }
-                if let price = item.purchasePrice { LabeledContent("Price", value: MoneyText.format(price)) }
-                if let place = item.purchaseLocation, !place.isEmpty { LabeledContent("Bought at", value: place) }
-                if !item.tags.isEmpty { LabeledContent("Tags", value: item.tags.joined(separator: ", ")) }
-            }
+            Section {
+                InfoRow("Category", value: item.category?.name ?? "Other")
+                InfoRow("Status", value: item.isWishlist ? "Wishlist" : "Owned")
+                if let date = item.purchaseDate { InfoRow("Purchased", value: date.formatted(date: .abbreviated, time: .omitted)) }
+                if let price = item.purchasePrice { InfoRow("Price", value: MoneyText.format(price)) }
+                if let place = item.purchaseLocation, !place.isEmpty { InfoRow("Bought at", value: place) }
+                if !item.tags.isEmpty { InfoRow("Tags", value: item.tags.joined(separator: ", ")) }
+            } header: { Text("Details").sectionText() }
             if !item.itemDescription.isEmpty || !item.notes.isEmpty {
-                Section("Notes") {
+                Section {
                     if !item.itemDescription.isEmpty { Text(item.itemDescription) }
                     if !item.notes.isEmpty { Text(item.notes).foregroundStyle(StandardColor.textSecondary) }
-                }
+                } header: { Text("Notes").sectionText() }
             }
-            Section("Collections") {
+            Section {
                 ForEach(app.store.collector.collections()) { collection in
                     let member = (item.collections ?? []).contains { $0.id == collection.id }
                     Toggle(collection.name, isOn: Binding(get: { member }, set: { value in
@@ -197,7 +185,7 @@ struct CollectorItemDetail: View {
                         newCollection = ""
                     }
                 }
-            }
+            } header: { Text("Collections").sectionText() }
             Section {
                 Button(item.isFavorite ? "Remove from favourites" : "Add to favourites") {
                     item.isFavorite.toggle()
@@ -267,7 +255,7 @@ struct CollectorItemEditor: View {
                     }
                     Toggle("On my wishlist", isOn: $isWishlist)
                 }
-                Section("Purchase") {
+                Section {
                     OptionalDateRow(title: "Purchase date", date: $purchaseDate)
                     HStack {
                         TextField("Price", text: $priceText).keyboardType(.decimalPad)
@@ -277,8 +265,8 @@ struct CollectorItemEditor: View {
                         .labelsHidden()
                     }
                     TextField("Bought at", text: $location)
-                }
-                Section("Rating") {
+                } header: { Text("Purchase").sectionText() }
+                Section {
                     HStack {
                         ForEach(1...5, id: \.self) { star in
                             Button { rating = rating == star ? 0 : star } label: {
@@ -289,13 +277,13 @@ struct CollectorItemEditor: View {
                             .accessibilityLabel("\(star) stars")
                         }
                     }
-                }
-                Section("Notes") {
+                } header: { Text("Rating").sectionText() }
+                Section {
                     TextField("Description", text: $details, axis: .vertical).lineLimit(2...6)
                     TextField("Personal notes", text: $notes, axis: .vertical).lineLimit(2...6)
                     TagField(tags: $tags)
-                }
-                Section("Photos") {
+                } header: { Text("Notes").sectionText() }
+                Section {
                     let existing = (item?.photos ?? []).sorted { $0.sortOrder < $1.sortOrder }
                     if !existing.isEmpty || !newPhotos.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -312,7 +300,7 @@ struct CollectorItemEditor: View {
                     PhotosPicker(selection: $picked, maxSelectionCount: 8, matching: .images) {
                         Label("Add photos", systemImage: "photo.on.rectangle")
                     }
-                }
+                } header: { Text("Photos").sectionText() }
             }
             .navigationTitle(item == nil ? "New item" : "Edit item")
             .navigationBarTitleDisplayMode(.inline)

@@ -45,35 +45,44 @@ struct ClaudeSettingsView: View {
                 }
             } header: {
                 Text("What Claude may use")
+                    .sectionText()
             } footer: {
                 Text("Read only: Claude can look but not change anything. Read & write: Claude can add and edit. Deleting always waits for your approval. Journal is off until you turn it on.")
+                    .sectionText()
             }
 
             Section {
                 Toggle("Share Health data with Claude", isOn: healthBinding)
             } header: {
                 Text("Health")
+                    .sectionText()
             } footer: {
                 Text("Off by default. When on, the Health summaries STANDARD reads (sleep, activity, heart rate, workouts) are sent to Claude through the STANDARD server whenever Claude needs them.")
+                    .sectionText()
             }
 
             Section {
                 Toggle("Apply Assistant changes without asking", isOn: $preferences.claudePermissions.autoApplyInAppChanges)
             } header: {
                 Text("Assistant")
+                    .sectionText()
             } footer: {
                 Text("When off, you review every change the Assistant proposes. Deletions, daily plans and Apple Calendar changes always ask first.")
+                    .sectionText()
             }
 
             Section {
                 NavigationLink {
                     ClaudeConnectionsView()
                 } label: {
-                    LabeledContent("Claude apps", value: preferences.claudePermissions.externalAccessEnabled ? "On" : "Off")
+                    InfoRow("Claude apps", value: preferences.claudePermissions.externalAccessEnabled ? "On" : "Off")
                 }
                 NavigationLink("Activity log") { ClaudeActivityView() }
             } footer: {
-                if let pushMessage { Text(pushMessage) }
+                Group {
+                    if let pushMessage { Text(pushMessage) }
+                }
+                .sectionText()
             }
 
             Section {
@@ -84,6 +93,7 @@ struct ClaudeSettingsView: View {
                 }
             } footer: {
                 Text("Claude keeps no access to any module. Connected Claude apps stay connected but see nothing; disconnect them in Claude apps.")
+                    .sectionText()
             }
         }
         .scrollContentBackground(.hidden)
@@ -195,6 +205,7 @@ struct ClaudeConnectionsView: View {
                     AccountSignInView().listRowBackground(Color.clear)
                 } footer: {
                     Text("Sign in to connect Claude apps.")
+                        .sectionText()
                 }
             } else {
                 Section {
@@ -210,6 +221,7 @@ struct ClaudeConnectionsView: View {
                     }
                 } footer: {
                     Text("Claude on the web, desktop or phone connects through the STANDARD server and sees only the modules you allow. The server keeps an encrypted copy of that data so Claude can read it while this device is offline. Changes Claude makes are applied on this device: right away when the server can wake it, otherwise when STANDARD next opens. Turn on “This device answers Claude” on one device only.")
+                        .sectionText()
                 }
 
                 if preferences.claudePermissions.externalAccessEnabled {
@@ -220,6 +232,7 @@ struct ClaudeConnectionsView: View {
                         Button("Disconnect all Claude apps", role: .destructive) { confirmDisconnect = true }
                     } footer: {
                         Text("Revokes every connected app, deletes the data shared with Claude from the server and declines changes that are still waiting.")
+                            .sectionText()
                     }
                 }
             }
@@ -273,8 +286,10 @@ struct ClaudeConnectionsView: View {
             }
         } header: {
             Text("1 · Add STANDARD to Claude")
+                .sectionText()
         } footer: {
             Text("In Claude, open Settings → Connectors → Add custom connector and paste this address.")
+                .sectionText()
         }
 
         Section {
@@ -298,13 +313,15 @@ struct ClaudeConnectionsView: View {
             }
         } header: {
             Text("2 · Approve with a code")
+                .sectionText()
         } footer: {
             Text("When Claude opens the STANDARD approval page, enter this code and choose what the app may do.")
+                .sectionText()
         }
     }
 
     @ViewBuilder private var clientsSection: some View {
-        Section("Connected apps") {
+        Section {
             if !loaded {
                 ProgressView()
             } else if clients.isEmpty {
@@ -323,7 +340,7 @@ struct ClaudeConnectionsView: View {
                     }
                 }
             }
-        }
+        } header: { Text("Connected apps").sectionText() }
     }
 
     private func pushSummary(_ status: BridgeStatus) -> String {
@@ -336,12 +353,12 @@ struct ClaudeConnectionsView: View {
 
     @ViewBuilder private var syncSection: some View {
         Section {
-            LabeledContent("Last sync", value: app.bridge.lastSync.map { DayText.relative($0) } ?? "Not yet")
+            InfoRow("Last sync", value: app.bridge.lastSync.map { DayText.relative($0) } ?? "Not yet")
             if let status = app.bridge.status {
-                LabeledContent("Shared records", value: "\(status.mirroredRecords.values.reduce(0, +))")
-                LabeledContent("Waiting requests", value: "\(status.openCommands)")
+                InfoRow("Shared records", value: "\(status.mirroredRecords.values.reduce(0, +))")
+                InfoRow("Waiting requests", value: "\(status.openCommands)")
                 if app.preferences.handlesClaudeRequests {
-                    LabeledContent("Instant delivery", value: pushSummary(status))
+                    InfoRow("Instant delivery", value: pushSummary(status))
                 }
             }
             if !app.preferences.handlesClaudeRequests {
@@ -360,6 +377,7 @@ struct ClaudeConnectionsView: View {
             .disabled(!app.bridge.isActive || app.bridge.isSyncing)
         } header: {
             Text("Sync")
+                .sectionText()
         }
     }
 

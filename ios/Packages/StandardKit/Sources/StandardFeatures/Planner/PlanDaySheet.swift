@@ -45,22 +45,24 @@ struct PlanDaySheet: View {
                         }
                     } header: {
                         Text("Suggested blocks")
+                            .sectionText()
                     } footer: {
                         Text("Appointments are never moved. Tasks without an estimate get \(app.preferences.planner.settings.defaultEstimateMinutes) minutes.")
+                            .sectionText()
                     }
                     if !suggestion.unscheduled.isEmpty {
-                        Section("Did not fit") {
+                        Section {
                             ForEach(suggestion.unscheduled) { task in Text(task.title).foregroundStyle(StandardColor.textSecondary) }
-                        }
+                        } header: { Text("Did not fit").sectionText() }
                     }
-                    Section("Tasks considered") {
+                    Section {
                         ForEach(candidates()) { task in
                             Toggle(task.title, isOn: Binding(get: { !excluded.contains(task.id) }, set: { include in
                                 if include { excluded.remove(task.id) } else { excluded.insert(task.id) }
                                 compute()
                             }))
                         }
-                    }
+                    } header: { Text("Tasks considered").sectionText() }
                 } else {
                     LoadingStateView()
                 }

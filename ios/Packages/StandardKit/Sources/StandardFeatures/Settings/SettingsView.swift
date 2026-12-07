@@ -20,46 +20,48 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var preferences = app.preferences
         Form {
-            Section("Profile") {
+            Section {
                 TextField("Your name", text: $preferences.displayName)
                     .textContentType(.givenName)
                 Picker("Appearance", selection: $preferences.appearance) {
                     ForEach(AppearancePreference.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 Toggle("Serif type in Journal", isOn: $preferences.journalSerif)
-            }
+            } header: { Text("Profile").sectionText() }
 
-            Section("Layout") {
+            Section {
                 NavigationLink("Tab bar") { TabBarSettingsView() }
                 Button("Customize Home") { showDashboard = true }
-            }
+            } header: { Text("Layout").sectionText() }
 
-            Section("Planning") {
+            Section {
                 NavigationLink("Planner & calendars") { PlannerSettingsView() }
                 NavigationLink("Notifications") { NotificationSettingsView() }
                 NavigationLink("Apple Health") { HealthSettingsView() }
-            }
+            } header: { Text("Planning").sectionText() }
 
             Section {
                 NavigationLink {
                     ClaudeSettingsView()
                 } label: {
-                    LabeledContent("Claude", value: claudeSummary)
+                    InfoRow("Claude", value: claudeSummary)
                 }
                 NavigationLink {
                     AccountSettingsView()
                 } label: {
-                    LabeledContent("Account", value: accountSummary)
+                    InfoRow("Account", value: accountSummary)
                 }
             } header: {
                 Text("Claude")
+                    .sectionText()
             } footer: {
                 Text("Claude only sees the modules you allow. The STANDARD server holds the Anthropic key; this app never does.")
+                    .sectionText()
             }
 
             Section {
-                LabeledContent("iCloud", value: cloudStatus?.title ?? "Checking…")
-                LabeledContent("Storage", value: storageTitle)
+                InfoRow("iCloud", value: cloudStatus?.title ?? "Checking…")
+                InfoRow("Storage", value: storageTitle)
                 Toggle("Sync with iCloud", isOn: $preferences.iCloudSync)
                 if let initial = syncSettingAtLaunch, initial != preferences.iCloudSync {
                     Text("Restart STANDARD to apply this change.")
@@ -68,8 +70,10 @@ struct SettingsView: View {
                 }
             } header: {
                 Text("Sync")
+                    .sectionText()
             } footer: {
                 Text("Your data syncs through your private iCloud database. Nothing is lost when sync is off: it stays on this device.")
+                    .sectionText()
             }
 
             JournalLockSection()
@@ -79,16 +83,18 @@ struct SettingsView: View {
                 Button("Delete all data", role: .destructive) { confirmDeleteAll = true }
             } header: {
                 Text("Your data")
+                    .sectionText()
             } footer: {
                 Text("The export is a JSON file of everything STANDARD stores. Apple Calendar events and Health data stay in those apps and are not included.")
+                    .sectionText()
             }
 
-            Section("About") {
-                LabeledContent("Version", value: Self.versionString)
+            Section {
+                InfoRow("Version", value: Self.versionString)
                 Text("STANDARD stores your data on your devices and in your iCloud account. Data reaches Claude only through the access you grant here.")
                     .font(StandardFont.footnote)
                     .foregroundStyle(StandardColor.textSecondary)
-            }
+            } header: { Text("About").sectionText() }
         }
         .scrollContentBackground(.hidden)
         .standardScreen()
@@ -203,6 +209,7 @@ struct TabBarSettingsView: View {
                 }
             } footer: {
                 Text("Home is always the first tab and More the last. Everything else is in More.")
+                    .sectionText()
             }
             Section {
                 Button("Restore default") { app.preferences.tabConfiguration = .default }
@@ -247,25 +254,29 @@ struct PlannerSettingsView: View {
                 }
             } header: {
                 Text("Working hours")
+                    .sectionText()
             } footer: {
                 Text("Plan my day fills free time inside these hours.")
+                    .sectionText()
             }
 
-            Section("Plan my day") {
+            Section {
                 Stepper("Unestimated tasks: \(preferences.planner.settings.defaultEstimateMinutes) min",
                         value: $preferences.planner.settings.defaultEstimateMinutes, in: 5...240, step: 5)
                 Stepper("Break after each block: \(preferences.planner.settings.breakMinutes) min",
                         value: $preferences.planner.settings.breakMinutes, in: 0...60, step: 5)
                 Stepper("Longest block: \(preferences.planner.settings.maxBlockMinutes) min",
                         value: $preferences.planner.settings.maxBlockMinutes, in: 15...240, step: 15)
-            }
+            } header: { Text("Plan my day").sectionText() }
 
             Section {
                 calendarAccessRow
             } header: {
                 Text("Apple Calendar")
+                    .sectionText()
             } footer: {
                 Text("STANDARD shows your Apple Calendar events next to its own. It changes an Apple Calendar event only when you save it in STANDARD, or approve a change Claude proposes.")
+                    .sectionText()
             }
 
             Section {
@@ -281,12 +292,14 @@ struct PlannerSettingsView: View {
                 }
             } header: {
                 Text("Apple Reminders")
+                    .sectionText()
             } footer: {
                 Text("Open reminders due on a day appear above its timeline, overdue ones on today. STANDARD only reads them; it never changes or deletes them.")
+                    .sectionText()
             }
 
             if access.canRead, !calendars.isEmpty {
-                Section("Show calendars") {
+                Section {
                     ForEach(calendars) { calendar in
                         Toggle(isOn: visibility(of: calendar)) {
                             HStack(spacing: StandardSpacing.s) {
@@ -298,7 +311,7 @@ struct PlannerSettingsView: View {
                             }
                         }
                     }
-                }
+                } header: { Text("Show calendars").sectionText() }
                 let writable = calendars.filter(\.allowsModifications)
                 if !writable.isEmpty {
                     Section {
@@ -320,13 +333,13 @@ struct PlannerSettingsView: View {
     @ViewBuilder private var calendarAccessRow: some View {
         switch access {
         case .granted:
-            LabeledContent("Access", value: "Full access")
+            InfoRow("Access", value: "Full access")
         case .writeOnly:
-            LabeledContent("Access", value: "Add only")
+            InfoRow("Access", value: "Add only")
             Text("STANDARD can add events but not read them. Allow full access in the Settings app → Privacy & Security → Calendars.")
                 .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
         case .denied:
-            LabeledContent("Access", value: "Not allowed")
+            InfoRow("Access", value: "Not allowed")
             Text("Allow access in the Settings app → Privacy & Security → Calendars → STANDARD.")
                 .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
         case .notDetermined:
@@ -398,11 +411,12 @@ struct NotificationSettingsView: View {
                 Toggle("Focus phase alerts", isOn: $preferences.notifications.focusPhaseAlerts)
             } footer: {
                 Text("Reminders use the times you set on each task, habit and event.")
+                    .sectionText()
             }
-            Section("Daily routines") {
+            Section {
                 routineRow("Morning planning", minutes: $preferences.notifications.morningPlanMinutes, defaultMinutes: 8 * 60)
                 routineRow("Evening journal", minutes: $preferences.notifications.journalReminderMinutes, defaultMinutes: 21 * 60)
-            }
+            } header: { Text("Daily routines").sectionText() }
         }
         .scrollContentBackground(.hidden)
         .standardScreen()
@@ -435,7 +449,7 @@ struct HealthSettingsView: View {
                     Text("Apple Health is not available on this device.")
                         .foregroundStyle(StandardColor.textSecondary)
                 } else if app.preferences.healthConnected {
-                    LabeledContent("Status", value: "Connected")
+                    InfoRow("Status", value: "Connected")
                     Text("To change what STANDARD may read, open the Health app → your profile → Apps → STANDARD.")
                         .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
                 } else {
@@ -453,6 +467,7 @@ struct HealthSettingsView: View {
                 }
             } footer: {
                 Text("STANDARD reads sleep, activity, heart rate and workouts to show them in Health, Home and Insights. It never writes to Health and does not store Health data. Claude sees Health data only if you allow it separately in Settings → Claude.")
+                    .sectionText()
             }
         }
         .scrollContentBackground(.hidden)
@@ -483,19 +498,22 @@ struct AccountSettingsView: View {
                         .listRowBackground(Color.clear)
                 } footer: {
                     Text("An account is needed only for Claude. STANDARD stores your tasks, journal and other data in iCloud, not on the server.")
+                        .sectionText()
                 }
             case .signedIn(let userID):
                 Section {
-                    LabeledContent("Signed in with Apple", value: String(userID.prefix(8)))
+                    InfoRow("Signed in with Apple", value: String(userID.prefix(8)))
                     Button("Sign out") { confirmSignOut = true }
                 } footer: {
                     Text("Signing out stops Claude from reaching your data until you sign in again.")
+                        .sectionText()
                 }
                 Section {
                     Button("Delete server account", role: .destructive) { confirmDelete = true }
                         .disabled(app.account.isWorking)
                 } footer: {
                     Text("Deletes your conversations, the data shared with Claude, connected Claude apps and the server's activity log. Your data on this device and in iCloud stays.")
+                        .sectionText()
                 }
             }
             if let message = app.account.lastError {
@@ -605,13 +623,17 @@ struct JournalLockSection: View {
             .disabled(lock.isAuthenticating || (!availability.isAvailable && !lock.isEnabled))
         } header: {
             Text("Privacy")
+                .sectionText()
         } footer: {
-            switch availability {
-            case .unavailable(let reason):
-                Text(reason)
-            default:
-                Text("The journal opens with \(availability.methodName) and locks again when you leave STANDARD. Exporting your data asks too. What Claude may read is set separately in Claude settings.")
+            Group {
+                switch availability {
+                case .unavailable(let reason):
+                    Text(reason)
+                default:
+                    Text("The journal opens with \(availability.methodName) and locks again when you leave STANDARD. Exporting your data asks too. What Claude may read is set separately in Claude settings.")
+                }
             }
+            .sectionText()
         }
         .errorAlert($error)
     }

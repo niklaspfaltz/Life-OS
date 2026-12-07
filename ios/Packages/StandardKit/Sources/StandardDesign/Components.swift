@@ -33,17 +33,23 @@ public struct SectionHeader: View {
     }
 
     public var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .center) {
             Text(title.uppercased())
                 .font(StandardFont.caption)
                 .tracking(0.8)
                 .foregroundStyle(StandardColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Spacer()
+            Spacer(minLength: StandardSpacing.s)
             if let actionTitle, let action {
-                Button(actionTitle, action: action)
-                    .font(StandardFont.footnote)
-                    .foregroundStyle(StandardColor.accent)
+                Button(action: action) {
+                    Text(actionTitle)
+                        .font(StandardFont.footnote.weight(.medium))
+                        .foregroundStyle(StandardColor.accent)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
     }
@@ -66,8 +72,14 @@ public struct StatTile: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: StandardSpacing.xxs) {
             Text(label).font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
-            Text(value).font(StandardFont.metric).foregroundStyle(StandardColor.textPrimary)
-                .lineLimit(1).minimumScaleFactor(0.6)
+                .fixedSize(horizontal: false, vertical: true)
+            // Large numerals when they fit on one line, otherwise a smaller size that may wrap:
+            // never truncated or shrunk out of Dynamic Type.
+            ViewThatFits(in: .horizontal) {
+                Text(value).font(StandardFont.metric).fixedSize()
+                Text(value).font(StandardFont.metricCompact).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(StandardColor.textPrimary)
             if let text = footnote ?? provenance.map({ $0 == .recorded ? "Recorded" : "Estimate" }) {
                 Text(text).font(StandardFont.caption).foregroundStyle(StandardColor.textTertiary)
             }
@@ -191,8 +203,14 @@ public struct EmptyStateView: View {
     public var body: some View {
         VStack(spacing: StandardSpacing.s) {
             Image(systemName: symbol).font(.system(size: 34, weight: .light)).foregroundStyle(StandardColor.mutedGrey)
+                .accessibilityHidden(true)
             Text(title).font(StandardFont.headline).foregroundStyle(StandardColor.textPrimary)
-            Text(message).font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary).multilineTextAlignment(.center)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(message).font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             if let actionTitle, let action {
                 Button(actionTitle, action: action).buttonStyle(SecondaryButtonStyle()).padding(.top, StandardSpacing.xs)
             }
@@ -265,15 +283,126 @@ public struct QuickActionButton: View {
     public var body: some View {
         Button(action: action) {
             VStack(spacing: StandardSpacing.xs) {
-                Image(systemName: symbol).font(.system(size: 20, weight: .light))
-                Text(title).font(StandardFont.footnote).lineLimit(1).minimumScaleFactor(0.8)
+                Image(systemName: symbol).font(.system(size: 20, weight: .light)).accessibilityHidden(true)
+                Text(title).font(StandardFont.footnote)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(StandardColor.textPrimary)
+            .padding(.horizontal, StandardSpacing.xxs)
+            .padding(.vertical, StandardSpacing.s)
             .frame(maxWidth: .infinity, minHeight: 64)
             .background(StandardColor.surfaceElevated, in: RoundedRectangle(cornerRadius: StandardRadius.medium, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: StandardRadius.medium, style: .continuous).strokeBorder(StandardColor.separator))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// A label and a read-only value in a list row. The value uses the design system's secondary
+/// text colour (the system grey is too light on STANDARD's warm backgrounds); at accessibility
+/// text sizes the value moves under the label instead of being cut off.
+public struct InfoRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private let title: String
+    private let value: String
+
+    public init(_ title: String, value: String) {
+        self.title = title
+        self.value = value
+    }
+
+    public var body: some View {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: StandardSpacing.s))
+        layout {
+            Text(title).foregroundStyle(StandardColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !stacked { Spacer(minLength: 0) }
+            Text(value).foregroundStyle(StandardColor.textSecondary)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Section header and footer text for lists and forms, in the design system's secondary text
+/// colour. `Section { … } header: { Text("Title").sectionText() }`
+public extension View {
+    func sectionText() -> some View { foregroundStyle(StandardColor.textSecondary) }
+}
+
+/// Lays its children out in rows and wraps to a new row when one is full, so filter chips stay
+/// on screen and readable at every text size instead of scrolling off the edge.
+public struct FlowLayout: Layout {
+    private let spacing: CGFloat
+
+    public init(spacing: CGFloat = StandardSpacing.xs) { self.spacing = spacing }
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width ?? .infinity, subviews: subviews).size
+    }
+
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let frames = arrange(width: bounds.width, subviews: subviews).frames
+        for (subview, frame) in zip(subviews, frames) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                          proposal: ProposedViewSize(width: frame.width, height: frame.height))
+        }
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
+        var frames: [CGRect] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var widest: CGFloat = 0
+        for subview in subviews {
+            var size = subview.sizeThatFits(.unspecified)
+            if size.width > width {
+                size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            }
+            if x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            frames.append(CGRect(x: x, y: y, width: size.width, height: size.height))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return (frames, CGSize(width: widest, height: frames.isEmpty ? 0 : y + rowHeight))
+    }
+}
+
+/// Capsule filter chip; the selected one is filled. At least 44 pt tall.
+public struct FilterChip: View {
+    private let title: String
+    private let selected: Bool
+    private let action: () -> Void
+
+    public init(_ title: String, selected: Bool, action: @escaping () -> Void) {
+        self.title = title
+        self.selected = selected
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Text(title).font(StandardFont.footnote.weight(selected ? .semibold : .regular))
+                .foregroundStyle(selected ? StandardColor.background : StandardColor.textPrimary)
+                .padding(.horizontal, StandardSpacing.s)
+                .padding(.vertical, 6)
+                .background(selected ? StandardColor.charcoal : StandardColor.surface, in: Capsule())
+                .overlay(Capsule().strokeBorder(selected ? Color.clear : StandardColor.separator))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

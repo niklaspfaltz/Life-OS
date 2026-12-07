@@ -31,9 +31,14 @@ struct OnboardingView: View {
                 Button(step == lastStep ? "Start" : "Continue") { advance() }
                     .buttonStyle(PrimaryButtonStyle())
                 if step < lastStep {
-                    Button("Skip") { finish() }
-                        .font(StandardFont.callout)
-                        .foregroundStyle(StandardColor.textSecondary)
+                    Button { finish() } label: {
+                        Text("Skip")
+                            .font(StandardFont.callout)
+                            .foregroundStyle(StandardColor.textSecondary)
+                            .frame(minWidth: 88, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             .padding(StandardSpacing.screenMargin)

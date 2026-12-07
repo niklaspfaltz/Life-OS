@@ -188,7 +188,7 @@ struct ClaudeRequestsView: View {
                     .listRowBackground(Color.clear)
             }
             if !app.bridge.awaiting.isEmpty {
-                Section("Changes requested") {
+                Section {
                     ForEach(app.bridge.awaiting) { change in
                         ProposalCard(title: change.summary, detail: change.reason, source: change.clientName) { approve in
                             Task { await app.bridge.decide(change.id, approve: approve) }
@@ -196,7 +196,7 @@ struct ClaudeRequestsView: View {
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                     }
-                }
+                } header: { Text("Changes requested").sectionText() }
             }
             if !deletions.isEmpty {
                 Section {
@@ -219,8 +219,10 @@ struct ClaudeRequestsView: View {
                     }
                 } header: {
                     Text("Deletion requests")
+                        .sectionText()
                 } footer: {
                     Text("Claude can never delete anything by itself.")
+                        .sectionText()
                 }
             }
         }

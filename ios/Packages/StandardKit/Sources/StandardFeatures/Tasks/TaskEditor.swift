@@ -48,7 +48,7 @@ struct TaskEditor: View {
                     TextField("Notes", text: $notes, axis: .vertical)
                         .lineLimit(2...8)
                 }
-                Section("When") {
+                Section {
                     OptionalDateRow(title: "Due date", date: $due, includesTime: dueHasTime)
                     if due != nil {
                         Toggle("Time", isOn: $dueHasTime)
@@ -62,8 +62,8 @@ struct TaskEditor: View {
                     }
                     RecurrencePicker(rule: $recurrence)
                         .disabled(due == nil)
-                }
-                Section("Details") {
+                } header: { Text("When").sectionText() }
+                Section {
                     Picker("Priority", selection: $priority) {
                         ForEach(TaskPriority.allCases, id: \.self) { Text($0.name.capitalized).tag($0) }
                     }
@@ -80,8 +80,8 @@ struct TaskEditor: View {
                         ForEach(app.store.goals.activeGoals()) { Text($0.title).tag(UUID?.some($0.id)) }
                     }
                     TagField(tags: $tags)
-                }
-                Section("Subtasks") {
+                } header: { Text("Details").sectionText() }
+                Section {
                     if let task {
                         ForEach(task.sortedSubtasks) { subtask in
                             HStack {
@@ -101,7 +101,7 @@ struct TaskEditor: View {
                         TextField("Add subtask", text: $subtaskText).onSubmit(addSubtask)
                         Button("Add", action: addSubtask).disabled(subtaskText.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
-                }
+                } header: { Text("Subtasks").sectionText() }
                 if task != nil {
                     Section {
                         Button("Delete task", role: .destructive) { confirmDelete = true }

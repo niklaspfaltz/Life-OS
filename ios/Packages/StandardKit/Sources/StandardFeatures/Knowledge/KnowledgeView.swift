@@ -18,12 +18,10 @@ struct KnowledgeView: View {
         let notes = app.store.knowledge.search(search, kind: kind, favoritesOnly: favoritesOnly)
         List {
             Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        filterChip("All", selected: kind == nil) { kind = nil }
-                        ForEach(KnowledgeKind.allCases, id: \.self) { value in
-                            filterChip(value.title, selected: kind == value) { kind = value }
-                        }
+                FlowLayout {
+                    FilterChip("All", selected: kind == nil) { kind = nil }
+                    ForEach(KnowledgeKind.allCases, id: \.self) { value in
+                        FilterChip(value.title, selected: kind == value) { kind = value }
                     }
                 }
                 .listRowBackground(Color.clear)
@@ -64,16 +62,6 @@ struct KnowledgeView: View {
         }
         .sheet(isPresented: $creating) { KnowledgeEditor(note: nil, kind: kind ?? .note) }
     }
-
-    private func filterChip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(StandardFont.footnote.weight(selected ? .semibold : .regular))
-                .padding(.horizontal, StandardSpacing.s).padding(.vertical, 6)
-                .foregroundStyle(selected ? StandardColor.background : StandardColor.textPrimary)
-                .background(selected ? StandardColor.charcoal : StandardColor.surface, in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
 }
 
 struct KnowledgeNoteDetail: View {
@@ -105,14 +93,14 @@ struct KnowledgeNoteDetail: View {
                 .padding(.vertical, StandardSpacing.xs)
             }
             if !links.isEmpty {
-                Section("Links") {
+                Section {
                     ForEach(links) { linked in NavigationLink(linked.title) { KnowledgeNoteDetail(note: linked) } }
-                }
+                } header: { Text("Links").sectionText() }
             }
             if !backlinks.isEmpty {
-                Section("Linked from") {
+                Section {
                     ForEach(backlinks) { linked in NavigationLink(linked.title) { KnowledgeNoteDetail(note: linked) } }
-                }
+                } header: { Text("Linked from").sectionText() }
             }
             Section {
                 Button(note.isFavorite ? "Remove from favourites" : "Add to favourites") {

@@ -31,19 +31,19 @@ struct GoalsView: View {
                                actionTitle: "New goal") { creating = true }
                     .listRowBackground(Color.clear)
             } else {
-                Section("Active") {
+                Section {
                     ForEach(active) { goal in NavigationLink { GoalDetail(goal: goal) } label: { GoalRow(goal: goal) } }
-                }
+                } header: { Text("Active").sectionText() }
             }
             if !done.isEmpty {
-                Section("Completed") {
+                Section {
                     ForEach(done) { goal in NavigationLink { GoalDetail(goal: goal) } label: { GoalRow(goal: goal) } }
-                }
+                } header: { Text("Completed").sectionText() }
             }
             if !archived.isEmpty {
-                Section("Archived") {
+                Section {
                     ForEach(archived) { goal in NavigationLink { GoalDetail(goal: goal) } label: { GoalRow(goal: goal) } }
-                }
+                } header: { Text("Archived").sectionText() }
             }
         }
         .listStyle(.insetGrouped)
@@ -136,7 +136,7 @@ struct GoalDetail: View {
                 .padding(.vertical, StandardSpacing.xs)
                 if !goal.details.isEmpty { Text(goal.details).foregroundStyle(StandardColor.textSecondary) }
             }
-            Section("Milestones") {
+            Section {
                 ForEach(goal.sortedMilestones) { milestone in
                     HStack {
                         CompletionCheck(isOn: milestone.isCompleted) { perform($error) { try app.store.goals.toggleMilestone(milestone) } }
@@ -161,14 +161,14 @@ struct GoalDetail: View {
                         newMilestone = ""
                     }
                 }
-            }
-            Section("Linked tasks") {
+            } header: { Text("Milestones").sectionText() }
+            Section {
                 ForEach((goal.tasks ?? []).sorted { !$0.isCompleted && $1.isCompleted }) { task in
                     TaskRow(task: task, error: $error)
                 }
                 Button("Link a task", systemImage: "link") { linkingTask = true }
-            }
-            Section("Check-ins") {
+            } header: { Text("Linked tasks").sectionText() }
+            Section {
                 if goal.progressMode == .manual {
                     VStack(alignment: .leading) {
                         Text("Progress: \(Int((checkInProgress * 100).rounded()))%").font(StandardFont.footnote)
@@ -190,7 +190,7 @@ struct GoalDetail: View {
                         if !checkIn.note.isEmpty { Text(checkIn.note).font(StandardFont.callout) }
                     }
                 }
-            }
+            } header: { Text("Check-ins").sectionText() }
             Section {
                 Button(goal.completedAt == nil ? "Mark goal complete" : "Reopen goal") {
                     perform($error) { try app.store.goals.setCompleted(goal, goal.completedAt == nil) }
@@ -289,7 +289,7 @@ struct GoalEditor: View {
                     }
                 }
                 if goal == nil {
-                    Section("Milestones") {
+                    Section {
                         ForEach(milestones.indices, id: \.self) { Text(milestones[$0]) }
                             .onDelete { milestones.remove(atOffsets: $0) }
                         HStack {
@@ -300,7 +300,7 @@ struct GoalEditor: View {
                                 milestoneText = ""
                             }
                         }
-                    }
+                    } header: { Text("Milestones").sectionText() }
                 }
             }
             .navigationTitle(goal == nil ? "New goal" : "Edit goal")

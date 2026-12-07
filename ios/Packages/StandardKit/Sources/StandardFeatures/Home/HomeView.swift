@@ -7,6 +7,7 @@ import StandardIntegrations
 /// The dashboard: a calm overview of today, built from the sections the user chose.
 struct HomeView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingCustomize = false
     @State private var showingNewTask = false
     @State private var showingJournal = false
@@ -313,7 +314,10 @@ struct HomeView: View {
     private var quickActions: some View {
         VStack(alignment: .leading, spacing: StandardSpacing.s) {
             SectionHeader("Quick actions")
-            HStack(spacing: StandardSpacing.s) {
+            // Four across; two across at large text sizes so the titles stay whole.
+            let columns = dynamicTypeSize >= .xxLarge ? 2 : 4
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: StandardSpacing.s), count: columns),
+                      spacing: StandardSpacing.s) {
                 QuickActionButton("Task", symbol: "plus") { showingNewTask = true }
                 QuickActionButton("Journal", symbol: "square.and.pencil") { showingJournal = true }
                 QuickActionButton("Focus", symbol: "timer") { app.pendingDeepLink = .module(.focus) }
@@ -385,6 +389,7 @@ struct DashboardCustomizeView: View {
                     .onMove { app.preferences.dashboardLayout.move(fromOffsets: $0, toOffset: $1) }
                 } footer: {
                     Text("Drag to reorder. Hidden sections stay available in their modules.")
+                        .sectionText()
                 }
                 Section {
                     Button("Restore default layout") { app.preferences.dashboardLayout.reset() }

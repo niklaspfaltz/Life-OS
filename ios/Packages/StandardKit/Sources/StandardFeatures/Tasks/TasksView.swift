@@ -67,8 +67,8 @@ struct TasksView: View {
                                 _ = try app.store.tasks.rescheduleUnfinished(from: today, to: DayMath.addDays(1, to: today, calendar: calendar))
                             }
                         }
-                        .font(StandardFont.footnote)
-                        .padding(.top, StandardSpacing.xs)
+                        .font(StandardFont.footnote.weight(.medium))
+                        .frame(minHeight: 44)
                     }
                 }
             }
@@ -249,8 +249,9 @@ struct TaskListsView: View {
                     }
                 } footer: {
                     Text("Deleting a list keeps its tasks; they move to the Inbox.")
+                        .sectionText()
                 }
-                Section("New list") {
+                Section {
                     HStack {
                         TextField("Name", text: $newName)
                         Button("Add") {
@@ -262,7 +263,7 @@ struct TaskListsView: View {
                         }
                         .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
-                }
+                } header: { Text("New list").sectionText() }
             }
             .navigationTitle("Lists")
             .navigationBarTitleDisplayMode(.inline)

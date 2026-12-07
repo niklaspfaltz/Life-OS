@@ -21,14 +21,14 @@ Palette (light / dark):
 | `warmWhite` | `#FAF8F4` | `#121211` | App background |
 | `cream` | `#F2EDE3` | `#1C1B19` | Grouped surfaces, cards |
 | `elevated` | `#FFFFFF` | `#242320` | Sheets, popovers, selected cards |
-| `mutedGrey` | `#65625D` | `#A6A098` | Secondary text, icons |
-| `faintGrey` | `#6D6A65` | `#908B84` | Tertiary text |
+| `mutedGrey` | `#55524D` | `#B4AEA6` | Secondary text, icons |
+| `faintGrey` | `#5E5B56` | `#A29C94` | Tertiary text |
 | `hairline` | `#E3DDD2` | `#2E2C29` | Separators, card borders |
-| `champagne` | `#7C6740` | `#C9AE7C` | Brand accent: progress, selection, focus, tint |
-| `olive` | `#66704F` | `#9BA383` | Positive / completed / habits |
-| `slateBlue` | `#4A6382` | `#8099B8` | Calendar, information, links |
-| `amber` | `#8F602F` | `#D19A5E` | Warnings, overdue (never alarming red for productivity) |
-| `clay` | `#A24A3F` | `#CC7468` | Destructive actions only |
+| `champagne` | `#6E5B37` | `#C9AE7C` | Brand accent: progress, selection, focus, tint |
+| `olive` | `#5A6345` | `#9BA383` | Positive / completed / habits |
+| `slateBlue` | `#435B79` | `#8099B8` | Calendar, information, links |
+| `amber` | `#7E5427` | `#D19A5E` | Warnings, overdue (never alarming red for productivity) |
+| `clay` | `#96402F` | `#D88478` | Destructive actions only |
 
 Semantic aliases (`StandardColor`): `background`, `surface`, `surfaceElevated`,
 `textPrimary`, `textSecondary`, `textTertiary`, `separator`, `accent`,
@@ -68,8 +68,8 @@ Continuous corner style everywhere.
 | Component | Description |
 |---|---|
 | `StandardCard` | Surface container: cream fill, 1 px hairline, radius 18, padding 16 |
-| `SectionHeader` | Uppercase caption label with optional trailing action |
-| `StatTile` | Label + metric value + optional footnote ("recorded" / "estimate") |
+| `SectionHeader` | Uppercase caption label with optional trailing action (44 pt hit area) |
+| `StatTile` | Label + metric value + optional footnote ("recorded" / "estimate"); a value too wide for one line switches to a smaller size instead of being truncated |
 | `ProgressRing` | Thin ring (3 pt) with champagne stroke, rounded caps, animates |
 | `CompletionCheck` | Circular check with spring + success haptic |
 | `PriorityMark` | 1–3 small bars, no loud colours |
@@ -77,7 +77,10 @@ Continuous corner style everywhere.
 | `EmptyStateView` | SF Symbol in light weight, one-line title, one-line hint, optional action |
 | `LoadingStateView` | Quiet shimmer placeholder rows (respects Reduce Motion) |
 | `PrimaryButtonStyle` / `SecondaryButtonStyle` | Charcoal filled / hairline outline |
-| `QuickActionButton` | Icon + label tile for Home quick actions |
+| `QuickActionButton` | Icon + label tile for Home quick actions (four across, two across at large text sizes) |
+| `InfoRow` | Read-only label + value row for lists; value in secondary text, stacked at accessibility sizes |
+| `FilterChip` + `FlowLayout` | Capsule filter chips that wrap onto new rows instead of scrolling off screen |
+| `.sectionText()` | Section header and footer text in lists and forms (the system grey is too light on the warm backgrounds) |
 | `TimelineGrid` | Hour grid used by Day/Week planner views |
 | `MetricChartStyle` | Swift Charts styling: no gridline noise, champagne series, muted axis labels |
 
@@ -100,5 +103,14 @@ Goals `flag`, Focus `timer`, Insights `chart.xyaxis.line`, Assistant
 ## Accessibility
 
 Dynamic Type through text styles, VoiceOver labels on every icon-only control,
-minimum 44 pt hit targets, contrast ≥ 4.5:1 for text tokens on their surfaces,
-charts expose `accessibilityChartDescriptor`-style summaries via labels.
+minimum 44 pt hit targets, contrast ≥ 4.5:1 for text tokens on their surfaces
+(with margin: secondary text ≥ 6:1, tertiary text and accents ≥ 5:1 in light
+mode), charts expose `accessibilityChartDescriptor`-style summaries via labels.
+Text is never truncated or shrunk below its Dynamic Type size: labels wrap, rows
+stack, grids drop to fewer columns. Decorative symbols are hidden from VoiceOver.
+
+The UI test `AccessibilityAuditTests` runs Xcode's accessibility audit (contrast,
+Dynamic Type, clipped text, hit regions, descriptions, traits) on every main
+screen in CI; any finding fails the build, except contrast / clipping / Dynamic
+Type findings on content that iOS itself draws or fades under the navigation bar,
+tab bar, toolbars and search fields, which are listed but not failing.

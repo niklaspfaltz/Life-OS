@@ -194,7 +194,7 @@ struct HabitEditor: View {
                         }
                     }
                 }
-                Section("Schedule") {
+                Section {
                     Picker("Repeat", selection: $scheduleKind) {
                         Text("Every day").tag(ScheduleKind.daily)
                         Text("On days").tag(ScheduleKind.weekdays)
@@ -209,7 +209,7 @@ struct HabitEditor: View {
                     Picker("Time of day", selection: $routine) {
                         ForEach(HabitRoutine.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                }
+                } header: { Text("Schedule").sectionText() }
                 Section {
                     Toggle("Reminder", isOn: $reminderOn)
                     if reminderOn { MinutesTimePicker(title: "Time", minutes: $reminderMinutes) }

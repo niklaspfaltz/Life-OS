@@ -30,13 +30,20 @@ struct InsightsView: View {
                 }
                 .pickerStyle(.segmented)
                 HStack {
-                    Button { shift(-1, calendar: calendar) } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Previous")
-                    Spacer()
+                    Button { shift(-1, calendar: calendar) } label: {
+                        Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Previous")
+                    Spacer(minLength: 0)
                     Text(title(summary.period, calendar: calendar)).font(StandardFont.headline)
-                    Spacer()
-                    Button { shift(1, calendar: calendar) } label: { Image(systemName: "chevron.right") }
-                        .disabled(summary.period.end > Date())
-                        .accessibilityLabel("Next")
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button { shift(1, calendar: calendar) } label: {
+                        Image(systemName: "chevron.right").frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .disabled(summary.period.end > Date())
+                    .accessibilityLabel("Next")
                 }
                 .foregroundStyle(StandardColor.textPrimary)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: StandardSpacing.s) {

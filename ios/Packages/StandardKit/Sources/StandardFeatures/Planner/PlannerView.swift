@@ -137,43 +137,56 @@ extension DayLoad.Level {
     }
 }
 
-/// Seven days around the selected one; swipe or tap to change.
+/// The selected day's week. Tap a day to open it; swipe for the previous or next week
+/// (VoiceOver: the actions "Previous week" and "Next week" on every day).
 struct WeekStrip: View {
     @Binding var selected: Date
     let calendar: Calendar
+    @ScaledMetric(relativeTo: .callout) var circle: CGFloat = 34
 
     var body: some View {
         let days = CalendarGrid.weekDays(containing: selected, calendar: calendar)
         HStack(spacing: 0) {
-            Button { selected = DayMath.addDays(-7, to: selected, calendar: calendar) } label: { Image(systemName: "chevron.left") }
-                .frame(width: 32, height: 44)
-                .accessibilityLabel("Previous week")
             ForEach(days, id: \.self) { day in
                 let isSelected = calendar.isDate(day, inSameDayAs: selected)
+                let isToday = calendar.isDateInToday(day)
                 Button { selected = day } label: {
                     VStack(spacing: 4) {
-                        Text(day.formatted(.dateTime.weekday(.narrow))).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
-                        Text(day.formatted(.dateTime.day()))
-                            .font(StandardFont.callout.weight(isSelected ? .semibold : .regular))
-                            .foregroundStyle(isSelected ? StandardColor.background : StandardColor.textPrimary)
-                            .frame(width: 32, height: 32)
-                            .background(isSelected ? StandardColor.charcoal : (calendar.isDateInToday(day) ? StandardColor.surface : .clear), in: Circle())
+                        Text(day.formatted(.dateTime.weekday(.narrow)))
+                            .font(StandardFont.caption)
+                            .foregroundStyle(StandardColor.textSecondary)
+                        // The circle is drawn behind the number, not as part of its frame, so the
+                        // number always sits on one solid colour.
+                        ZStack {
+                            Circle()
+                                .fill(isSelected ? StandardColor.charcoal : (isToday ? StandardColor.surface : Color.clear))
+                                .frame(width: circle, height: circle)
+                            Text(day.formatted(.dateTime.day()))
+                                .font(StandardFont.callout.weight(isSelected || isToday ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? StandardColor.background : StandardColor.textPrimary)
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
                     }
                     .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityAction(named: "Previous week") { shift(-7) }
+                .accessibilityAction(named: "Next week") { shift(7) }
             }
-            Button { selected = DayMath.addDays(7, to: selected, calendar: calendar) } label: { Image(systemName: "chevron.right") }
-                .frame(width: 32, height: 44)
-                .accessibilityLabel("Next week")
         }
         .foregroundStyle(StandardColor.textPrimary)
         .gesture(DragGesture(minimumDistance: 30).onEnded { value in
-            if value.translation.width < -50 { selected = DayMath.addDays(7, to: selected, calendar: calendar) }
-            if value.translation.width > 50 { selected = DayMath.addDays(-7, to: selected, calendar: calendar) }
+            if value.translation.width < -50 { shift(7) }
+            if value.translation.width > 50 { shift(-7) }
         })
+    }
+
+    private func shift(_ days: Int) {
+        selected = DayMath.addDays(days, to: selected, calendar: calendar)
     }
 }
 
@@ -188,7 +201,8 @@ struct DayTimeline: View {
     let onBlock: (TimeBlock) -> Void
 
     private let hourHeight: CGFloat = 60
-    private let gutter: CGFloat = 52
+    /// Width of the hour labels' column; grows with Dynamic Type so "10 AM" is never cut off.
+    @ScaledMetric(relativeTo: .caption) var gutter: CGFloat = 52
 
     private struct Item: Identifiable {
         var id: String
@@ -216,11 +230,14 @@ struct DayTimeline: View {
                 ZStack(alignment: .topLeading) {
                     VStack(spacing: 0) {
                         ForEach(0..<24, id: \.self) { hour in
+                            // The hour's line runs along the top of its row and its label sits just
+                            // below the line, inside the row, so no label overlaps the row above.
                             HStack(alignment: .top, spacing: StandardSpacing.xs) {
                                 Text(DayMath.date(on: dayStart, minutesSinceMidnight: hour * 60, calendar: calendar).formatted(.dateTime.hour()))
-                                    .font(StandardFont.caption).foregroundStyle(StandardColor.textTertiary)
+                                    .font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                                    .lineLimit(1)
                                     .frame(width: gutter - StandardSpacing.xs, alignment: .trailing)
-                                    .offset(y: -7)
+                                    .padding(.top, 3)
                                 Rectangle().fill(StandardColor.separator).frame(height: 1)
                             }
                             .frame(height: hourHeight, alignment: .top)
