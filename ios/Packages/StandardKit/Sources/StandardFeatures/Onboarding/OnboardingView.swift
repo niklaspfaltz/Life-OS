@@ -4,10 +4,22 @@ import StandardDesign
 import StandardIntegrations
 import SwiftUI
 
-/// First launch: name, then optional connections. Every step can be skipped; nothing is
-/// requested from the system until the user taps the button for it.
+/// First launch: the app guide with the name first and the privacy promise last.
 struct OnboardingView: View {
+    var body: some View { AppGuideView(mode: .firstRun) }
+}
+
+/// The app guide (`AppGuide`): one page per chapter, explaining every feature, with the
+/// choices that belong there right on the page (look, journal rhythm and design, the
+/// morning day planner, connections). First launch shows it full screen with a name page and
+/// Skip; Settings → Help → App guide and Home's "What's new" show it as a tour. Nothing is
+/// requested from the system until the user taps the button for it.
+struct AppGuideView: View {
+    enum Mode { case firstRun, tour }
+
     @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    let mode: Mode
     @State private var step = 0
     @State private var name = ""
     @State private var calendarAccess: CalendarAccess?
@@ -15,22 +27,41 @@ struct OnboardingView: View {
     @State private var notificationsAllowed: Bool?
     @State private var cloudStatus: CloudAccountStatus?
 
-    private let lastStep = 2
+    private enum Page: Hashable {
+        case welcome
+        case chapter(AppGuide.Chapter)
+        case privacy
+    }
+
+    private var pages: [Page] {
+        let chapters = AppGuide.chapters.map(Page.chapter)
+        return mode == .firstRun ? [.welcome] + chapters + [.privacy] : chapters
+    }
 
     var body: some View {
+        let pages = pages
+        let last = pages.count - 1
         VStack(spacing: 0) {
+            if mode == .tour {
+                HStack {
+                    Spacer()
+                    Button("Close") { finish() }
+                        .frame(minHeight: 44)
+                        .padding(.horizontal, StandardSpacing.screenMargin)
+                }
+            }
             TabView(selection: $step) {
-                welcome.tag(0)
-                connections.tag(1)
-                privacy.tag(2)
+                ForEach(pages.indices, id: \.self) { index in
+                    page(pages[index]).tag(index)
+                }
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
             .indexViewStyle(.page(backgroundDisplayMode: .always))
 
             VStack(spacing: StandardSpacing.s) {
-                Button(step == lastStep ? "Start" : "Continue") { advance() }
+                Button(step == last ? (mode == .firstRun ? "Start" : "Done") : "Continue") { advance(last: last) }
                     .buttonStyle(PrimaryButtonStyle())
-                if step < lastStep {
+                if mode == .firstRun && step < last {
                     Button { finish() } label: {
                         Text("Skip")
                             .font(StandardFont.callout)
@@ -47,6 +78,15 @@ struct OnboardingView: View {
         .task {
             name = app.preferences.displayName
             cloudStatus = await CloudAccountStatus.current()
+        }
+    }
+
+    @ViewBuilder
+    private func page(_ page: Page) -> some View {
+        switch page {
+        case .welcome: welcome
+        case .chapter(let chapter): chapterPage(chapter)
+        case .privacy: privacy
         }
     }
 
@@ -70,26 +110,84 @@ struct OnboardingView: View {
                         .padding(StandardSpacing.m)
                         .background(StandardColor.surface, in: RoundedRectangle(cornerRadius: StandardRadius.medium))
                         .submitLabel(.continue)
-                        .onSubmit { advance() }
+                        .onSubmit { advance(last: pages.count - 1) }
                 }
+                Text("The next pages show what STANDARD can do. Pick a look and how you like to journal on the way, or skip and do it later in Settings.")
+                    .font(StandardFont.footnote)
+                    .foregroundStyle(StandardColor.textSecondary)
             }
             .padding(StandardSpacing.screenMargin)
             .padding(.top, StandardSpacing.xxl)
         }
     }
 
-    private var connections: some View {
+    private func chapterPage(_ chapter: AppGuide.Chapter) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: StandardSpacing.l) {
-                Text("Connect what you use")
-                    .font(StandardFont.title)
-                    .foregroundStyle(StandardColor.textPrimary)
-                Text("All optional. You can change each of these later in Settings.")
-                    .font(StandardFont.callout)
-                    .foregroundStyle(StandardColor.textSecondary)
+                VStack(alignment: .leading, spacing: StandardSpacing.xs) {
+                    Image(systemName: chapter.symbol)
+                        .font(.system(size: 30, weight: .light))
+                        .foregroundStyle(StandardColor.accent)
+                        .accessibilityHidden(true)
+                    Text(chapter.title).font(StandardFont.title).foregroundStyle(StandardColor.textPrimary)
+                    Text(chapter.summary).font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
+                }
+                if let choice = chapter.choice { choiceView(choice) }
+                VStack(alignment: .leading, spacing: StandardSpacing.m) {
+                    ForEach(chapter.features, id: \.self) { feature in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(feature.title).font(StandardFont.headline).foregroundStyle(StandardColor.textPrimary)
+                            Text(feature.detail).font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                Text("Later: \(chapter.settingsPath)")
+                    .font(StandardFont.footnote)
+                    .foregroundStyle(StandardColor.textTertiary)
+            }
+            .padding(StandardSpacing.screenMargin)
+            .padding(.top, StandardSpacing.xl)
+        }
+    }
 
+    @ViewBuilder
+    private func choiceView(_ choice: AppGuide.Choice) -> some View {
+        @Bindable var preferences = app.preferences
+        switch choice {
+        case .look:
+            StandardCard {
+                VStack(alignment: .leading, spacing: StandardSpacing.s) {
+                    Picker("Appearance", selection: $preferences.appearance) {
+                        ForEach(AppearancePreference.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    AccentPicker(selection: $preferences.accent)
+                    Picker("Spacing", selection: $preferences.density) {
+                        ForEach(LayoutDensity.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+            }
+        case .journal:
+            StandardCard {
+                VStack(alignment: .leading, spacing: StandardSpacing.s) {
+                    Text("When do you like to write?").font(StandardFont.headline)
+                    FlowLayout {
+                        ForEach(JournalSchedule.Moments.allCases) { moments in
+                            FilterChip(moments.title, selected: preferences.journalSchedule.moments == moments) {
+                                preferences.journalSchedule.moments = moments
+                            }
+                        }
+                    }
+                    Text("Design").font(StandardFont.headline)
+                    JournalStylePicker(selection: $preferences.journalStyle)
+                }
+            }
+        case .dayPlanner:
+            VStack(alignment: .leading, spacing: StandardSpacing.s) {
                 ConnectionRow(symbol: "calendar", title: "Apple Calendar",
-                              detail: "See your events next to your plan. STANDARD changes them only when you save a change.",
+                              detail: "Google, Outlook, Exchange and other accounts you added in iOS Settings come along. STANDARD changes events only when you save a change.",
                               state: calendarState) {
                     Task {
                         let access = await app.calendarProvider.requestAccess()
@@ -97,7 +195,14 @@ struct OnboardingView: View {
                         app.preferences.calendarConnected = access.canRead
                     }
                 }
-
+                StandardCard {
+                    Toggle("Open the day planner in the morning", isOn: Binding(
+                        get: { app.preferences.planning.morningPlanner },
+                        set: { value in app.preferences.updatePlanning { $0.morningPlanner = value } }))
+                }
+            }
+        case .connections:
+            VStack(alignment: .leading, spacing: StandardSpacing.s) {
                 if app.health.isAvailable {
                     ConnectionRow(symbol: "heart", title: "Apple Health",
                                   detail: "Sleep, activity and workouts in Health and Insights. Read only, never stored.",
@@ -113,15 +218,18 @@ struct OnboardingView: View {
                         }
                     }
                 }
-
                 ConnectionRow(symbol: "bell", title: "Notifications",
-                              detail: "Reminders for tasks, habits and focus sessions you set.",
+                              detail: "Reminders for tasks, habits, focus sessions and your journal times.",
                               state: notificationState) {
                     Task { notificationsAllowed = await app.reminders.requestAuthorization() }
                 }
             }
-            .padding(StandardSpacing.screenMargin)
-            .padding(.top, StandardSpacing.xl)
+        case .claude:
+            StandardCard {
+                Text("Connect Claude when you are ready in Settings → Claude. It starts with no access until you choose modules.")
+                    .font(StandardFont.callout)
+                    .foregroundStyle(StandardColor.textSecondary)
+            }
         }
     }
 
@@ -134,6 +242,7 @@ struct OnboardingView: View {
                 PrivacyPoint(symbol: "icloud", text: cloudText)
                 PrivacyPoint(symbol: "sparkle", text: "STANDARD has no AI of its own. You can connect your own Claude later in Settings → Claude, and it only sees the modules you allow. Journal and Health stay private unless you turn them on.")
                 PrivacyPoint(symbol: "hand.raised", text: "Claude never deletes anything without your approval, and every action is logged in Settings → Claude.")
+                PrivacyPoint(symbol: "questionmark.circle", text: "You can open this guide again any time in Settings → Help.")
             }
             .padding(StandardSpacing.screenMargin)
             .padding(.top, StandardSpacing.xl)
@@ -168,9 +277,9 @@ struct OnboardingView: View {
         }
     }
 
-    private func advance() {
-        if step == 0 { saveName() }
-        if step < lastStep {
+    private func advance(last: Int) {
+        if step == 0, mode == .firstRun { saveName() }
+        if step < last {
             withAnimation { step += 1 }
         } else {
             finish()
@@ -183,9 +292,16 @@ struct OnboardingView: View {
     }
 
     private func finish() {
-        saveName()
-        app.preferences.onboardingCompleted = true
-        app.preferencesDidChange()
+        app.preferences.guideVersionSeen = AppGuide.version
+        switch mode {
+        case .firstRun:
+            saveName()
+            app.preferences.onboardingCompleted = true
+            app.preferencesDidChange()
+        case .tour:
+            app.preferencesDidChange()
+            dismiss()
+        }
     }
 }
 

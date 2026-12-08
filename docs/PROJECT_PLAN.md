@@ -54,6 +54,7 @@ widgets or Live Activity at runtime.
 | Insights (week / month) | ✅ logic · 🟡 UI |
 | My modules: user-defined trackers (typed fields, day summary, chart, goal, Home card, history with undo) | ✅ logic, SwiftData tests and UI smoke test (CI) · 🟡 on a device |
 | Look: accent presets, density, appearance (Settings → Look; widgets and Live Activity follow the accent) | ✅ presets and contrast (tested) · 🟡 UI |
+| App guide (every feature, choices for look, journal, day planner, connections; reopen in Settings → Help; "New in STANDARD" on Home) and Settings grouped by topic | ✅ guide content (tested) · 🟡 UI (next CI run) |
 
 ## Phase 4 — Apple integrations
 | Item | Status |

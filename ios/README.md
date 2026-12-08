@@ -75,7 +75,7 @@ signs it in; Health on iPad needs iPadOS 17 or later.
 ## 3. Things to know
 
 * **iCloud sync** needs an iCloud account on the device. Without one, or with
-  Settings → Sync off, data stays on the device (`StorageMode.local`). Turning
+  Settings → iCloud sync off, data stays on the device (`StorageMode.local`). Turning
   sync on or off takes effect after a restart. Before the first App Store
   release, deploy the CloudKit schema to production in the CloudKit console.
 * **App icon**: `App/Resources/Assets.xcassets/AppIcon.appiconset` has no

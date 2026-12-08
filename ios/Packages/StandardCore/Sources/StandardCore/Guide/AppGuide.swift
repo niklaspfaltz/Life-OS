@@ -1,0 +1,115 @@
+import Foundation
+
+/// The app guide: what STANDARD can do, chapter by chapter. Shown after the first launch
+/// (with choices for the look, the journal and the day planner along the way) and at any
+/// time from Settings → Help → App guide. Every module is explained in a chapter (tested).
+public enum AppGuide {
+    /// Raised when the guide gains something worth showing to people who already saw it:
+    /// Home then offers "What's new" once.
+    public static let version = 1
+
+    public struct Feature: Hashable, Sendable {
+        public let title: String
+        public let detail: String
+    }
+
+    /// What the user can choose on a chapter's page, right there in the guide.
+    public enum Choice: String, Hashable, Sendable {
+        case look, journal, dayPlanner, connections, claude
+    }
+
+    public struct Chapter: Identifiable, Hashable, Sendable {
+        public let id: String
+        public let title: String
+        public let symbol: String
+        public let summary: String
+        public let modules: [AppModule]
+        public let features: [Feature]
+        public let choice: Choice?
+        /// The settings page where this can be changed later.
+        public let settingsPath: String
+    }
+
+    public static let chapters: [Chapter] = [
+        Chapter(id: "look", title: "Make it yours", symbol: "paintpalette",
+                summary: "Pick a look now. You can change it any time.",
+                modules: [.settings],
+                features: [
+                    Feature(title: "Appearance", detail: "Light, dark or the same as your iPhone."),
+                    Feature(title: "Accent colour", detail: "Six calm colours for buttons, rings and widgets."),
+                    Feature(title: "Spacing", detail: "Comfortable or compact, for more on one screen."),
+                ],
+                choice: .look, settingsPath: "Settings → Look"),
+        Chapter(id: "home", title: "Home", symbol: AppModule.home.symbol,
+                summary: "Your day at a glance: what's next, open tasks, habits, ideas for free time and your journal prompt.",
+                modules: [.home],
+                features: [
+                    Feature(title: "Cards you choose", detail: "Show, hide and reorder the cards in Customize Home."),
+                    Feature(title: "Tab bar", detail: "Pick the three modules next to Home; the rest live under More."),
+                    Feature(title: "Widgets and Siri", detail: "Today, tasks, habits, focus and journal on the Home Screen, plus shortcuts like “Add a task”."),
+                ],
+                choice: nil, settingsPath: "Settings → Home & tab bar"),
+        Chapter(id: "day", title: "Plan your day", symbol: "sun.horizon",
+                summary: "STANDARD reads your calendars, knows when you work or have school, and suggests what fits your free time.",
+                modules: [.planner, .tasks],
+                features: [
+                    Feature(title: "Planner", detail: "Day, week and month with your Apple calendars and time blocks."),
+                    Feature(title: "Day planner", detail: "Free and busy time, the kind of day (workday, weekend, holiday) and ideas for the gaps. Tap an entry to say what it means."),
+                    Feature(title: "Tasks", detail: "Lists, due dates, priorities, subtasks, repeats and smart views."),
+                ],
+                choice: .dayPlanner, settingsPath: "Settings → Planner & calendars"),
+        Chapter(id: "journal", title: "Journal", symbol: AppModule.journal.symbol,
+                summary: "A private place to write: a morning page to look ahead, an evening reflection to look back.",
+                modules: [.journal],
+                features: [
+                    Feature(title: "Your rhythm", detail: "Write whenever, in the morning, in the evening or both, with reminders if you like."),
+                    Feature(title: "Evening reflection", detail: "Walk through your plan, your habits and what you did with your free time, then note the highlight."),
+                    Feature(title: "Designs", detail: "Seven paper styles, from classic to a ruled notebook or a typewriter page."),
+                    Feature(title: "Lock", detail: "Open the journal with Face ID; Claude sees it only if you allow it separately."),
+                ],
+                choice: .journal, settingsPath: "Settings → Journal"),
+        Chapter(id: "habits", title: "Habits, goals and focus", symbol: AppModule.habits.symbol,
+                summary: "Build routines, work toward goals and protect time to concentrate.",
+                modules: [.habits, .goals, .focus],
+                features: [
+                    Feature(title: "Habits", detail: "Daily, on some weekdays or a few times a week, with streaks and reminders."),
+                    Feature(title: "Goals", detail: "Milestones, linked tasks and whether you are on pace."),
+                    Feature(title: "Focus", detail: "Timer or pomodoro with a Live Activity on the Lock Screen."),
+                ],
+                choice: nil, settingsPath: "Settings → Notifications"),
+        Chapter(id: "collect", title: "Collect and learn", symbol: AppModule.knowledge.symbol,
+                summary: "Keep what matters to you: things you own or want, notes and your own trackers.",
+                modules: [.collector, .knowledge, .modules],
+                features: [
+                    Feature(title: "Collector", detail: "Collections with photos, a wishlist and totals."),
+                    Feature(title: "Knowledge", detail: "Notes, ideas, quotes and book notes with tags."),
+                    Feature(title: "My modules", detail: "Track anything (water, reading, spending) with your own fields, charts and goals."),
+                ],
+                choice: nil, settingsPath: "More → My modules"),
+        Chapter(id: "insights", title: "Health and insights", symbol: AppModule.insights.symbol,
+                summary: "See how sleep, activity, habits and focus go together over weeks and months.",
+                modules: [.health, .insights],
+                features: [
+                    Feature(title: "Apple Health", detail: "Sleep, steps, heart rate and workouts, read only and never uploaded."),
+                    Feature(title: "Insights", detail: "Week and month summaries of everything you track."),
+                ],
+                choice: .connections, settingsPath: "Settings → Apple Health"),
+        Chapter(id: "claude", title: "Your own Claude", symbol: "sparkle",
+                summary: "STANDARD has no AI of its own. Connect your Claude and it can plan, add and sort things for you, within what you allow.",
+                modules: [],
+                features: [
+                    Feature(title: "You decide", detail: "Turn access on per module. Journal and Health stay off unless you turn them on."),
+                    Feature(title: "Nothing silent", detail: "Claude never deletes without your approval, and every action is in the activity log."),
+                    Feature(title: "Look and layout", detail: "Claude can suggest a new look or Home layout; it changes only after you approve, and you can undo it."),
+                ],
+                choice: .claude, settingsPath: "Settings → Claude"),
+    ]
+
+    /// Modules the guide explains (all of them but Settings, which every chapter points into).
+    public static var coveredModules: Set<AppModule> { Set(chapters.flatMap(\.modules)) }
+
+    /// Whether Home should offer the guide to someone who finished onboarding earlier.
+    public static func offersWhatsNew(seenVersion: Int, onboardingCompleted: Bool) -> Bool {
+        onboardingCompleted && seenVersion < version
+    }
+}

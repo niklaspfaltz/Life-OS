@@ -3,7 +3,7 @@ import Observation
 import StandardData
 
 /// Keeps the journal behind Face ID / Touch ID / the device passcode when the user turns the
-/// lock on (Settings → Privacy). The journal locks whenever the app goes to the background.
+/// lock on (Settings → Journal). The journal locks whenever the app goes to the background.
 /// The lock hides the journal in STANDARD's UI and guards the data export; what Claude may
 /// read is decided separately by the Journal permission in Settings → Claude.
 @MainActor

@@ -32,7 +32,7 @@ threat model, the controls and where they are implemented.
 | Delete | Never executed directly. Creates a `PendingDeletion` the user approves in STANDARD |
 | Health | Requires module toggle **and** explicit "share health data with Claude" authorisation |
 | Journal | Independent toggle, off by default. The evening reflection is an ordinary journal entry and follows the same toggle |
-| Look and layout | Like custom modules: on for new installs, off for installs that stored their permissions earlier. Claude can only pick from fixed presets (appearance, six accent colours, two densities, which Home cards show in which order, the three tab-bar modules). Every change waits for the user's approval, lists what changes, and can be undone part by part in Settings → Layout → Changes by Claude. No colours, fonts, code or screens of Claude's own |
+| Look and layout | Like custom modules: on for new installs, off for installs that stored their permissions earlier. Claude can only pick from fixed presets (appearance, six accent colours, two densities, which Home cards show in which order, the three tab-bar modules). Every change waits for the user's approval, lists what changes, and can be undone part by part in Settings → Home & tab bar → Changes by Claude. No colours, fonts, code or screens of Claude's own |
 | Custom modules | Like the other personal modules on a new install; off on an install that stored its permissions before the module existed, until the user turns it on. New modules and changes to a module always wait for the user's approval, show what changes, and can be undone; entries follow the module's level. A module is data (typed fields, chart, goal): Claude cannot add code, screens or network access |
 | Day planning | Shared under the Planner module: for 14 days, which kind of day it is, busy and free times, and what each calendar entry means (work, school, time off, holiday, appointment, doesn't block). Entry titles, calendar names and holiday names go with it only when the Calendar module is allowed too; tasks, habits and goals appear among the suggestions only when their module is allowed. Claude can add rules for what entries mean and ideas for free time; both apply without a prompt, never change calendar entries, never override a rule the user made, and are listed with "set by Claude" in Settings → Planner → Day planner, where the user removes them |
 
@@ -79,11 +79,11 @@ Settings → Claude → Activity.
 
 ### Data export and disconnection
 
-* Settings → Data → Export creates a JSON archive of all STANDARD entities
+* Settings → Your data → Export creates a JSON archive of all STANDARD entities
   (share sheet). Health and calendar data are not exported (they belong to
   Apple Health / Calendar).
 * Settings → Claude → Disconnect revokes tokens and purges the server mirror.
-* Settings → Data → Delete all STANDARD data (with confirmation) removes local
+* Settings → Your data → Delete all data (with confirmation) removes local
   and iCloud records.
 
 ## Known limitations / open items

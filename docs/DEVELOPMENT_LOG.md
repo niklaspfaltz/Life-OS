@@ -380,9 +380,7 @@
 * The Journal tab shows today's pages from the schedule (written or not); the
   day planner offers the morning page in the morning when the user writes in
   the morning and has not yet.
-* Settings: a "Journal" page under Planning holds design, schedule, reminders
-  and the lock (moved from the main list). The full regrouping of Settings and
-  the app guide come next.
+* Settings → Journal holds design, schedule, reminders and the lock.
 * Claude: the reflection is an ordinary journal entry, so Claude sees it only
   with the separate Journal permission, like any other entry.
 * Verified here: StandardCore 180 tests (styles' contrast and migration,
@@ -394,4 +392,29 @@
   schedule stored, reset and migrated; the reflection becomes the entry and
   ticks off only what was marked). Not verified: the SwiftUI screens beyond the
   syntax check, notifications and the evening pop-up on a device.
+
+### App guide and Settings structure
+* `AppGuide` (StandardCore): eight chapters (Make it yours, Home, Plan your
+  day, Journal, Habits goals and focus, Collect and learn, Health and
+  insights, Your own Claude), each with a summary, its features, where to
+  change it later and, where it fits, a choice on the page. Every module is
+  explained in a chapter (tested).
+* First launch: name, the chapters, then "Private by design". Choices along
+  the way: appearance, accent and spacing; when to journal and the journal
+  design; Apple Calendar and the morning day planner; Apple Health and
+  notifications. Skip works on every page; nothing is asked from iOS until the
+  user taps Connect.
+* The guide opens again from Settings → Help → App guide. People who finished
+  onboarding before the guide existed get a "New in STANDARD" card on Home
+  (Take the tour / Not now) once per guide version.
+* Settings grouped by topic, one page each: Profile · Personalize (Look, Home &
+  tab bar, Journal) · Plan & remind (Planner & calendars, Notifications, Apple
+  Health) · Claude (Claude, Account) · Privacy & data (iCloud sync, Your data)
+  · Help (App guide, version). Rows have icons and a short summary (look,
+  journal design, Claude access, sync on or off).
+* Verified here: StandardCore 183 tests, `check-ios.sh` (type-check of the
+  non-UI code, syntax of all 91 files). The smoke test now opens Look, Home &
+  tab bar, Journal, Planner, Apple Health and Claude by accessibility
+  identifier (needs the macOS CI job). Not verified: the guide and the new
+  Settings pages on a device.
 

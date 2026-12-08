@@ -12,6 +12,7 @@ struct HomeView: View {
     @State private var showingCustomize = false
     @State private var showingNewTask = false
     @State private var showingJournal = false
+    @State private var showingGuide = false
     @State private var addingEntryTo: CustomModule?
     @State private var error: String?
 
@@ -23,6 +24,8 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: density.sectionSpacing) {
                 header(now: now, calendar: calendar)
                 if app.claudeRequestCount > 0 { claudeBanner }
+                if AppGuide.offersWhatsNew(seenVersion: app.preferences.guideVersionSeen,
+                                           onboardingCompleted: app.preferences.onboardingCompleted) { whatsNew }
                 ForEach(app.preferences.dashboardLayout.visibleSections) { section in
                     sectionView(section, now: now, calendar: calendar)
                 }
@@ -44,6 +47,7 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $showingCustomize) { DashboardCustomizeView() }
+        .fullScreenCover(isPresented: $showingGuide) { AppGuideView(mode: .tour) }
         .sheet(isPresented: $showingNewTask) { TaskEditor(task: nil) }
         .sheet(isPresented: $showingJournal) { JournalEditor(entry: nil, day: Date()) }
         .sheet(item: $addingEntryTo) { module in CustomEntryEditor(module: module, entry: nil) }
@@ -61,6 +65,27 @@ struct HomeView: View {
                 .font(StandardFont.display).foregroundStyle(StandardColor.textPrimary)
         }
         .padding(.top, StandardSpacing.s)
+    }
+
+    /// Shown once after an update that adds to the app guide, until opened or dismissed.
+    private var whatsNew: some View {
+        StandardCard {
+            VStack(alignment: .leading, spacing: StandardSpacing.s) {
+                HStack(spacing: StandardSpacing.s) {
+                    Image(systemName: "sparkles").foregroundStyle(StandardColor.accent).accessibilityHidden(true)
+                    Text("New in STANDARD").font(StandardFont.headline)
+                }
+                Text("Journal designs, a morning page and an evening reflection, plus a guide to everything STANDARD can do.")
+                    .font(StandardFont.callout)
+                    .foregroundStyle(StandardColor.textSecondary)
+                HStack(spacing: StandardSpacing.s) {
+                    Button("Take the tour") { showingGuide = true }
+                        .buttonStyle(PrimaryButtonStyle())
+                    Button("Not now") { app.preferences.guideVersionSeen = AppGuide.version }
+                        .buttonStyle(SecondaryButtonStyle())
+                }
+            }
+        }
     }
 
     private var claudeBanner: some View {

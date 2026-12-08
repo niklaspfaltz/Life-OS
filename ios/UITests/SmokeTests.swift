@@ -114,10 +114,12 @@ final class SmokeTests: XCTestCase {
     @MainActor
     private func openSettingsPages(_ app: XCUIApplication) {
         let pages: [(XCUIElement, String)] = [
-            (app.buttons["Tab bar"].firstMatch, "Tab bar"),
-            (app.buttons["Planner & calendars"].firstMatch, "Planner"),
-            (app.buttons["Apple Health"].firstMatch, "Apple Health"),
-            (app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Claude'")).firstMatch, "Claude"),
+            (app.buttons["settings.look"].firstMatch, "Look"),
+            (app.buttons["settings.layout"].firstMatch, "Home & tab bar"),
+            (app.buttons["settings.journal"].firstMatch, "Journal"),
+            (app.buttons["settings.planner"].firstMatch, "Planner"),
+            (app.buttons["settings.health"].firstMatch, "Apple Health"),
+            (app.buttons["settings.claude"].firstMatch, "Claude"),
         ]
         for (index, page) in pages.enumerated() {
             open(app, page.0, expecting: page.1, name: String(format: "%02d Settings %@", index + 20, page.1))

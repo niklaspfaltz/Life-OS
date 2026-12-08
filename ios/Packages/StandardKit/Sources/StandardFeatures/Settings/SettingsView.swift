@@ -5,17 +5,13 @@ import StandardIntegrations
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Settings: profile, navigation, planner and calendars, notifications, Health, Claude,
-/// account, iCloud and data export/deletion.
+/// Settings, grouped so each page holds one topic: Profile · Personalize (look, Home and tab
+/// bar, journal) · Plan and remind (planner and calendars, notifications, Apple Health) ·
+/// Claude (access, account) · Privacy and data (iCloud, export and delete) · Help (app guide,
+/// about).
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
-    @State private var error: String?
-    @State private var cloudStatus: CloudAccountStatus?
-    @State private var showDashboard = false
-    @State private var exportDocument: JSONExportDocument?
-    @State private var showExporter = false
-    @State private var confirmDeleteAll = false
-    @State private var syncSettingAtLaunch: Bool?
+    @State private var showsGuide = false
 
     var body: some View {
         @Bindable var preferences = app.preferences
@@ -26,54 +22,37 @@ struct SettingsView: View {
             } header: { Text("Profile").sectionText() }
 
             Section {
-                Picker("Appearance", selection: $preferences.appearance) {
-                    ForEach(AppearancePreference.allCases, id: \.self) { Text($0.title).tag($0) }
+                SettingsRow("Look", symbol: "paintpalette", tint: StandardColor.accent, value: lookSummary, id: "look") {
+                    LookSettingsPage()
                 }
-                AccentPicker(selection: $preferences.accent)
-                Picker("Spacing", selection: $preferences.density) {
-                    ForEach(LayoutDensity.allCases, id: \.self) { Text($0.title).tag($0) }
+                SettingsRow("Home & tab bar", symbol: "square.grid.2x2", tint: AppModule.home.tint, id: "layout") {
+                    LayoutSettingsView()
                 }
-            } header: { Text("Look").sectionText() }
-
-            Section {
-                NavigationLink("Tab bar") { TabBarSettingsView() }
-                Button("Customize Home") { showDashboard = true }
-                if !preferences.layoutHistory.isEmpty {
-                    NavigationLink {
-                        LayoutHistoryView()
-                    } label: {
-                        InfoRow("Changes by Claude", value: "\(preferences.layoutHistory.revisions.count)")
-                    }
-                }
-            } header: {
-                Text("Layout")
-                    .sectionText()
-            } footer: {
-                Text("With “Look and layout” allowed, Claude can suggest a new look, Home cards or tab bar. Nothing changes until you approve it, and each change can be undone.")
-                    .sectionText()
-            }
-
-            Section {
-                NavigationLink("Planner & calendars") { PlannerSettingsView() }
-                NavigationLink {
+                SettingsRow("Journal", symbol: AppModule.journal.symbol, tint: AppModule.journal.tint,
+                            value: preferences.journalStyle.title, id: "journal") {
                     JournalSettingsView()
-                } label: {
-                    InfoRow("Journal", value: preferences.journalSchedule.summary)
                 }
-                NavigationLink("Notifications") { NotificationSettingsView() }
-                NavigationLink("Apple Health") { HealthSettingsView() }
-            } header: { Text("Planning").sectionText() }
+            } header: { Text("Personalize").sectionText() }
 
             Section {
-                NavigationLink {
-                    ClaudeSettingsView()
-                } label: {
-                    InfoRow("Claude", value: claudeSummary)
+                SettingsRow("Planner & calendars", symbol: AppModule.planner.symbol, tint: AppModule.planner.tint, id: "planner") {
+                    PlannerSettingsView()
                 }
-                NavigationLink {
+                SettingsRow("Notifications", symbol: "bell", tint: StandardColor.warning, id: "notifications") {
+                    NotificationSettingsView()
+                }
+                SettingsRow("Apple Health", symbol: AppModule.health.symbol, tint: AppModule.health.tint,
+                            value: preferences.healthConnected ? "Connected" : nil, id: "health") {
+                    HealthSettingsView()
+                }
+            } header: { Text("Plan & remind").sectionText() }
+
+            Section {
+                SettingsRow("Claude", symbol: "sparkle", tint: StandardColor.accent, value: claudeSummary, id: "claude") {
+                    ClaudeSettingsView()
+                }
+                SettingsRow("Account", symbol: "person.crop.circle", tint: StandardColor.informative, value: accountSummary, id: "account") {
                     AccountSettingsView()
-                } label: {
-                    InfoRow("Account", value: accountSummary)
                 }
             } header: {
                 Text("Claude")
@@ -84,64 +63,38 @@ struct SettingsView: View {
             }
 
             Section {
-                InfoRow("iCloud", value: cloudStatus?.title ?? "Checking…")
-                InfoRow("Storage", value: storageTitle)
-                Toggle("Sync with iCloud", isOn: $preferences.iCloudSync)
-                if let initial = syncSettingAtLaunch, initial != preferences.iCloudSync {
-                    Text("Restart STANDARD to apply this change.")
-                        .font(StandardFont.footnote)
-                        .foregroundStyle(StandardColor.warning)
+                SettingsRow("iCloud sync", symbol: "icloud", tint: StandardColor.informative,
+                            value: preferences.iCloudSync ? "On" : "Off", id: "sync") {
+                    SyncSettingsView()
                 }
-            } header: {
-                Text("Sync")
-                    .sectionText()
-            } footer: {
-                Text("Your data syncs through your private iCloud database. Nothing is lost when sync is off: it stays on this device.")
-                    .sectionText()
-            }
+                SettingsRow("Your data", symbol: "tray.full", tint: StandardColor.positive, id: "data") {
+                    DataSettingsView()
+                }
+            } header: { Text("Privacy & data").sectionText() }
 
             Section {
-                Button("Export data") { export() }
-                Button("Delete all data", role: .destructive) { confirmDeleteAll = true }
-            } header: {
-                Text("Your data")
-                    .sectionText()
-            } footer: {
-                Text("The export is a JSON file of everything STANDARD stores. Apple Calendar events and Health data stay in those apps and are not included.")
-                    .sectionText()
-            }
-
-            Section {
+                Button { showsGuide = true } label: {
+                    Label { Text("App guide").foregroundStyle(StandardColor.textPrimary) } icon: {
+                        SettingsIcon(symbol: "questionmark.circle", tint: StandardColor.accent)
+                    }
+                }
+                .accessibilityIdentifier("settings.guide")
                 InfoRow("Version", value: Self.versionString)
-                Text("STANDARD stores your data on your devices and in your iCloud account. Data reaches Claude only through the access you grant here.")
-                    .font(StandardFont.footnote)
-                    .foregroundStyle(StandardColor.textSecondary)
-            } header: { Text("About").sectionText() }
+            } header: { Text("Help").sectionText() } footer: {
+                Text("STANDARD stores your data on your devices and in your iCloud account. Data reaches Claude only through the access you grant.")
+                    .sectionText()
+            }
         }
         .scrollContentBackground(.hidden)
         .standardScreen()
         .navigationTitle("Settings")
-        .task {
-            if syncSettingAtLaunch == nil { syncSettingAtLaunch = app.preferences.iCloudSync }
-            cloudStatus = await CloudAccountStatus.current()
-        }
-        .sheet(isPresented: $showDashboard) { DashboardCustomizeView() }
-        .fileExporter(isPresented: $showExporter, document: exportDocument, contentType: .json,
-                      defaultFilename: "STANDARD-export-\(Self.fileDate.string(from: Date()))") { result in
-            if case .failure(let failure) = result { error = failure.localizedDescription }
-            exportDocument = nil
-        }
-        .confirmationDialog("Delete all STANDARD data?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
-            Button("Delete everything", role: .destructive) {
-                perform($error) { try app.deleteAllLocalData() }
-            }
-        } message: {
-            Text(app.store.storageMode == .iCloud
-                 ? "Tasks, journal, habits, goals and every other record are removed from this device and from your other devices through iCloud. This cannot be undone. Export your data first if you want a copy."
-                 : "Tasks, journal, habits, goals and every other record are removed from this device. This cannot be undone. Export your data first if you want a copy.")
-        }
+        .fullScreenCover(isPresented: $showsGuide) { AppGuideView(mode: .tour) }
         .onChange(of: app.preferences.displayName) { app.refreshSnapshot() }
-        .errorAlert($error)
+    }
+
+    private var lookSummary: String {
+        let preferences = app.preferences
+        return preferences.appearance.title + " · " + preferences.accent.title
     }
 
     private var claudeSummary: String {
@@ -159,12 +112,208 @@ struct SettingsView: View {
         }
     }
 
+    static var versionString: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "–"
+        let build = info?["CFBundleVersion"] as? String ?? "–"
+        return "\(version) (\(build))"
+    }
+}
+
+/// A Settings row: a tinted icon, the title, an optional summary, and the page it opens.
+struct SettingsRow<Destination: View>: View {
+    let title: String
+    let symbol: String
+    let tint: Color
+    let value: String?
+    let id: String
+    let destination: () -> Destination
+
+    init(_ title: String, symbol: String, tint: Color, value: String? = nil, id: String,
+         @ViewBuilder destination: @escaping () -> Destination) {
+        self.title = title
+        self.symbol = symbol
+        self.tint = tint
+        self.value = value
+        self.id = id
+        self.destination = destination
+    }
+
+    var body: some View {
+        NavigationLink {
+            destination()
+        } label: {
+            Label {
+                if let value {
+                    InfoRow(title, value: value)
+                } else {
+                    Text(title)
+                }
+            } icon: {
+                SettingsIcon(symbol: symbol, tint: tint)
+            }
+        }
+        .accessibilityIdentifier("settings.\(id)")
+    }
+}
+
+struct SettingsIcon: View {
+    let symbol: String
+    let tint: Color
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.callout.weight(.medium))
+            .foregroundStyle(tint)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: Look
+
+/// Settings → Look: appearance, accent and spacing.
+struct LookSettingsPage: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        @Bindable var preferences = app.preferences
+        Form {
+            Section {
+                Picker("Appearance", selection: $preferences.appearance) {
+                    ForEach(AppearancePreference.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                AccentPicker(selection: $preferences.accent)
+                Picker("Spacing", selection: $preferences.density) {
+                    ForEach(LayoutDensity.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+            } footer: {
+                Text("Widgets and the focus Live Activity use the accent too. The journal has its own designs in Settings → Journal.")
+                    .sectionText()
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("Look")
+    }
+}
+
+// MARK: Home and tab bar
+
+/// Settings → Home & tab bar: the three tab-bar modules, Home cards and Claude's changes.
+struct LayoutSettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var showDashboard = false
+
+    var body: some View {
+        let preferences = app.preferences
+        Form {
+            Section {
+                NavigationLink("Tab bar") { TabBarSettingsView() }
+                Button("Customize Home") { showDashboard = true }
+                if !preferences.layoutHistory.isEmpty {
+                    NavigationLink {
+                        LayoutHistoryView()
+                    } label: {
+                        InfoRow("Changes by Claude", value: "\(preferences.layoutHistory.revisions.count)")
+                    }
+                }
+            } footer: {
+                Text("With “Look and layout” allowed, Claude can suggest a new look, Home cards or tab bar. Nothing changes until you approve it, and each change can be undone.")
+                    .sectionText()
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("Home & tab bar")
+        .sheet(isPresented: $showDashboard) { DashboardCustomizeView() }
+    }
+}
+
+// MARK: Sync
+
+struct SyncSettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var cloudStatus: CloudAccountStatus?
+    @State private var syncSettingAtLaunch: Bool?
+
+    var body: some View {
+        @Bindable var preferences = app.preferences
+        Form {
+            Section {
+                InfoRow("iCloud", value: cloudStatus?.title ?? "Checking…")
+                InfoRow("Storage", value: storageTitle)
+                Toggle("Sync with iCloud", isOn: $preferences.iCloudSync)
+                if let initial = syncSettingAtLaunch, initial != preferences.iCloudSync {
+                    Text("Restart STANDARD to apply this change.")
+                        .font(StandardFont.footnote)
+                        .foregroundStyle(StandardColor.warning)
+                }
+            } footer: {
+                Text("Your data syncs through your private iCloud database. Nothing is lost when sync is off: it stays on this device. Settings like the look and the journal design sync too.")
+                    .sectionText()
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("iCloud sync")
+        .task {
+            if Self.launchSetting == nil { Self.launchSetting = app.preferences.iCloudSync }
+            syncSettingAtLaunch = Self.launchSetting
+            cloudStatus = await CloudAccountStatus.current()
+        }
+    }
+
+    /// The setting when this page first opened in this run, so the restart note survives leaving the page.
+    @MainActor static var launchSetting: Bool?
+
     private var storageTitle: String {
         switch app.store.storageMode {
         case .iCloud: "iCloud"
         case .local: "This device"
         case .inMemory: "Temporary"
         }
+    }
+}
+
+// MARK: Your data
+
+struct DataSettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var error: String?
+    @State private var exportDocument: JSONExportDocument?
+    @State private var showExporter = false
+    @State private var confirmDeleteAll = false
+
+    var body: some View {
+        Form {
+            Section {
+                Button("Export data") { export() }
+            } footer: {
+                Text("The export is a JSON file of everything STANDARD stores. Apple Calendar events and Health data stay in those apps and are not included.")
+                    .sectionText()
+            }
+            Section {
+                Button("Delete all data", role: .destructive) { confirmDeleteAll = true }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .standardScreen()
+        .navigationTitle("Your data")
+        .fileExporter(isPresented: $showExporter, document: exportDocument, contentType: .json,
+                      defaultFilename: "STANDARD-export-\(Self.fileDate.string(from: Date()))") { result in
+            if case .failure(let failure) = result { error = failure.localizedDescription }
+            exportDocument = nil
+        }
+        .confirmationDialog("Delete all STANDARD data?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
+            Button("Delete everything", role: .destructive) {
+                perform($error) { try app.deleteAllLocalData() }
+            }
+        } message: {
+            Text(app.store.storageMode == .iCloud
+                 ? "Tasks, journal, habits, goals and every other record are removed from this device and from your other devices through iCloud. This cannot be undone. Export your data first if you want a copy."
+                 : "Tasks, journal, habits, goals and every other record are removed from this device. This cannot be undone. Export your data first if you want a copy.")
+        }
+        .errorAlert($error)
     }
 
     private func export() {
@@ -179,13 +328,6 @@ struct SettingsView: View {
                 showExporter = true
             }
         }
-    }
-
-    static var versionString: String {
-        let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "–"
-        let build = info?["CFBundleVersion"] as? String ?? "–"
-        return "\(version) (\(build))"
     }
 
     private static let fileDate: DateFormatter = {
@@ -635,7 +777,7 @@ enum DevInstallation {
 }
 #endif
 
-/// Settings → Privacy: the journal lock.
+/// Settings → Journal: the journal lock.
 struct JournalLockSection: View {
     @Environment(AppModel.self) private var app
     @State private var error: String?
