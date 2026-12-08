@@ -80,7 +80,7 @@ public protocol ReminderScheduling: AnyObject {
     func requestAuthorization() async -> Bool
     /// Replaces all task, habit, event and routine reminders from the current data.
     func reschedule(tasks: [TaskItem], habits: [Habit], events: [EventReminder], preferences: NotificationPreferences,
-                    calendar: Calendar)
+                    journal: JournalSchedule, calendar: Calendar)
     func scheduleFocusPhaseEnd(at date: Date, title: String, body: String)
     func cancelFocusAlerts()
     func notifyClaudeRequest(title: String, body: String)
@@ -206,7 +206,7 @@ public final class SilentReminders: ReminderScheduling {
     public init() {}
     public func requestAuthorization() async -> Bool { false }
     public func reschedule(tasks: [TaskItem], habits: [Habit], events: [EventReminder], preferences: NotificationPreferences,
-                           calendar: Calendar) {}
+                           journal: JournalSchedule, calendar: Calendar) {}
     public func scheduleFocusPhaseEnd(at date: Date, title: String, body: String) {}
     public func cancelFocusAlerts() {}
     public func notifyClaudeRequest(title: String, body: String) {}

@@ -348,3 +348,50 @@
   refusal, activity log and read-only), and the accessibility audit of the day
   planner. Not verified: the SwiftUI screens beyond the syntax check, the
   morning pop-up and the background refresh on a device.
+
+### Journal: schedule, designs, evening reflection
+* When the user writes: Settings → Journal → "I write" whenever, mornings,
+  evenings or both, with a time for each (morning 04:00–12:00, evening
+  16:00–23:30), optional reminders (one notification per chosen moment, opening
+  the morning page or the evening reflection) and whether the evening
+  reflection opens by itself. Earlier builds' single "Evening journal" reminder
+  carries over. The schedule syncs through iCloud.
+* No schema change: an entry's moment comes from when it was written (before
+  15:00 morning page, later evening reflection). Morning pages get their own
+  prompts that look ahead; evening prompts are the existing ones.
+* Evening reflection (sheet): today's plan blocks with done / not done, the
+  habits due today, the day's free time ("Workday · 3.5 h free time"), quick
+  picks for what the user did in it (ideas they plan often first, their own,
+  built-in; never turned-down ones) plus their own words, the highlight, what
+  to change tomorrow, mood and gratitude. Saving writes one journal entry
+  ("Evening reflection", tag `reflection`), completes the tasks marked done,
+  checks the habits and counts the ideas, so they come up more often in the day
+  planner. Nothing the user left unanswered changes. It opens once a day after
+  the evening time (across devices, not over another sheet, a deep link or
+  onboarding, not in UI tests); also from the Journal tab, the Home card and
+  the reminder. A locked journal asks to unlock first.
+* Designs: seven journal styles (Classic, Minimal, Notebook with ruled lines,
+  Typewriter, Linen, Blush, Midnight), each with paper, ink, typeface and line
+  spacing for light and dark mode, chosen with page previews in Settings →
+  Journal. Body text is at least 7:1 against its paper and secondary text at
+  least 4.5:1 in every style and mode (tested). The old "Serif type" switch
+  maps to Classic or Minimal. Lists, the editor, the reflection, the Home card
+  and the morning page card in the day planner use the chosen style.
+* The Journal tab shows today's pages from the schedule (written or not); the
+  day planner offers the morning page in the morning when the user writes in
+  the morning and has not yet.
+* Settings: a "Journal" page under Planning holds design, schedule, reminders
+  and the lock (moved from the main list). The full regrouping of Settings and
+  the app guide come next.
+* Claude: the reflection is an ordinary journal entry, so Claude sees it only
+  with the separate Journal permission, like any other entry.
+* Verified here: StandardCore 180 tests (styles' contrast and migration,
+  moments, schedule clamping, reminders and the once-a-day evening rule,
+  tolerant decoding, prompts, the review's plan, habits, free time and quick
+  picks, the composed entry and the changes to apply), `check-ios.sh`
+  (type-check of the non-UI code, syntax of all 91 files). Written but not run
+  yet (needs the macOS CI job): `JournalReflectionStoreTests` (design and
+  schedule stored, reset and migrated; the reflection becomes the entry and
+  ticks off only what was marked). Not verified: the SwiftUI screens beyond the
+  syntax check, notifications and the evening pop-up on a device.
+

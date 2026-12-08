@@ -45,6 +45,7 @@ widgets or Live Activity at runtime.
 | Item | Status |
 |---|---|
 | Journal (mood, gratitude, photos, tags, search) | 🟡 |
+| Journal schedule (whenever / mornings / evenings / both, times, reminders), seven designs, evening reflection (plan done / not done, habits, free time, highlight; ticks off tasks and habits) | ✅ logic (tested) · 🟡 store tests and UI (next CI run) |
 | Journal app lock (Face ID / passcode, locks in background, guards export) | 🟡 |
 | Collector (categories, items, photos, grid/list, wishlist, stats) | ✅ stats · 🟡 UI |
 | Knowledge (notes, kinds, tags, favorites) | 🟡 |

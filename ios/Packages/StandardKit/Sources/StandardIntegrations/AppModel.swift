@@ -42,6 +42,10 @@ public final class AppModel {
     public var showsDayPlanner = false
     /// UI tests turn the morning planner off: a sheet that depends on the time of day would make them flaky.
     @ObservationIgnored public var opensMorningPlanner = true
+    /// The evening reflection is open (it opens by itself after the evening journal time).
+    public var showsEveningReflection = false
+    /// UI tests turn this off for the same reason as the morning planner.
+    @ObservationIgnored public var opensEveningReflection = true
 
     @ObservationIgnored private var snapshotTask: Task<Void, Never>?
     @ObservationIgnored private var started = false
@@ -104,6 +108,7 @@ public final class AppModel {
         applyWidgetActions()
         focus.reload()
         openMorningPlannerIfDue()
+        openEveningReflectionIfDue()
         refreshSnapshot()
         account.refresh()
         Task {
@@ -173,6 +178,34 @@ public final class AppModel {
         preferences.morningPlannerShownDay = day
         refreshDayOutlook(now: now)
         showsDayPlanner = true
+    }
+
+    // MARK: Journal
+
+    /// Opens the evening reflection the first time the app becomes active after the evening
+    /// journal time, once per day across devices, unless today already has an evening entry.
+    public func openEveningReflectionIfDue(now: Date = Date()) {
+        guard opensEveningReflection, preferences.onboardingCompleted, pendingDeepLink == nil, !showsDayPlanner else { return }
+        let calendar = store.journal.calendar
+        let times = store.journal.entries(on: now).map(\.createdAt)
+        guard preferences.journalSchedule.eveningReflectionIsDue(now: now, shownDay: preferences.eveningReflectionShownDay,
+                                                                 entryTimesToday: times, calendar: calendar) else { return }
+        preferences.eveningReflectionShownDay = DayMath.dayKey(now, calendar: calendar)
+        showsEveningReflection = true
+    }
+
+    public func eveningReview(for day: Date = Date()) -> EveningReview {
+        store.exporter.eveningReview(day: day, appleEvents: todayAppleEvents, profile: preferences.planning)
+    }
+
+    /// Saves the reflection as the day's evening entry, then ticks off what the user did:
+    /// planned tasks are completed, habits checked, and ideas they did come up more often.
+    @discardableResult
+    public func saveEveningReflection(_ review: EveningReview, _ answers: EveningReviewAnswers, now: Date = Date()) throws -> JournalEntry {
+        let entry = try store.saveEveningReflection(review, answers, now: now)
+        let ideas = EveningReviewComposer.ideasDone(answers, profile: preferences.planning)
+        if !ideas.isEmpty { preferences.updatePlanning { profile in ideas.forEach { profile.notePlanned($0) } } }
+        return entry
     }
 
     /// Adds a suggestion to the day's plan; ideas planned often come up more often.
@@ -261,7 +294,8 @@ public final class AppModel {
 
     private func rescheduleReminders() {
         reminders.reschedule(tasks: store.tasks.openTasks(), habits: store.habits.habits(), events: upcomingEventReminders(),
-                             preferences: preferences.notifications, calendar: store.tasks.calendar)
+                             preferences: preferences.notifications, journal: preferences.journalSchedule,
+                             calendar: store.tasks.calendar)
     }
 
     /// Occurrences in the next 8 days of STANDARD events that have a reminder.

@@ -32,7 +32,7 @@ public final class NotificationScheduler: ReminderScheduling {
     }
 
     public func reschedule(tasks: [TaskItem], habits: [Habit], events: [EventReminder], preferences: NotificationPreferences,
-                           calendar: Calendar) {
+                           journal: JournalSchedule, calendar: Calendar) {
         let now = Date()
         let horizon = calendar.date(byAdding: .day, value: Self.horizonDays, to: now)!
         var planned: [(date: Date, request: UNNotificationRequest)] = []
@@ -81,16 +81,19 @@ public final class NotificationScheduler: ReminderScheduling {
         }
 
         planned.sort { $0.date < $1.date }
-        var requests = planned.prefix(Self.budget - 2).map(\.request)
+        var requests = planned.prefix(Self.budget - 3).map(\.request)
 
         // Daily routines repeat on their own, so they need no re-planning.
         if let minutes = preferences.morningPlanMinutes {
             requests.append(repeating(Prefix.routine + "morning", minutes: minutes,
                                       content: Self.content(title: "Plan your day", body: "Take a minute to shape today.", link: .dayPlanner)))
         }
-        if let minutes = preferences.journalReminderMinutes {
-            requests.append(repeating(Prefix.routine + "journal", minutes: minutes,
-                                      content: Self.content(title: "Evening journal", body: "How did today go?", link: .newJournalEntry)))
+        for (moment, minutes) in journal.reminderTimes {
+            let content = moment == .morning
+                ? Self.content(title: "Morning page", body: "A few lines on what matters today.", link: .journal(.morning))
+                : Self.content(title: "Evening reflection", body: "How did today go, and what did you do with your free time?",
+                               link: .journal(.evening))
+            requests.append(repeating(Prefix.routine + "journal." + moment.rawValue, minutes: minutes, content: content))
         }
 
         pendingWork?.cancel()

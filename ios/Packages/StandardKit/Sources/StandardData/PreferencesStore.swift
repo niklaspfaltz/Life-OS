@@ -7,7 +7,7 @@ public struct NotificationPreferences: Codable, Hashable, Sendable {
     public var habitReminders = true
     /// Minutes after midnight for the morning planning reminder; nil = off.
     public var morningPlanMinutes: Int? = nil
-    /// Minutes after midnight for the evening journal reminder; nil = off.
+    /// Earlier builds' evening journal reminder; read once into `JournalSchedule`.
     public var journalReminderMinutes: Int? = nil
     public var focusPhaseAlerts = true
     public init() {}
@@ -34,6 +34,7 @@ public final class PreferencesStore {
     private enum Key: String, CaseIterable {
         case displayName, appearance, accent, density, layoutHistory, dashboardLayout, tabConfiguration, planner, focus, journalSerif
         case planning, morningPlannerShownDay
+        case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
         case journalLockEnabled, showAppleReminders
@@ -42,7 +43,7 @@ public final class PreferencesStore {
         var isSynced: Bool {
             switch self {
             case .displayName, .appearance, .accent, .density, .layoutHistory, .dashboardLayout, .tabConfiguration, .planner, .focus,
-                 .journalSerif, .planning, .morningPlannerShownDay: true
+                 .planning, .morningPlannerShownDay, .journalStyle, .journalSchedule, .eveningReflectionShownDay: true
             default: false
             }
         }
@@ -63,7 +64,17 @@ public final class PreferencesStore {
     /// per morning, not once per device).
     public var morningPlannerShownDay: String? { didSet { store(morningPlannerShownDay, .morningPlannerShownDay) } }
     public var focus: FocusConfiguration { didSet { store(focus, .focus) } }
-    public var journalSerif: Bool { didSet { store(journalSerif, .journalSerif) } }
+    /// The journal's paper, ink and type (Settings → Journal, or the app guide).
+    public var journalStyle: JournalStyle { didSet { store(journalStyle, .journalStyle) } }
+    /// Serif type in Knowledge and on Home follows the journal style.
+    public var journalSerif: Bool { journalStyle.typeface == .serif }
+    /// Mornings, evenings or both, the times, reminders and the evening reflection.
+    public var journalSchedule: JournalSchedule { didSet { store(journalSchedule, .journalSchedule) } }
+    /// Day key of the evening the reflection last opened by itself (synced: once per evening).
+    public var eveningReflectionShownDay: String? { didSet { store(eveningReflectionShownDay, .eveningReflectionShownDay) } }
+    /// The version of the app guide the user went through; the guide opens again when a
+    /// newer one explains new features (this device only).
+    public var guideVersionSeen: Int { didSet { store(guideVersionSeen, .guideVersionSeen) } }
     public var notifications: NotificationPreferences { didSet { store(notifications, .notifications) } }
     /// Takes effect at the next launch (the store is opened once).
     public var iCloudSync: Bool { didSet { store(iCloudSync, .iCloudSync) } }
@@ -110,8 +121,13 @@ public final class PreferencesStore {
         planning = load(PlanningProfile.self, .planning) ?? PlanningProfile()
         morningPlannerShownDay = load(String.self, .morningPlannerShownDay)
         focus = load(FocusConfiguration.self, .focus) ?? FocusConfiguration()
-        journalSerif = load(Bool.self, .journalSerif) ?? true
-        notifications = load(NotificationPreferences.self, .notifications) ?? NotificationPreferences()
+        journalStyle = load(JournalStyle.self, .journalStyle) ?? JournalStyle.migrated(serif: load(Bool.self, .journalSerif) ?? true)
+        let storedNotifications = load(NotificationPreferences.self, .notifications) ?? NotificationPreferences()
+        notifications = storedNotifications
+        journalSchedule = load(JournalSchedule.self, .journalSchedule)
+            ?? JournalSchedule.migrated(eveningReminderMinutes: storedNotifications.journalReminderMinutes)
+        eveningReflectionShownDay = load(String.self, .eveningReflectionShownDay)
+        guideVersionSeen = load(Int.self, .guideVersionSeen) ?? 0
         iCloudSync = load(Bool.self, .iCloudSync) ?? true
         onboardingCompleted = load(Bool.self, .onboardingCompleted) ?? false
         claudePermissions = load(ClaudePermissions.self, .claudePermissions) ?? .default
@@ -199,7 +215,10 @@ public final class PreferencesStore {
         planning = PlanningProfile()
         morningPlannerShownDay = nil
         focus = FocusConfiguration()
-        journalSerif = true
+        journalStyle = .classic
+        journalSchedule = JournalSchedule()
+        eveningReflectionShownDay = nil
+        guideVersionSeen = 0
         notifications = NotificationPreferences()
         onboardingCompleted = false
         claudePermissions = .default
@@ -243,7 +262,9 @@ public final class PreferencesStore {
             case .planning: if let v = try? decoder.decode(PlanningProfile.self, from: data) { planning = v }
             case .morningPlannerShownDay: if let v = try? decoder.decode(String?.self, from: data) { morningPlannerShownDay = v }
             case .focus: if let v = try? decoder.decode(FocusConfiguration.self, from: data) { focus = v }
-            case .journalSerif: if let v = try? decoder.decode(Bool.self, from: data) { journalSerif = v }
+            case .journalStyle: if let v = try? decoder.decode(JournalStyle.self, from: data) { journalStyle = v }
+            case .journalSchedule: if let v = try? decoder.decode(JournalSchedule.self, from: data) { journalSchedule = v }
+            case .eveningReflectionShownDay: if let v = try? decoder.decode(String?.self, from: data) { eveningReflectionShownDay = v }
             default: break
             }
         }

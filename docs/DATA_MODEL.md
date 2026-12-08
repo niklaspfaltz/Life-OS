@@ -52,6 +52,13 @@ deliberately **not** SwiftData entities:
   and layout (`AppLayout`: appearance, accent, density, Home cards, tab bar)
   and the history of the changes Claude made to it (`AppLayoutHistory`, the
   last 20, synced so undo works on every device).
+* The journal's design (`JournalStyle`) and schedule (`JournalSchedule`:
+  moments, times, reminders, whether the evening reflection opens by itself)
+  are in the same store and sync; so does the day the evening reflection last
+  opened. Entries are not marked with their moment: one written before 15:00
+  counts as a morning page, a later one as an evening reflection. The evening
+  reflection is an ordinary `JournalEntry` (title "Evening reflection", tag
+  `reflection`).
 * The day planner's settings are a `PlanningProfile` in the same store: rules
   for what calendar entries mean (by title or calendar, made by the user or by
   Claude), own ideas for free time, ideas the user turned down, suggestions

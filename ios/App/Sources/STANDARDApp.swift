@@ -95,7 +95,10 @@ enum AppLaunch {
             // Apple Calendar or Reminders changed outside STANDARD.
             calendarProvider.onChange = { [weak model] in model?.externalCalendarDidChange() }
             // A sheet that depends on the time of day would make UI tests flaky.
-            if uiTesting { model.opensMorningPlanner = false }
+            if uiTesting {
+                model.opensMorningPlanner = false
+                model.opensEveningReflection = false
+            }
             return .ready(model)
         } catch {
             return .failed(error.localizedDescription)

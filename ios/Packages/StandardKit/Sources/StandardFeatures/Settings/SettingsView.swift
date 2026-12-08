@@ -33,7 +33,6 @@ struct SettingsView: View {
                 Picker("Spacing", selection: $preferences.density) {
                     ForEach(LayoutDensity.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                Toggle("Serif type in Journal", isOn: $preferences.journalSerif)
             } header: { Text("Look").sectionText() }
 
             Section {
@@ -56,6 +55,11 @@ struct SettingsView: View {
 
             Section {
                 NavigationLink("Planner & calendars") { PlannerSettingsView() }
+                NavigationLink {
+                    JournalSettingsView()
+                } label: {
+                    InfoRow("Journal", value: preferences.journalSchedule.summary)
+                }
                 NavigationLink("Notifications") { NotificationSettingsView() }
                 NavigationLink("Apple Health") { HealthSettingsView() }
             } header: { Text("Planning").sectionText() }
@@ -95,8 +99,6 @@ struct SettingsView: View {
                 Text("Your data syncs through your private iCloud database. Nothing is lost when sync is off: it stays on this device.")
                     .sectionText()
             }
-
-            JournalLockSection()
 
             Section {
                 Button("Export data") { export() }
@@ -442,7 +444,11 @@ struct NotificationSettingsView: View {
             }
             Section {
                 routineRow("Morning planning", minutes: $preferences.notifications.morningPlanMinutes, defaultMinutes: 8 * 60)
-                routineRow("Evening journal", minutes: $preferences.notifications.journalReminderMinutes, defaultMinutes: 21 * 60)
+                NavigationLink {
+                    JournalSettingsView()
+                } label: {
+                    InfoRow("Journal", value: preferences.journalSchedule.reminders ? preferences.journalSchedule.summary : "Off")
+                }
             } header: { Text("Daily routines").sectionText() }
         }
         .scrollContentBackground(.hidden)

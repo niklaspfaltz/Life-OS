@@ -12,6 +12,7 @@ struct DayPlannerView: View {
     @Environment(\.standardDensity) private var density
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showsTomorrow = false
+    @State private var writingMorningPage = false
     @State private var error: String?
 
     var body: some View {
@@ -30,6 +31,7 @@ struct DayPlannerView: View {
                         entries(outlook.availability)
                         freeTime(outlook.availability)
                         suggestions(outlook, now: now)
+                        if !showsTomorrow { morningPage(now: now, calendar: calendar) }
                     } else {
                         StandardCard {
                             Text("Looking at your day…").font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
@@ -55,8 +57,38 @@ struct DayPlannerView: View {
                 }
             }
             .errorAlert($error)
+            .sheet(isPresented: $writingMorningPage) { JournalEditor(entry: nil, day: now, moment: .morning) }
         }
         .onAppear { app.refreshDayOutlook() }
+    }
+
+    // MARK: Morning page
+
+    /// When the user writes in the morning (Settings → Journal) and has not yet today.
+    @ViewBuilder
+    private func morningPage(now: Date, calendar: Calendar) -> some View {
+        let journal = app.store.journal
+        let written = journal.entries(on: now).contains { JournalMoment.of($0.createdAt, calendar: journal.calendar) == .morning }
+        if app.preferences.journalSchedule.includes(.morning), !written, JournalMoment.of(now, calendar: calendar) == .morning {
+            let theme = JournalTheme(app.preferences.journalStyle)
+            Button { writingMorningPage = true } label: {
+                HStack(spacing: StandardSpacing.s) {
+                    Image(systemName: JournalMoment.morning.symbol).font(.title3).foregroundStyle(theme.ink)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(JournalMoment.morning.title).font(theme.font(.headline).weight(.semibold)).foregroundStyle(theme.ink)
+                        Text(JournalPrompts.prompt(for: now, moment: .morning, calendar: calendar))
+                            .font(theme.font(.callout)).foregroundStyle(theme.secondaryInk)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(StandardSpacing.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(JournalPaper(theme: theme))
+                .clipShape(RoundedRectangle(cornerRadius: StandardRadius.large, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     // MARK: Header

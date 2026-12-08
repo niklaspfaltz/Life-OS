@@ -159,6 +159,23 @@ public final class RecordExporter {
         return DayOutlookBuilder.build(from: first, days: days, input: input, suggestionDays: suggestionDays, now: now, calendar: calendar)
     }
 
+    /// The evening reflection for a day: its plan, due habits, free time and quick picks.
+    public func eveningReview(day: Date, appleEvents: [AgendaEvent], profile: PlanningProfile) -> EveningReview {
+        let first = calendar.startOfDay(for: day)
+        let window = DateInterval(start: first, end: DayMath.addDays(1, to: first, calendar: calendar))
+        var events: [AgendaEvent] = []
+        for event in fetch(StandardEvent.self) { events += event.occurrences(in: window, calendar: calendar) }
+        events += appleEvents.filter { $0.start < window.end && $0.end >= window.start }
+        let windowStart = window.start, windowEnd = window.end
+        let plans = (try? context.fetch(FetchDescriptor<DailyPlan>(predicate: #Predicate { $0.day >= windowStart && $0.day < windowEnd }))) ?? []
+        let blocks = plans.flatMap(\.plannedBlocks)
+        let taskIDs = Set(blocks.compactMap(\.taskID))
+        return EveningReview.build(day: day, events: events, plannedBlocks: blocks,
+                                   tasks: fetch(TaskItem.self).filter { taskIDs.contains($0.id) }.map(\.snapshot),
+                                   habits: fetch(Habit.self).filter { !$0.isArchived }.map(\.snapshot),
+                                   profile: profile, calendar: calendar)
+    }
+
     /// Everything `InsightsCalculator` needs, from the store.
     public func insightsInput(sleepNights: [SleepNight]?) -> InsightsInput {
         InsightsInput(tasks: fetch(TaskItem.self).map(\.snapshot),

@@ -365,21 +365,35 @@ struct HomeView: View {
         }
     }
 
+    /// Today's prompt in the chosen journal style; after the evening journal time it offers the
+    /// evening reflection instead, until it is written.
     private func journalPrompt(now: Date, calendar: Calendar) -> some View {
-        let written = !app.store.journal.entries(on: now).isEmpty
+        let entries = app.store.journal.entries(on: now)
+        let schedule = app.preferences.journalSchedule
+        let moment = JournalMoment.of(now, calendar: calendar)
+        let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+        let reflectionDue = schedule.includes(.evening) && minutes >= schedule.eveningMinutes
+            && !entries.contains { JournalMoment.of($0.createdAt, calendar: calendar) == .evening }
+        let written = !entries.isEmpty
+        let theme = JournalTheme(app.preferences.journalStyle)
         return VStack(alignment: .leading, spacing: StandardSpacing.s) {
-            SectionHeader("Journal")
-            Button { showingJournal = true } label: {
-                StandardCard {
-                    VStack(alignment: .leading, spacing: StandardSpacing.xs) {
-                        Text(written ? "You wrote today. Add more?" : JournalPrompts.prompt(for: now, calendar: calendar))
-                            .font(StandardFont.journal(serif: app.preferences.journalSerif).italic())
-                            .foregroundStyle(StandardColor.textPrimary)
-                            .multilineTextAlignment(.leading)
-                        Text("Streak: \(app.store.journal.writingStreak(today: now)) days").font(StandardFont.caption)
-                            .foregroundStyle(StandardColor.textSecondary)
-                    }
+            SectionHeader(reflectionDue ? JournalMoment.evening.title : "Journal")
+            Button {
+                if reflectionDue { app.showsEveningReflection = true } else { showingJournal = true }
+            } label: {
+                VStack(alignment: .leading, spacing: StandardSpacing.xs) {
+                    Text(reflectionDue ? "How did today go? Look back at your plan and your free time."
+                         : written ? "You wrote today. Add more?" : JournalPrompts.prompt(for: now, moment: moment, calendar: calendar))
+                        .font(theme.font().italic())
+                        .foregroundStyle(theme.ink)
+                        .multilineTextAlignment(.leading)
+                    Text("Streak: \(app.store.journal.writingStreak(today: now)) days").font(StandardFont.caption)
+                        .foregroundStyle(theme.secondaryInk)
                 }
+                .padding(StandardSpacing.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(JournalPaper(theme: theme))
+                .clipShape(RoundedRectangle(cornerRadius: StandardRadius.large, style: .continuous))
             }
             .buttonStyle(.plain)
         }
