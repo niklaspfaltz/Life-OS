@@ -34,6 +34,8 @@ public protocol CalendarProviding: AnyObject {
     var access: CalendarAccess { get }
     func requestAccess() async -> CalendarAccess
     func calendars() -> [CalendarInfo]
+    /// Whether `events(in:)` can return anything (Apple Calendar access, or subscribed calendars).
+    var providesEvents: Bool { get }
     /// Occurrences in `range` from calendars the user has not hidden. `AgendaEvent.id` is the
     /// stable external id (`BridgePayloadBuilder.externalEventID`).
     func events(in range: DateInterval) -> [AgendaEvent]
@@ -43,6 +45,10 @@ public protocol CalendarProviding: AnyObject {
     func createEvent(_ draft: EventDraft, calendarID: String?) throws -> AgendaEvent
     /// Changes one occurrence. Callers must have the user's confirmation.
     func updateEvent(externalID: String, patch: EventPatch) throws
+}
+
+public extension CalendarProviding {
+    var providesEvents: Bool { access.canRead }
 }
 
 /// Apple Health through HealthKit (read only).
@@ -255,7 +261,7 @@ public final class ExternalDataLoader {
     ///   (on-device display, or Claude with explicit health authorisation).
     public func load(eventWindow: DateInterval?, includeHealth: Bool, healthDays: Int = 30) async -> ExternalData {
         var data = ExternalData(appLayout: preferences.layout, layoutHistory: preferences.layoutHistory, planning: preferences.planning)
-        if let eventWindow, calendar.access.canRead {
+        if let eventWindow, calendar.providesEvents {
             data.appleEvents = calendar.events(in: eventWindow)
         }
         if includeHealth, preferences.healthConnected, health.isAvailable {

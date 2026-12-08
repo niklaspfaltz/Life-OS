@@ -16,7 +16,9 @@ public final class AppModel {
     public let account: AccountService
     public let bridge: BridgeSyncService
     public let focus: FocusController
+    /// Apple Calendar plus subscribed calendars (`SubscribedCalendarProvider`).
     public let calendarProvider: CalendarProviding
+    public let calendarSubscriptions: CalendarSubscriptionStore
     public let appleReminders: AppleRemindersProviding
     public let health: HealthProviding
     public let reminders: ReminderScheduling
@@ -57,6 +59,10 @@ public final class AppModel {
                 shared: SharedStore = .shared, stateDirectory: URL) {
         self.store = store
         self.preferences = preferences
+        let subscriptions = CalendarSubscriptionStore(preferences: preferences, secrets: secrets,
+                                                      directory: stateDirectory.appending(path: "CalendarSubscriptions"))
+        calendarSubscriptions = subscriptions
+        let calendarProvider = SubscribedCalendarProvider(base: calendarProvider, subscriptions: subscriptions)
         self.calendarProvider = calendarProvider
         self.appleReminders = appleReminders ?? NoAppleReminders()
         self.health = health
@@ -84,6 +90,7 @@ public final class AppModel {
                                    reminders: reminders, stateDirectory: stateDirectory)
         focus = FocusController(store: store, shared: shared, reminders: reminders, activity: liveActivity, widgets: widgets,
                                 preferences: preferences)
+        subscriptions.onChange = { [weak self] in self?.externalCalendarDidChange() }
         preferences.onLayoutChange = { [weak self] in self?.layoutDidChange() }
         preferences.onPlanningChange = { [weak self] in self?.planningDidChange() }
     }
@@ -111,6 +118,7 @@ public final class AppModel {
         openEveningReflectionIfDue()
         refreshSnapshot()
         account.refresh()
+        Task { await calendarSubscriptions.refreshStale() }
         Task {
             await bridge.sync()
             await bridge.refreshStatus()
@@ -273,6 +281,7 @@ public final class AppModel {
         shared.saveSnapshot(.empty)
         shared.saveFocusState(nil)
         _ = shared.drainActions()
+        calendarSubscriptions.removeAll()
         preferences.reset()
         widgets.reloadAll()
     }

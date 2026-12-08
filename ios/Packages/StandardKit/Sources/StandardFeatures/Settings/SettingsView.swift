@@ -442,11 +442,17 @@ struct PlannerSettingsView: View {
 
             Section {
                 calendarAccessRow
+                NavigationLink {
+                    CalendarAccountsView()
+                } label: {
+                    InfoRow("Accounts & subscriptions", value: subscriptionSummary)
+                }
+                .accessibilityIdentifier("settings.calendarAccounts")
             } header: {
-                Text("Apple Calendar")
+                Text("Calendars")
                     .sectionText()
             } footer: {
-                Text("STANDARD shows your Apple Calendar events next to its own. It changes an Apple Calendar event only when you save it in STANDARD, or approve a change Claude proposes.")
+                Text("Google, Outlook, Exchange, Yahoo, iCloud and CalDAV accounts come in through Apple Calendar; other calendars can be subscribed to by link. STANDARD shows your Apple Calendar events next to its own. It changes an Apple Calendar event only when you save it in STANDARD, or approve a change Claude proposes.")
                     .sectionText()
             }
 
@@ -499,6 +505,11 @@ struct PlannerSettingsView: View {
         .navigationTitle("Planner")
         .onAppear(perform: reload)
         .onChange(of: app.preferences.planner) { app.preferencesDidChange() }
+    }
+
+    private var subscriptionSummary: String {
+        let count = app.calendarSubscriptions.subscriptions.count
+        return count == 0 ? "" : "\(count) subscription\(count == 1 ? "" : "s")"
     }
 
     @ViewBuilder private var calendarAccessRow: some View {

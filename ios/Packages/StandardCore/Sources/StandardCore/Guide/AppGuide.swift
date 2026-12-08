@@ -53,7 +53,7 @@ public enum AppGuide {
                 summary: "STANDARD reads your calendars, knows when you work or have school, and suggests what fits your free time.",
                 modules: [.planner, .tasks],
                 features: [
-                    Feature(title: "Planner", detail: "Day, week and month with your Apple calendars and time blocks."),
+                    Feature(title: "Planner", detail: "Day, week and month with your calendars (iCloud, Google, Outlook, Exchange, CalDAV or any link) and time blocks."),
                     Feature(title: "Day planner", detail: "Free and busy time, the kind of day (workday, weekend, holiday) and ideas for the gaps. Tap an entry to say what it means."),
                     Feature(title: "Tasks", detail: "Lists, due dates, priorities, subtasks, repeats and smart views."),
                 ],

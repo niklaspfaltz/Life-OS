@@ -34,7 +34,7 @@ public final class PreferencesStore {
     private enum Key: String, CaseIterable {
         case displayName, appearance, accent, density, layoutHistory, dashboardLayout, tabConfiguration, planner, focus, journalSerif
         case planning, morningPlannerShownDay
-        case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen
+        case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
         case journalLockEnabled, showAppleReminders
@@ -75,6 +75,8 @@ public final class PreferencesStore {
     /// The version of the app guide the user went through; the guide opens again when a
     /// newer one explains new features (this device only).
     public var guideVersionSeen: Int { didSet { store(guideVersionSeen, .guideVersionSeen) } }
+    /// Calendars subscribed to by link. Device only: their links are in this device's Keychain.
+    public var calendarSubscriptions: [CalendarSubscription] { didSet { store(calendarSubscriptions, .calendarSubscriptions) } }
     public var notifications: NotificationPreferences { didSet { store(notifications, .notifications) } }
     /// Takes effect at the next launch (the store is opened once).
     public var iCloudSync: Bool { didSet { store(iCloudSync, .iCloudSync) } }
@@ -128,6 +130,7 @@ public final class PreferencesStore {
             ?? JournalSchedule.migrated(eveningReminderMinutes: storedNotifications.journalReminderMinutes)
         eveningReflectionShownDay = load(String.self, .eveningReflectionShownDay)
         guideVersionSeen = load(Int.self, .guideVersionSeen) ?? 0
+        calendarSubscriptions = load([CalendarSubscription].self, .calendarSubscriptions) ?? []
         iCloudSync = load(Bool.self, .iCloudSync) ?? true
         onboardingCompleted = load(Bool.self, .onboardingCompleted) ?? false
         claudePermissions = load(ClaudePermissions.self, .claudePermissions) ?? .default
@@ -219,6 +222,7 @@ public final class PreferencesStore {
         journalSchedule = JournalSchedule()
         eveningReflectionShownDay = nil
         guideVersionSeen = 0
+        calendarSubscriptions = []
         notifications = NotificationPreferences()
         onboardingCompleted = false
         claudePermissions = .default

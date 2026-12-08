@@ -60,6 +60,7 @@ widgets or Live Activity at runtime.
 | Item | Status |
 |---|---|
 | EventKit calendars (read, create, edit one occurrence with confirmation, hide calendars, default calendar) | 🟡 |
+| Calendar accounts overview (Google, Outlook, Exchange, Yahoo, iCloud, CalDAV through Apple Calendar), setup help for 13 providers, subscriptions by link (iCalendar parser with recurrence, exceptions, time zones; hourly refresh, offline copy, read only) | ✅ parser and models (tested) · 🟡 store tests and UI (next CI run) |
 | Apple Reminders in the planner (optional, read only) | 🟡 |
 | HealthKit (sleep, steps, distance, energy, heart rate, workouts; read only) | ✅ sleep maths · 🟡 integration |
 | CloudKit via SwiftData (local fallback, account status in Settings) | 🟡 (needs team + container) |

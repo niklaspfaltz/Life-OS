@@ -20,6 +20,15 @@ threat model, the controls and where they are implemented.
   permission requested when the user opens Health, not at launch.
 * EventKit: full access requested only when the user connects calendars;
   STANDARD never edits an external event without an explicit confirmation sheet.
+  Google, Outlook, Exchange, Yahoo and CalDAV accounts come in through Apple
+  Calendar (added in the iOS Settings app); STANDARD never sees their passwords.
+* Calendar subscriptions by link (`.ics`/`webcal://`): HTTPS only (plain `http`
+  and links with a user name or password are refused), fetched without cookies
+  or cache, at most 5 MB. The link may contain a secret (Google's secret
+  address), so it is kept in the Keychain on this device and never synced; the
+  preferences hold only its host. Entries are read only: Claude's changes to
+  them are refused. Removing a subscription deletes its link and cached copy
+  and asks first.
 * Optional app lock with Face ID / passcode for the Journal (`JournalLock`).
 * No third-party analytics or tracking SDKs.
 

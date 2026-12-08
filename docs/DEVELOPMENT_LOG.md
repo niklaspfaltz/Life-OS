@@ -418,3 +418,34 @@
   identifier (needs the macOS CI job). Not verified: the guide and the new
   Settings pages on a device.
 
+### Calendar accounts and subscriptions
+* Settings → Planner & calendars → Accounts & subscriptions: the accounts the
+  iPhone's Calendar app has (grouped by account, with calendar counts), the
+  subscriptions, and a page per provider on how to add it: iCloud, Google,
+  Outlook/Microsoft 365, Exchange, Yahoo, AOL, GMX/WEB.DE/T-Online,
+  mailbox.org, Posteo, Fastmail, Nextcloud, Proton and other links. Accounts
+  are added in the iOS Settings app and reach STANDARD through Apple Calendar,
+  so they are read and written with the same confirmation rules.
+* Subscriptions by link (`.ics`, `webcal://`): `ICalendar` parses the feed
+  (folding, escaping, time zones incl. Windows names, all-day, durations,
+  RRULE daily/weekly/monthly/yearly with interval, count, until, BYDAY with
+  ordinals, BYMONTHDAY, BYMONTH, EXDATE, moved and cancelled instances).
+  `CalendarSubscriptionStore` checks the link, refuses duplicates, keeps the
+  link in the Keychain and a copy of the feed on the device (shown offline),
+  refreshes hourly when the app becomes active and on pull to refresh; a
+  failed refresh keeps the last copy and shows the error. Per subscription:
+  name, colour, on/off and "Blocks time" (off for holidays or sports, so the
+  day planner still counts the time as free).
+* `SubscribedCalendarProvider` merges them with Apple Calendar, so the
+  planner, day planner, widgets and Claude see them; Claude's changes to them
+  are refused (read only). If the same calendar is both an account and a
+  subscription, entries can show twice: use one or the other.
+* Verified here: StandardCore 191 tests (8 new: parsing, recurrence across DST,
+  old series, monthly/yearly/count/until, read-only entries and free time,
+  link checks, provider guide), `check-ios.sh` (type-check of the non-UI code
+  incl. the store and provider, syntax of all 94 files). Written but not run
+  yet (needs the macOS CI job): `CalendarSubscriptionStoreTests` (link only in
+  the secret store, failed add keeps nothing, duplicates refused, failed
+  refresh keeps the copy, switching off and removing, combined provider
+  refuses changes). Not verified: the Settings pages and fetching real feeds
+  on a device.

@@ -95,6 +95,7 @@ Claude bridge refer to any entity uniformly.
 | `AppLayout`, `AccentPreset`, `LayoutDensity`, `AppLayoutPatch`, `AppLayoutChanges`, `AppLayoutHistory` | Look and layout: the presets Claude may choose from, proposal validation, change lists for approvals, history with undo part by part |
 | `EventClassifier`, `AvailabilityRule`, `TimeCategory`, `AvailabilityCalculator`, `DayAvailability` | What calendar entries mean (rules, then calendar names, keywords, free/busy marks) and a day's kind, busy and free time within the active hours |
 | `ActivityIdea`, `PlanningProfile`, `DaySuggestionEngine`, `DayOutlookBuilder`, `RefreshSchedule` | Ideas for free time, the planning preferences, suggestions from ideas, tasks, habits and goals, the 14-day outlook shared with Claude, and when the background refresh is asked for |
+| `ICalendar`, `ICSEvent`, `ICSRecurrence`, `CalendarSubscription`, `CalendarSubscriptionLink`, `CalendarProviderGuide` | Calendars subscribed to by link: parsing and expanding iCalendar feeds, the subscription list (preferences, device only; the link itself is in the Keychain), link checks, and how to connect each provider |
 | `WidgetSnapshot`, `WidgetIntentAction` | App ↔ widget contract (the snapshot also carries the accent, so widgets match the app) |
 | `BridgeRecord`, `BridgeCommand` | App ↔ backend bridge contract |
 

@@ -80,7 +80,7 @@ The payloads are plain JSON. Dates are ISO 8601 with an offset or `Z`. Day keys 
 |---|---|---|
 | `task` | tasks | `title`, `notes`, `dueDate` (ISO), `dueHasTime` (bool), `scheduledStart`, `priority` (`none`/`low`/`medium`/`high`), `isCompleted`, `completedAt`, `listName`, `tags` [string], `estimatedMinutes`, `createdAt` |
 | `event` | calendar | `title`, `start`, `end`, `isAllDay`, `location`, `notes`, `source: "standard"`, `calendarName` |
-| `external_event` | calendar | the same as `event`, plus `source: "apple"`. Changes to these always wait for confirmation in the app. |
+| `external_event` | calendar | the same as `event`, plus `source: "apple"`. Changes to these always wait for confirmation in the app. Entries of calendars subscribed to by link are sent the same way (ids start with `ics-`); they are read only and changes to them are refused. |
 | `daily_plan` | planner | `date` (day key), `blocks` [{ `title`, `start`, `end`, `kind` (`task`/`focus`/`break`/`personal`), `taskId`? }], `notes` |
 | `habit` | habits | `name`, `schedule` { `type`: `daily`/`weekdays`/`timesPerWeek`, `weekdays`? (1 = Sunday … 7), `timesPerWeek`? }, `routine` (`morning`/`evening`/`anytime`), `category`, `isArchived`, `streak`, `isDoneToday`, `completionDays` [day key, last 365 days] |
 | `journal_entry` | journal | `day`, `title`, `body`, `mood` (1–5), `gratitude` [string], `tags` |
