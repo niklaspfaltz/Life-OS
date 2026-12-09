@@ -125,6 +125,7 @@ struct HomeView: View {
         case .quickActions: quickActions
         case .journalPrompt: journalPrompt(now: now, calendar: calendar)
         case .dayIdeas: dayIdeas(now: now, calendar: calendar)
+        case .replies: MailWaitingCard(now: now)
         }
     }
 

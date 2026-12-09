@@ -1942,6 +1942,7 @@
                 "agenda",
                 "dayIdeas",
                 "tasks",
+                "replies",
                 "habits",
                 "myModules",
                 "sleep",
@@ -1953,7 +1954,7 @@
               ]
             },
             "minItems": 1,
-            "maxItems": 12,
+            "maxItems": 13,
             "description": "Cards Home shows, in order; cards not listed are hidden. Each card once."
           },
           "tabs": {

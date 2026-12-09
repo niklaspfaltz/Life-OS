@@ -449,3 +449,44 @@
   refresh keeps the copy, switching off and removing, combined provider
   refuses changes). Not verified: the Settings pages and fetching real feeds
   on a device.
+
+### Mail: providers and "Waiting for your reply"
+* Settings → Plan & remind → Mail: add mailboxes from 13 providers (iCloud,
+  Gmail, Outlook.com/Microsoft 365, Yahoo, AOL, GMX, WEB.DE, T-Online,
+  mailbox.org, IONOS, Posteo, Fastmail, Zoho) or any IMAP server, with steps
+  for each (app passwords, turning IMAP on). Gmail works with an app password;
+  "Sign in with Google/Microsoft" appears only when an OAuth client ID is set
+  in the xcconfig (Outlook.com needs it, Microsoft no longer accepts
+  passwords). A mailbox is kept only after a successful sign-in and inbox read.
+  Per mailbox: name, more addresses (aliases), on/off, check now, new
+  password, remove (confirmed).
+* Reading (`NetworkMailboxReader`, Network.framework, TLS): LOGIN or XOAUTH2,
+  EXAMINE INBOX (read only), `UID SEARCH UNANSWERED UNDELETED UNDRAFT SINCE`,
+  then headers of the newest 50 with BODY.PEEK. 40 s limit per check.
+  StandardCore parses responses (literals, quoted strings, lists), decodes
+  headers (folding, RFC 2047, address lists) and decides what waits for a
+  reply: not answered/forwarded, not junk, within 14 days, not from you or an
+  alias, not automated (Auto-Submitted, Precedence, X-Autoreply,
+  X-Auto-Response-Suppress, empty Return-Path), not a list or newsletter
+  (List-Id, List-Unsubscribe), not a no-reply sender. Sent to you directly
+  first, then newest.
+* Home → "Waiting for your reply" (a new Home card, only with a mailbox):
+  sender, subject, age, unread dot; tap opens the message in Apple Mail when it
+  is there (`message://`), otherwise Mail; "Set aside" hides it. Checked when
+  Home appears or the app becomes active, at most every 15 minutes, and on pull
+  to refresh in Settings → Mail. A heuristic: some providers do not set
+  \Answered when you reply from another app or the web.
+* Claude: the Home card is offered in the layout tools ("replies"); mail
+  itself is never sent to the backend or Claude.
+* Verified here: StandardCore 198 tests (7 new for mail: commands and quoting
+  incl. CRLF injection, literal framing, FETCH parsing, header decoding, the
+  filter, providers, OAuth/PKCE/token parsing), backend 78 tests,
+  `check-ios.sh` (type-check of the non-UI code incl. `MailStore`, syntax of
+  all 100 files). Written but not run yet (needs the macOS CI job):
+  `MailStoreTests` (kept only after sign-in, password only in the secret
+  store, duplicates refused, preview cached, set aside, failed check keeps the
+  preview, removing forgets, OAuth with PKCE and token refresh, OAuth-only
+  providers hidden without a client ID). Not verified: the IMAP connection
+  against real servers, the OAuth sign-in pages and the Mail screens on a
+  device.
+

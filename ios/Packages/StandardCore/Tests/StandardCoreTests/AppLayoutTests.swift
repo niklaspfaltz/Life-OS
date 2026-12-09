@@ -118,7 +118,7 @@ import Testing
         #expect(lines.contains("Appearance: System → Dark"))
         #expect(lines.contains("Accent colour: Champagne → Ocean"))
         #expect(lines.contains("Spacing: Comfortable → Compact"))
-        #expect(lines.contains("Home hides Quick Actions, Ideas for today, My modules, Daily Progress, Focus, Goals and Journal"))
+        #expect(lines.contains("Home hides Quick Actions, Ideas for today, Waiting for your reply, My modules, Daily Progress, Focus, Goals and Journal"))
         #expect(lines.contains("Home order: Agenda, Today, Tasks, Habits, Sleep"))
         #expect(lines.contains("Tab bar: Planner, Tasks, Journal → Planner, Habits, Journal"))
         #expect(AppLayoutChanges.describe(from: before, to: before).isEmpty)

@@ -29,6 +29,18 @@ threat model, the controls and where they are implemented.
   preferences hold only its host. Entries are read only: Claude's changes to
   them are refused. Removing a subscription deletes its link and cached copy
   and asks first.
+* Mail (Settings → Mail): IMAP over TLS only (port 993 by default), read only —
+  the inbox is opened with EXAMINE and headers fetched with BODY.PEEK, so nothing
+  is marked read, moved, sent or deleted. Only sender, recipients, subject,
+  time and list/automation headers are fetched, never message text. Passwords
+  (often app passwords) and OAuth tokens are kept in the Keychain on this
+  device and never synced; the mailbox list (server, address) is device-only
+  preferences; the "waiting" preview is a file-protected cache on the device.
+  None of it is sent to the backend or to Claude. OAuth (Google, Microsoft)
+  uses the authorization code flow with PKCE as a public client in an
+  ephemeral `ASWebAuthenticationSession`; client IDs come from the xcconfig
+  and the providers are hidden when none is set. Removing a mailbox asks first
+  and deletes its credentials and preview.
 * Optional app lock with Face ID / passcode for the Journal (`JournalLock`).
 * No third-party analytics or tracking SDKs.
 

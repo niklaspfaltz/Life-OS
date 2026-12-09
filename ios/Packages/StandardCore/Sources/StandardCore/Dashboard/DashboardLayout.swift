@@ -7,6 +7,8 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
     /// The day planner's suggestions for free time today.
     case dayIdeas
     case tasks
+    /// Mail that waits for the user's reply (only when a mailbox is connected).
+    case replies
     case habits
     case myModules
     case sleep
@@ -24,6 +26,7 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
         case .agenda: "Agenda"
         case .dayIdeas: "Ideas for today"
         case .tasks: "Tasks"
+        case .replies: "Waiting for your reply"
         case .habits: "Habits"
         case .myModules: "My modules"
         case .sleep: "Sleep"
@@ -42,7 +45,7 @@ public struct DashboardLayout: Codable, Hashable, Sendable {
     public private(set) var hidden: Set<DashboardSection>
 
     static let defaultOrder: [DashboardSection] = [
-        .todayOverview, .quickActions, .agenda, .dayIdeas, .tasks, .habits, .myModules, .dailyProgress, .sleep, .focus, .goals,
+        .todayOverview, .quickActions, .agenda, .dayIdeas, .tasks, .replies, .habits, .myModules, .dailyProgress, .sleep, .focus, .goals,
         .journalPrompt,
     ]
 

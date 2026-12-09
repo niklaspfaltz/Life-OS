@@ -38,6 +38,9 @@ struct SettingsView: View {
                 SettingsRow("Planner & calendars", symbol: AppModule.planner.symbol, tint: AppModule.planner.tint, id: "planner") {
                     PlannerSettingsView()
                 }
+                SettingsRow("Mail", symbol: "envelope", tint: StandardColor.informative, value: mailSummary, id: "mail") {
+                    MailSettingsView()
+                }
                 SettingsRow("Notifications", symbol: "bell", tint: StandardColor.warning, id: "notifications") {
                     NotificationSettingsView()
                 }
@@ -95,6 +98,11 @@ struct SettingsView: View {
     private var lookSummary: String {
         let preferences = app.preferences
         return preferences.appearance.title + " · " + preferences.accent.title
+    }
+
+    private var mailSummary: String? {
+        let count = app.mail.accounts.count
+        return count == 0 ? nil : "\(count) mailbox\(count == 1 ? "" : "es")"
     }
 
     private var claudeSummary: String {

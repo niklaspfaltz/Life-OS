@@ -35,7 +35,7 @@ BLOCK = obj({
 MODES = ["system", "light", "dark"]
 ACCENTS = ["champagne", "sage", "ocean", "plum", "rose", "graphite"]
 DENSITIES = ["comfortable", "compact"]
-HOME_SECTIONS = ["todayOverview", "agenda", "dayIdeas", "tasks", "habits", "myModules", "sleep", "goals", "focus", "dailyProgress",
+HOME_SECTIONS = ["todayOverview", "agenda", "dayIdeas", "tasks", "replies", "habits", "myModules", "sleep", "goals", "focus", "dailyProgress",
                  "quickActions", "journalPrompt"]
 TAB_MODULES = ["planner", "tasks", "journal", "health", "habits", "collector", "knowledge", "goals", "focus", "insights", "modules"]
 

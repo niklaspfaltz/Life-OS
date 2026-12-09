@@ -64,7 +64,7 @@ import Testing
         // A layout saved before "Ideas for today" existed.
         let saved = #"{"order":["tasks","agenda","todayOverview","quickActions","habits","myModules","dailyProgress","sleep","focus","goals","journalPrompt"],"hidden":["sleep"]}"#
         let layout = try JSONDecoder().decode(DashboardLayout.self, from: Data(saved.utf8))
-        #expect(layout.order == [.tasks, .agenda, .dayIdeas, .todayOverview, .quickActions, .habits, .myModules, .dailyProgress,
+        #expect(layout.order == [.tasks, .replies, .agenda, .dayIdeas, .todayOverview, .quickActions, .habits, .myModules, .dailyProgress,
                                  .sleep, .focus, .goals, .journalPrompt])
         #expect(layout.isVisible(.dayIdeas) && !layout.isVisible(.sleep))
     }

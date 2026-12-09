@@ -56,6 +56,7 @@ public enum AppGuide {
                     Feature(title: "Planner", detail: "Day, week and month with your calendars (iCloud, Google, Outlook, Exchange, CalDAV or any link) and time blocks."),
                     Feature(title: "Day planner", detail: "Free and busy time, the kind of day (workday, weekend, holiday) and ideas for the gaps. Tap an entry to say what it means."),
                     Feature(title: "Tasks", detail: "Lists, due dates, priorities, subtasks, repeats and smart views."),
+                    Feature(title: "Waiting for your reply", detail: "Connect iCloud, Gmail, Outlook, Yahoo, GMX, WEB.DE, T-Online and other mailboxes in Settings → Mail; Home lists mail from people you have not answered yet. Read only, and never shared with Claude."),
                 ],
                 choice: .dayPlanner, settingsPath: "Settings → Planner & calendars"),
         Chapter(id: "journal", title: "Journal", symbol: AppModule.journal.symbol,

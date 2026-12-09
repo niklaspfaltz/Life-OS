@@ -96,6 +96,7 @@ Claude bridge refer to any entity uniformly.
 | `EventClassifier`, `AvailabilityRule`, `TimeCategory`, `AvailabilityCalculator`, `DayAvailability` | What calendar entries mean (rules, then calendar names, keywords, free/busy marks) and a day's kind, busy and free time within the active hours |
 | `ActivityIdea`, `PlanningProfile`, `DaySuggestionEngine`, `DayOutlookBuilder`, `RefreshSchedule` | Ideas for free time, the planning preferences, suggestions from ideas, tasks, habits and goals, the 14-day outlook shared with Claude, and when the background refresh is asked for |
 | `ICalendar`, `ICSEvent`, `ICSRecurrence`, `CalendarSubscription`, `CalendarSubscriptionLink`, `CalendarProviderGuide` | Calendars subscribed to by link: parsing and expanding iCalendar feeds, the subscription list (preferences, device only; the link itself is in the Keychain), link checks, and how to connect each provider |
+| `MailAccount`, `MailProvider`, `IMAP`, `IMAPResponseReader`, `IMAPParser`, `IMAPFetchedMessage`, `MailHeaders`, `NeedsReply`, `MailWaitingMessage`, `OAuthConfiguration`, `PKCE`, `OAuthTokens` | Mail: mailbox settings (device-only preferences; credentials in the Keychain), providers and their servers, the read-only IMAP commands and response parsing, header decoding, the "waits for a reply" filter, OAuth with PKCE |
 | `WidgetSnapshot`, `WidgetIntentAction` | App ↔ widget contract (the snapshot also carries the accent, so widgets match the app) |
 | `BridgeRecord`, `BridgeCommand` | App ↔ backend bridge contract |
 

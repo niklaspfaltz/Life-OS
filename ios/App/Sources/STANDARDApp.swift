@@ -91,6 +91,8 @@ enum AppLaunch {
                                  reminders: NotificationScheduler(), widgets: WidgetCenterReloader(),
                                  liveActivity: FocusLiveActivityPresenter(), appleReminders: calendarProvider,
                                  authenticator: LocalAuthenticator(), attester: uiTesting ? nil : DeviceCheckAttester(),
+                                 mailReader: uiTesting ? nil : NetworkMailboxReader(), oauthAuthorizer: WebOAuthAuthorizer(),
+                                 oauthConfigurations: MailOAuthSettings.fromBundle(),
                                  stateDirectory: support)
             // Apple Calendar or Reminders changed outside STANDARD.
             calendarProvider.onChange = { [weak model] in model?.externalCalendarDidChange() }

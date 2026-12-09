@@ -19,6 +19,8 @@ public final class AppModel {
     /// Apple Calendar plus subscribed calendars (`SubscribedCalendarProvider`).
     public let calendarProvider: CalendarProviding
     public let calendarSubscriptions: CalendarSubscriptionStore
+    /// Mailboxes read for "Waiting for your reply" (device only, never sent to Claude).
+    public let mail: MailStore
     public let appleReminders: AppleRemindersProviding
     public let health: HealthProviding
     public let reminders: ReminderScheduling
@@ -56,12 +58,16 @@ public final class AppModel {
                 health: HealthProviding, reminders: ReminderScheduling, widgets: WidgetReloading,
                 liveActivity: FocusActivityPresenting, appleReminders: AppleRemindersProviding? = nil,
                 authenticator: DeviceAuthenticating? = nil, attester: AppAttesting? = nil,
+                mailReader: MailboxReading? = nil, oauthAuthorizer: OAuthAuthorizing? = nil,
+                oauthConfigurations: [OAuthConfiguration] = [],
                 shared: SharedStore = .shared, stateDirectory: URL) {
         self.store = store
         self.preferences = preferences
         let subscriptions = CalendarSubscriptionStore(preferences: preferences, secrets: secrets,
                                                       directory: stateDirectory.appending(path: "CalendarSubscriptions"))
         calendarSubscriptions = subscriptions
+        mail = MailStore(preferences: preferences, secrets: secrets, directory: stateDirectory.appending(path: "Mail"),
+                         reader: mailReader, authorizer: oauthAuthorizer, oauth: oauthConfigurations)
         let calendarProvider = SubscribedCalendarProvider(base: calendarProvider, subscriptions: subscriptions)
         self.calendarProvider = calendarProvider
         self.appleReminders = appleReminders ?? NoAppleReminders()
@@ -119,6 +125,7 @@ public final class AppModel {
         refreshSnapshot()
         account.refresh()
         Task { await calendarSubscriptions.refreshStale() }
+        Task { await mail.checkIfNeeded() }
         Task {
             await bridge.sync()
             await bridge.refreshStatus()
@@ -282,6 +289,7 @@ public final class AppModel {
         shared.saveFocusState(nil)
         _ = shared.drainActions()
         calendarSubscriptions.removeAll()
+        mail.removeAll()
         preferences.reset()
         widgets.reloadAll()
     }

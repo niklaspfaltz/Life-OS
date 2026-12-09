@@ -34,7 +34,7 @@ public final class PreferencesStore {
     private enum Key: String, CaseIterable {
         case displayName, appearance, accent, density, layoutHistory, dashboardLayout, tabConfiguration, planner, focus, journalSerif
         case planning, morningPlannerShownDay
-        case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions
+        case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
         case journalLockEnabled, showAppleReminders
@@ -77,6 +77,10 @@ public final class PreferencesStore {
     public var guideVersionSeen: Int { didSet { store(guideVersionSeen, .guideVersionSeen) } }
     /// Calendars subscribed to by link. Device only: their links are in this device's Keychain.
     public var calendarSubscriptions: [CalendarSubscription] { didSet { store(calendarSubscriptions, .calendarSubscriptions) } }
+    /// Mailboxes read for "Waiting for your reply" (device only; passwords are in the Keychain).
+    public var mailAccounts: [MailAccount] { didSet { store(mailAccounts, .mailAccounts) } }
+    /// Waiting messages the user set aside on Home (`MailWaitingMessage.id`), device only.
+    public var mailDismissed: [String] { didSet { store(mailDismissed, .mailDismissed) } }
     public var notifications: NotificationPreferences { didSet { store(notifications, .notifications) } }
     /// Takes effect at the next launch (the store is opened once).
     public var iCloudSync: Bool { didSet { store(iCloudSync, .iCloudSync) } }
@@ -131,6 +135,8 @@ public final class PreferencesStore {
         eveningReflectionShownDay = load(String.self, .eveningReflectionShownDay)
         guideVersionSeen = load(Int.self, .guideVersionSeen) ?? 0
         calendarSubscriptions = load([CalendarSubscription].self, .calendarSubscriptions) ?? []
+        mailAccounts = load([MailAccount].self, .mailAccounts) ?? []
+        mailDismissed = load([String].self, .mailDismissed) ?? []
         iCloudSync = load(Bool.self, .iCloudSync) ?? true
         onboardingCompleted = load(Bool.self, .onboardingCompleted) ?? false
         claudePermissions = load(ClaudePermissions.self, .claudePermissions) ?? .default
@@ -223,6 +229,8 @@ public final class PreferencesStore {
         eveningReflectionShownDay = nil
         guideVersionSeen = 0
         calendarSubscriptions = []
+        mailAccounts = []
+        mailDismissed = []
         notifications = NotificationPreferences()
         onboardingCompleted = false
         claudePermissions = .default
