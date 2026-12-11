@@ -14,6 +14,7 @@ struct TasksView: View {
     @State private var editing: TaskItem?
     @State private var creating = false
     @State private var showingLists = false
+    @State private var creatingList = false
     @State private var pendingDelete: TaskItem?
     @State private var error: String?
 
@@ -87,6 +88,7 @@ struct TasksView: View {
         }
         .sheet(item: $editing) { TaskEditor(task: $0) }
         .sheet(isPresented: $showingLists) { TaskListsView() }
+        .sheet(isPresented: $creatingList) { NewListSheet { listID = $0.id } }
         .confirmationDialog("Delete this task?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
                             titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
@@ -118,6 +120,7 @@ struct TasksView: View {
                 }
             }
             Divider()
+            Button("New list", systemImage: "plus.rectangle.on.rectangle") { creatingList = true }
             Button("Manage lists", systemImage: "list.bullet") { showingLists = true }
         } label: {
             Image(systemName: "line.3.horizontal.decrease.circle")

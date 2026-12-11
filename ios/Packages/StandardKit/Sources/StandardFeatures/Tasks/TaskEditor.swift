@@ -14,6 +14,7 @@ struct TaskEditor: View {
     /// Due date a new task starts with, e.g. today when created from the Today view.
     var defaultDue: Date?
 
+    @State private var creatingList = false
     @State private var title = ""
     @State private var notes = ""
     @State private var due: Date?
@@ -85,6 +86,8 @@ struct TaskEditor: View {
                         Text("Inbox").tag(UUID?.none)
                         ForEach(app.store.tasks.lists()) { Text($0.name).tag(UUID?.some($0.id)) }
                     }
+                    Button("New list…", systemImage: "plus") { creatingList = true }
+                        .font(StandardFont.caption)
                     Picker("Goal", selection: $goalID) {
                         Text("None").tag(UUID?.none)
                         ForEach(app.store.goals.activeGoals()) { Text($0.title).tag(UUID?.some($0.id)) }
@@ -134,6 +137,7 @@ struct TaskEditor: View {
                 }
             }
             .errorAlert($error)
+            .sheet(isPresented: $creatingList) { NewListSheet { selectedListID = $0.id } }
             .onAppear(perform: load)
         }
     }

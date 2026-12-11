@@ -8,6 +8,8 @@ struct GoalsView: View {
     @Environment(AppModel.self) private var app
     @State private var horizon: GoalHorizon?
     @State private var creating = false
+    @State private var template: GoalTemplate?
+    @State private var error: String?
 
     var body: some View {
         let _ = app.store.changes.revision
@@ -26,6 +28,7 @@ struct GoalsView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             }
+            QuickGoalSection(error: $error) { template = $0 }
             if active.isEmpty {
                 EmptyStateView(symbol: "flag", title: "No active goals", message: "Set a direction, break it into milestones, link tasks.",
                                actionTitle: "New goal") { creating = true }
@@ -51,6 +54,8 @@ struct GoalsView: View {
         .navigationTitle("Goals")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { AddButton(label: "New goal") { creating = true } } }
         .sheet(isPresented: $creating) { GoalEditor(goal: nil) }
+        .sheet(item: $template) { GoalEditor(goal: nil, template: $0) }
+        .errorAlert($error)
     }
 }
 
@@ -258,6 +263,8 @@ struct GoalEditor: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     let goal: Goal?
+    /// Prefills a new goal; ignored when editing.
+    var template: GoalTemplate? = nil
 
     @State private var title = ""
     @State private var details = ""
@@ -315,7 +322,14 @@ struct GoalEditor: View {
             .onAppear {
                 guard !loaded else { return }
                 loaded = true
-                guard let goal else { return }
+                guard let goal else {
+                    if let template {
+                        title = template.title
+                        horizon = template.horizon
+                        milestones = template.milestones
+                    }
+                    return
+                }
                 title = goal.title
                 details = goal.details
                 horizon = goal.horizon
