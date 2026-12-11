@@ -37,7 +37,7 @@ public final class PreferencesStore {
         case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
-        case journalLockEnabled, showAppleReminders
+        case journalLockEnabled, showAppleReminders, eventDismissals
 
         /// Synced through iCloud key-value storage.
         var isSynced: Bool {
@@ -96,6 +96,8 @@ public final class PreferencesStore {
     public var journalLockEnabled: Bool { didSet { store(journalLockEnabled, .journalLockEnabled) } }
     /// Show Apple Reminders in the planner (needs Reminders access on this device).
     public var showAppleReminders: Bool { didSet { store(showAppleReminders, .showAppleReminders) } }
+    /// Calendar entries the user said do not concern them (device only: entry ids differ between devices).
+    public var eventDismissals: EventDismissals { didSet { store(eventDismissals, .eventDismissals); onEventDismissalsChange?() } }
 
     /// Called after any part of the look and layout (or its history) changed, here or on
     /// another device: the app re-shares the layout with Claude and refreshes the widgets.
@@ -103,6 +105,9 @@ public final class PreferencesStore {
     /// Called after the planning profile changed, here or on another device: suggestions are
     /// worked out again and Claude sees the new rules.
     @ObservationIgnored public var onPlanningChange: (@MainActor () -> Void)?
+    /// Called after the user dismissed or restored a calendar entry: free time, Home and
+    /// Claude's copy of the calendar are worked out again.
+    @ObservationIgnored public var onEventDismissalsChange: (@MainActor () -> Void)?
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let cloud: KeyValueMirror?
@@ -145,6 +150,7 @@ public final class PreferencesStore {
         calendarConnected = load(Bool.self, .calendarConnected) ?? false
         journalLockEnabled = load(Bool.self, .journalLockEnabled) ?? false
         showAppleReminders = load(Bool.self, .showAppleReminders) ?? false
+        eventDismissals = load(EventDismissals.self, .eventDismissals) ?? EventDismissals()
         cloud?.onExternalChange = { [weak self] keys in
             MainActor.assumeIsolated { self?.applyRemote(keys) }
         }
@@ -239,6 +245,7 @@ public final class PreferencesStore {
         calendarConnected = false
         journalLockEnabled = false
         showAppleReminders = false
+        eventDismissals = EventDismissals()
     }
 
     private func layoutDidChange() { onLayoutChange?() }

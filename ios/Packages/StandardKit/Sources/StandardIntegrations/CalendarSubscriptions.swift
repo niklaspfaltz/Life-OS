@@ -205,11 +205,14 @@ public final class CalendarSubscriptionStore {
 }
 
 /// Apple Calendar plus the subscribed calendars, as one provider: the planner, the day
-/// planner, widgets and Claude see both. Subscribed entries are read only.
+/// planner, widgets and Claude see both. Subscribed entries are read only. Entries the user
+/// said do not concern them are left out here, so every reader treats their time as free.
 @MainActor
 public final class SubscribedCalendarProvider: CalendarProviding {
     public let base: CalendarProviding
     public let subscriptions: CalendarSubscriptionStore
+    /// The user's "does not concern me" choices (set by AppModel).
+    public var dismissals: () -> EventDismissals = { EventDismissals() }
 
     public init(base: CalendarProviding, subscriptions: CalendarSubscriptionStore) {
         self.base = base
@@ -222,7 +225,17 @@ public final class SubscribedCalendarProvider: CalendarProviding {
     public func calendars() -> [CalendarInfo] { base.calendars() }
 
     public func events(in range: DateInterval) -> [AgendaEvent] {
+        dismissals().partition(allEvents(in: range)).kept
+    }
+
+    /// Every entry, including the ones the user dismissed.
+    public func allEvents(in range: DateInterval) -> [AgendaEvent] {
         (base.events(in: range) + subscriptions.events(in: range)).sorted { $0.start < $1.start }
+    }
+
+    /// Only the entries the user dismissed (shown so they can be brought back).
+    public func dismissedEvents(in range: DateInterval) -> [AgendaEvent] {
+        dismissals().partition(allEvents(in: range)).dismissed
     }
 
     public func containsEvent(externalID: String) -> Bool {

@@ -52,7 +52,9 @@ public struct CalendarSubscription: Codable, Hashable, Sendable, Identifiable {
                                title: event.summary, start: occurrence.start, end: occurrence.end, isAllDay: event.isAllDay,
                                location: event.location, notes: event.notes, calendarName: name, colorHex: colorHex,
                                source: .apple, isEditable: false, isRecurring: event.recurrence != nil,
-                               showsAsFree: !blocksTime || event.isTransparent)
+                               showsAsFree: !blocksTime || event.isTransparent,
+                               seriesID: event.recurrence == nil ? nil
+                                   : "ics-series-" + SHA256Digest.hex(id.uuidString + "|" + event.uid).prefix(32))
         }
     }
 

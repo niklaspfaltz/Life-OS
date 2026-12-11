@@ -484,19 +484,10 @@ struct PlannerSettingsView: View {
             }
 
             if access.canRead, !calendars.isEmpty {
+                CalendarChoiceSections(calendars: calendars)
                 Section {
-                    ForEach(calendars) { calendar in
-                        Toggle(isOn: visibility(of: calendar)) {
-                            HStack(spacing: StandardSpacing.s) {
-                                CategoryDot(calendar.colorHex)
-                                VStack(alignment: .leading) {
-                                    Text(calendar.title)
-                                    Text(calendar.sourceTitle).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
-                                }
-                            }
-                        }
-                    }
-                } header: { Text("Show calendars").sectionText() }
+                    NavigationLink("Entries that don't concern you") { DismissedEventsSettingsView() }
+                }
                 let writable = calendars.filter(\.allowsModifications)
                 if !writable.isEmpty {
                     Section {

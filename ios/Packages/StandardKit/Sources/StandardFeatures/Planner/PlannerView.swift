@@ -10,6 +10,8 @@ struct PlannerView: View {
     @Environment(AppModel.self) private var app
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var appleEvents: [AgendaEvent] = []
+    /// The selected day's entries the user said don't concern them.
+    @State private var dismissed: [AgendaEvent] = []
     @State private var reminders: [AppleReminder] = []
     @State private var editor: EventEditorTarget?
     @State private var editingBlock: TimeBlock?
@@ -36,10 +38,17 @@ struct PlannerView: View {
                 VStack(alignment: .leading, spacing: StandardSpacing.xxs) {
                     ForEach(allDay) { event in
                         Button { editor = .existing(event) } label: { AgendaRow(event: event) }.buttonStyle(.plain)
+                            .eventRelevanceMenu(event)
                     }
                 }
                 .padding(.horizontal, StandardSpacing.screenMargin)
                 .padding(.vertical, StandardSpacing.xs)
+                Divider()
+            }
+            if !dismissed.isEmpty {
+                DismissedEventsStrip(events: dismissed.filter { $0.interval.intersects(interval) })
+                    .padding(.horizontal, StandardSpacing.screenMargin)
+                    .padding(.vertical, StandardSpacing.xs)
                 Divider()
             }
             if !reminders.isEmpty {
@@ -112,6 +121,7 @@ struct PlannerView: View {
     private func loadAppleEvents(calendar: Calendar) {
         let start = DayMath.addDays(-7, to: calendar.startOfDay(for: day), calendar: calendar)
         appleEvents = app.calendarProvider.events(in: DateInterval(start: start, end: DayMath.addDays(14, to: start, calendar: calendar)))
+        dismissed = app.dismissedEvents(in: DayMath.dayInterval(containing: day, calendar: calendar))
     }
 
     private func loadSummary(timed: [AgendaEvent], blocks: [TimeBlock], interval: DateInterval, calendar: Calendar) -> some View {
@@ -269,6 +279,7 @@ struct DayTimeline: View {
                                              colorHex: item.colorHex, isBlock: item.isBlock, compact: height < 44)
                             }
                             .buttonStyle(.plain)
+                            .eventRelevanceMenu(item.event)
                             .frame(width: width / columns - 2, height: height)
                             .offset(x: gutter + column * width / columns, y: CGFloat(top) / 60 * hourHeight)
                         }

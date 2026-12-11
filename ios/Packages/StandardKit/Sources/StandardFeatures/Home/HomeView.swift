@@ -187,7 +187,7 @@ struct HomeView: View {
                         .font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary).padding(StandardSpacing.xs)
                 } else {
                     VStack(alignment: .leading, spacing: StandardSpacing.xs) {
-                        ForEach(events) { event in AgendaRow(event: event) }
+                        ForEach(events) { event in AgendaRow(event: event).eventRelevanceMenu(event) }
                         ForEach(blocks) { block in
                             HStack(spacing: StandardSpacing.s) {
                                 RoundedRectangle(cornerRadius: 2).fill(StandardColor.accent.opacity(0.5)).frame(width: 3)

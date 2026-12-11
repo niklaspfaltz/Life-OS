@@ -19,6 +19,7 @@ public final class AppModel {
     /// Apple Calendar plus subscribed calendars (`SubscribedCalendarProvider`).
     public let calendarProvider: CalendarProviding
     public let calendarSubscriptions: CalendarSubscriptionStore
+    private let combinedCalendar: SubscribedCalendarProvider
     /// Mailboxes read for "Waiting for your reply" (device only, never sent to Claude).
     public let mail: MailStore
     public let appleReminders: AppleRemindersProviding
@@ -69,7 +70,9 @@ public final class AppModel {
         mail = MailStore(preferences: preferences, secrets: secrets, directory: stateDirectory.appending(path: "Mail"),
                          reader: mailReader, authorizer: oauthAuthorizer, oauth: oauthConfigurations)
         let calendarProvider = SubscribedCalendarProvider(base: calendarProvider, subscriptions: subscriptions)
+        calendarProvider.dismissals = { [unowned preferences] in preferences.eventDismissals }
         self.calendarProvider = calendarProvider
+        combinedCalendar = calendarProvider
         self.appleReminders = appleReminders ?? NoAppleReminders()
         self.health = health
         self.reminders = reminders
@@ -99,6 +102,28 @@ public final class AppModel {
         subscriptions.onChange = { [weak self] in self?.externalCalendarDidChange() }
         preferences.onLayoutChange = { [weak self] in self?.layoutDidChange() }
         preferences.onPlanningChange = { [weak self] in self?.planningDidChange() }
+        preferences.onEventDismissalsChange = { [weak self] in self?.externalCalendarDidChange() }
+    }
+
+    // MARK: Entries that do not concern the user
+
+    /// Leaves a calendar entry out of the planner, Home, widgets and Claude (it stays in the
+    /// calendar). Old dismissed occurrences are forgotten on the way.
+    public func dismissEvent(_ event: AgendaEvent, wholeSeries: Bool = false) {
+        var dismissals = preferences.eventDismissals.pruned(endedBefore: Date().addingTimeInterval(-30 * 86_400))
+        dismissals.dismiss(event, wholeSeries: wholeSeries)
+        preferences.eventDismissals = dismissals
+    }
+
+    public func restoreEvent(_ event: AgendaEvent) {
+        var dismissals = preferences.eventDismissals
+        dismissals.restore(event)
+        preferences.eventDismissals = dismissals
+    }
+
+    /// Dismissed entries in `range`, so a screen can offer to bring them back.
+    public func dismissedEvents(in range: DateInterval) -> [AgendaEvent] {
+        combinedCalendar.dismissedEvents(in: range)
     }
 
     /// Runs once after launch.

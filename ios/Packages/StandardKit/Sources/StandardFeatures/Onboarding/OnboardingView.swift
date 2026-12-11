@@ -23,6 +23,7 @@ struct AppGuideView: View {
     @State private var step = 0
     @State private var name = ""
     @State private var calendarAccess: CalendarAccess?
+    @State private var choosingCalendars = false
     @State private var healthRequested = false
     @State private var notificationsAllowed: Bool?
     @State private var cloudStatus: CloudAccountStatus?
@@ -75,6 +76,9 @@ struct AppGuideView: View {
             .padding(StandardSpacing.screenMargin)
         }
         .standardScreen()
+        .sheet(isPresented: $choosingCalendars) {
+            NavigationStack { CalendarChoiceView(showsDone: true) }
+        }
         .task {
             name = app.preferences.displayName
             cloudStatus = await CloudAccountStatus.current()
@@ -194,6 +198,15 @@ struct AppGuideView: View {
                         calendarAccess = access
                         app.preferences.calendarConnected = access.canRead
                     }
+                }
+                if (calendarAccess ?? app.calendarProvider.access).canRead {
+                    Button {
+                        choosingCalendars = true
+                    } label: {
+                        Label("Choose which calendars to use", systemImage: "checklist")
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityIdentifier("onboarding.chooseCalendars")
                 }
                 StandardCard {
                     Toggle("Open the day planner in the morning", isOn: Binding(

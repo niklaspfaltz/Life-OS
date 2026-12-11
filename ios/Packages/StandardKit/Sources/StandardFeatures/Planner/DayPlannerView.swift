@@ -125,13 +125,14 @@ struct DayPlannerView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(day.entries) { entry in
                             entryRow(entry)
+                                .eventRelevanceMenu(app.todayAppleEvents.first { $0.id == entry.id })
                             if entry.id != day.entries.last?.id { Divider() }
                         }
                     }
                 }
             }
             if !day.entries.isEmpty {
-                Text("Tap a label to say what an entry means. STANDARD remembers it for every entry with that title or calendar.")
+                Text("Tap a label to say what an entry means. STANDARD remembers it for every entry with that title or calendar. Long-press an entry that doesn't concern you to leave it out.")
                     .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
             }
         }

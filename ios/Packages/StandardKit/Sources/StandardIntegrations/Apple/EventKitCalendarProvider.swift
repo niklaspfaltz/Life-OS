@@ -130,7 +130,8 @@ public final class EventKitCalendarProvider: CalendarProviding, AppleRemindersPr
                            isAllDay: event.isAllDay, location: event.location, notes: event.notes,
                            calendarName: event.calendar?.title, colorHex: Self.hex(event.calendar?.cgColor), source: .apple,
                            isEditable: event.calendar?.allowsContentModifications ?? false, isRecurring: event.hasRecurrenceRules,
-                           showsAsFree: Self.showsAsFree(event.availability))
+                           showsAsFree: Self.showsAsFree(event.availability),
+                           seriesID: event.hasRecurrenceRules ? "ek-series-" + SHA256Digest.hex(identifier).prefix(32) : nil)
     }
 
     /// nil when the calendar does not record availability (then the title and calendar decide).

@@ -19,10 +19,13 @@ public struct AgendaEvent: Identifiable, Hashable, Sendable, Codable {
     public var isRecurring: Bool
     /// The calendar shows the entry as "free" (EventKit availability). nil when unknown.
     public var showsAsFree: Bool?
+    /// The same for every occurrence of a repeating entry (nil for single entries), so the
+    /// user can say a whole series does not concern them.
+    public var seriesID: String?
 
     public init(id: String, title: String, start: Date, end: Date, isAllDay: Bool = false, location: String? = nil,
                 notes: String? = nil, calendarName: String? = nil, colorHex: String? = nil, source: Source,
-                isEditable: Bool = true, isRecurring: Bool = false, showsAsFree: Bool? = nil) {
+                isEditable: Bool = true, isRecurring: Bool = false, showsAsFree: Bool? = nil, seriesID: String? = nil) {
         self.id = id
         self.title = title
         self.start = start
@@ -36,6 +39,7 @@ public struct AgendaEvent: Identifiable, Hashable, Sendable, Codable {
         self.isEditable = isEditable
         self.isRecurring = isRecurring
         self.showsAsFree = showsAsFree
+        self.seriesID = seriesID
     }
 
     public var interval: DateInterval { DateInterval(start: start, end: end) }
