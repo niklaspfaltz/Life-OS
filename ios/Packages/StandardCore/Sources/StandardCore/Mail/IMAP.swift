@@ -284,6 +284,13 @@ public struct IMAPFetchedMessage: Equatable, Sendable {
     public var internalDate: Date?
     public var header: Data
 
+    public init(uid: UInt32, flags: [String], internalDate: Date?, header: Data) {
+        self.uid = uid
+        self.flags = flags
+        self.internalDate = internalDate
+        self.header = header
+    }
+
     /// Parses `* 12 FETCH (…)`; other responses give nil.
     public static func parse(_ response: [UInt8]) throws -> IMAPFetchedMessage? {
         let values = try IMAPParser.values(response)

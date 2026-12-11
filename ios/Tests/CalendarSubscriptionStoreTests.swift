@@ -95,7 +95,7 @@ final class CalendarSubscriptionStoreTests: XCTestCase {
         let event = try XCTUnwrap(store.events(in: may25).first)
         XCTAssertEqual(event.title, "Pfingstmontag")
         XCTAssertFalse(event.isEditable)
-        XCTAssertTrue(event.showsAsFree, "Does not block time when switched off")
+        XCTAssertEqual(event.showsAsFree, true, "Does not block time when switched off")
     }
 
     @MainActor
