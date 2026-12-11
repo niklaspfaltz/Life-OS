@@ -1,0 +1,184 @@
+import SwiftUI
+import UIKit
+import StandardCore
+import StandardData
+import StandardDesign
+import StandardIntegrations
+import StandardShared
+
+/// Fullscreen pages to leave open on a stand or desk: flip clock, weather, today's calendar
+/// and more. Swipe between pages, tap for controls. The screen stays on while it is open,
+/// dims and turns red at night, and shifts a few points every minute against burn-in.
+struct StandbyView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+
+    @State private var page: StandbyPage
+    @State private var controlsVisible = true
+    @State private var hideTask: Task<Void, Never>?
+    @State private var showingSettings = false
+
+    init(start: StandbyPage? = nil) {
+        _page = State(initialValue: start ?? .flipClock)
+    }
+
+    var body: some View {
+        let settings = app.preferences.standby
+        let pages = settings.pages.isEmpty ? [StandbyPage.flipClock] : settings.pages
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let now = context.date
+            let night = settings.isNight(now)
+            ZStack {
+                Color.black.ignoresSafeArea()
+                TabView(selection: $page) {
+                    ForEach(pages) { item in
+                        StandbyPageView(page: item, now: now, settings: settings)
+                            .padding(24)
+                            .offset(burnInShift(now))
+                            .tag(item)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: controlsVisible ? .always : .never))
+                .foregroundStyle(night ? StandbyStyle.night : Color.white)
+                .opacity(night ? 0.55 : 1)
+                if controlsVisible { controls(title: page.title) }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { toggleControls() }
+        }
+        .preferredColorScheme(.dark)
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
+        .onAppear {
+            if !pages.contains(page) { page = pages[0] }
+            UIApplication.shared.isIdleTimerDisabled = true
+            OrientationPolicy.allowsLandscape = true
+            updateOrientation()
+            scheduleHide()
+            Task { await app.weather.refresh() }
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            OrientationPolicy.allowsLandscape = false
+            updateOrientation(portrait: true)
+            hideTask?.cancel()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            UIApplication.shared.isIdleTimerDisabled = phase == .active
+            if phase == .active { Task { await app.weather.refresh() } }
+        }
+        .sheet(isPresented: $showingSettings, onDismiss: scheduleHide) {
+            NavigationStack {
+                StandbySettingsView(showsStart: false)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingSettings = false } } }
+            }
+        }
+    }
+
+    private func controls(title: String) -> some View {
+        VStack {
+            HStack(spacing: 12) {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
+                        .background(.white.opacity(0.15), in: Circle())
+                }
+                .accessibilityLabel("Close standby")
+                .accessibilityIdentifier("standby.close")
+                Spacer()
+                Text(title).font(.headline).foregroundStyle(.white.opacity(0.8))
+                Spacer()
+                Button { showingSettings = true; hideTask?.cancel() } label: {
+                    Image(systemName: "slider.horizontal.3").font(.headline).frame(width: 44, height: 44)
+                        .background(.white.opacity(0.15), in: Circle())
+                }
+                .accessibilityLabel("Standby settings")
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            Spacer()
+        }
+        .transition(.opacity)
+    }
+
+    private func toggleControls() {
+        withAnimation(.easeInOut(duration: 0.2)) { controlsVisible.toggle() }
+        if controlsVisible { scheduleHide() }
+    }
+
+    private func scheduleHide() {
+        hideTask?.cancel()
+        hideTask = Task {
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.4)) { controlsVisible = false }
+        }
+    }
+
+    /// Moves the content by up to 4 points, changing once a minute.
+    private func burnInShift(_ now: Date) -> CGSize {
+        let minute = Int(now.timeIntervalSince1970 / 60)
+        return CGSize(width: CGFloat(minute % 5 - 2) * 2, height: CGFloat((minute / 5) % 5 - 2) * 2)
+    }
+
+    private func updateOrientation(portrait: Bool = false) {
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        scene.windows.first?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        if portrait, UIDevice.current.userInterfaceIdiom == .phone {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in }
+        }
+    }
+}
+
+enum StandbyStyle {
+    /// Deep red at night: bright enough to read, dark enough not to light the room.
+    static let night = Color(red: 1, green: 0.27, blue: 0.2)
+    static let card = Color.white.opacity(0.09)
+    static let secondary = Color.white.opacity(0.6)
+}
+
+struct StandbyPageView: View {
+    let page: StandbyPage
+    let now: Date
+    let settings: StandbySettings
+
+    var body: some View {
+        switch page {
+        case .flipClock: FlipClockPage(now: now, showsSeconds: settings.showsSeconds)
+        case .weather: WeatherStandbyPage(now: now)
+        case .today: TodayStandbyPage(now: now)
+        case .nextUp: NextUpStandbyPage(now: now)
+        case .dayProgress: DayProgressStandbyPage(now: now)
+        case .worldClock: WorldClockStandbyPage(now: now, zones: settings.worldClockZones)
+        case .analogClock: AnalogClockPage(now: now, showsSeconds: settings.showsSeconds)
+        }
+    }
+}
+
+/// Time parts in the user's 12/24-hour setting.
+enum ClockText {
+    static var uses24Hour: Bool {
+        let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "H"
+        return !format.contains("a")
+    }
+
+    static func parts(_ date: Date, timeZone: TimeZone = .current) -> (hours: String, minutes: String, seconds: String, period: String?) {
+        var calendar = Calendar.current
+        calendar.timeZone = timeZone
+        let c = calendar.dateComponents([.hour, .minute, .second], from: date)
+        var hour = c.hour ?? 0
+        var period: String?
+        if !uses24Hour {
+            period = hour < 12 ? "AM" : "PM"
+            hour = hour % 12 == 0 ? 12 : hour % 12
+        }
+        return (String(format: uses24Hour ? "%02d" : "%d", hour), String(format: "%02d", c.minute ?? 0),
+                String(format: "%02d", c.second ?? 0), period)
+    }
+
+    static func time(_ date: Date, timeZone: TimeZone = .current) -> String {
+        let p = parts(date, timeZone: timeZone)
+        return "\(p.hours):\(p.minutes)" + (p.period.map { " \($0)" } ?? "")
+    }
+}

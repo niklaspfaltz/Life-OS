@@ -111,12 +111,57 @@ final class SmokeTests: XCTestCase {
         capture(app, "44 Entry recorded")
     }
 
+    /// Opens standby from Home, swipes to the next page and closes it again.
+    @MainActor
+    func testStandbyOpensAndCloses() throws {
+        let app = launchForUITests()
+        let skip = app.buttons["Skip"]
+        if skip.waitForExistence(timeout: 30) { skip.tap() }
+
+        let standby = app.buttons["home.standby"].firstMatch
+        XCTAssertTrue(standby.waitForExistence(timeout: 10), "No standby button on Home")
+        standby.tap()
+        let close = app.buttons["standby.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Standby did not open")
+        capture(app, "50 Standby flip clock")
+        app.swipeLeft()
+        capture(app, "51 Standby next page")
+        if !close.isHittable { app.tap() }
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(standby.waitForExistence(timeout: 5), "Standby did not close")
+    }
+
+    /// Creates a list from the Tasks filter menu.
+    @MainActor
+    func testCreateListFromTasks() throws {
+        let app = launchForUITests()
+        let skip = app.buttons["Skip"]
+        if skip.waitForExistence(timeout: 30) { skip.tap() }
+
+        app.tabBars.firstMatch.buttons["Tasks"].tap()
+        let menu = app.buttons["Filter and sort"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "No filter menu")
+        menu.tap()
+        let newList = app.buttons["New list"].firstMatch
+        XCTAssertTrue(newList.waitForExistence(timeout: 5), "No New list action")
+        newList.tap()
+        let name = app.textFields["newList.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "No list name field")
+        name.tap()
+        name.typeText("Football")
+        capture(app, "52 New list")
+        app.buttons["Create"].tap()
+        XCTAssertTrue(app.buttons["New task"].firstMatch.waitForExistence(timeout: 5), "List sheet did not close")
+    }
+
     @MainActor
     private func openSettingsPages(_ app: XCUIApplication) {
         let pages: [(XCUIElement, String)] = [
             (app.buttons["settings.look"].firstMatch, "Look"),
             (app.buttons["settings.layout"].firstMatch, "Home & tab bar"),
             (app.buttons["settings.journal"].firstMatch, "Journal"),
+            (app.buttons["settings.standby"].firstMatch, "Standby"),
             (app.buttons["settings.planner"].firstMatch, "Planner"),
             (app.buttons["settings.health"].firstMatch, "Apple Health"),
             (app.buttons["settings.claude"].firstMatch, "Claude"),

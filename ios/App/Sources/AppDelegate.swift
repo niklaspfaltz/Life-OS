@@ -1,4 +1,5 @@
 import StandardIntegrations
+import StandardShared
 import UIKit
 import UserNotifications
 
@@ -14,6 +15,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         return true
+    }
+
+    /// iPhone stays upright except on the standby screen; iPad turns freely.
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        if UIDevice.current.userInterfaceIdiom == .pad { return .all }
+        return MainActor.assumeIsolated { OrientationPolicy.allowsLandscape } ? .allButUpsideDown : .portrait
     }
 
     @MainActor

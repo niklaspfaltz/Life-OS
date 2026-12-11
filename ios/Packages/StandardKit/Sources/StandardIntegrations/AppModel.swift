@@ -22,6 +22,7 @@ public final class AppModel {
     private let combinedCalendar: SubscribedCalendarProvider
     /// Mailboxes read for "Waiting for your reply" (device only, never sent to Claude).
     public let mail: MailStore
+    public let weather: WeatherStore
     public let appleReminders: AppleRemindersProviding
     public let health: HealthProviding
     public let reminders: ReminderScheduling
@@ -67,6 +68,7 @@ public final class AppModel {
         let subscriptions = CalendarSubscriptionStore(preferences: preferences, secrets: secrets,
                                                       directory: stateDirectory.appending(path: "CalendarSubscriptions"))
         calendarSubscriptions = subscriptions
+        weather = WeatherStore(preferences: preferences, directory: stateDirectory.appending(path: "Weather"))
         mail = MailStore(preferences: preferences, secrets: secrets, directory: stateDirectory.appending(path: "Mail"),
                          reader: mailReader, authorizer: oauthAuthorizer, oauth: oauthConfigurations)
         let calendarProvider = SubscribedCalendarProvider(base: calendarProvider, subscriptions: subscriptions)
@@ -103,6 +105,7 @@ public final class AppModel {
         preferences.onLayoutChange = { [weak self] in self?.layoutDidChange() }
         preferences.onPlanningChange = { [weak self] in self?.planningDidChange() }
         preferences.onEventDismissalsChange = { [weak self] in self?.externalCalendarDidChange() }
+        preferences.onWeatherSettingsChange = { [weak self] in self?.weather.settingsDidChange() }
     }
 
     // MARK: Entries that do not concern the user
@@ -151,6 +154,7 @@ public final class AppModel {
         account.refresh()
         Task { await calendarSubscriptions.refreshStale() }
         Task { await mail.checkIfNeeded() }
+        Task { await weather.refresh() }
         Task {
             await bridge.sync()
             await bridge.refreshStatus()

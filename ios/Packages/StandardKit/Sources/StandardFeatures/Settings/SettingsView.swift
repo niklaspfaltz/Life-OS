@@ -32,6 +32,10 @@ struct SettingsView: View {
                             value: preferences.journalStyle.title, id: "journal") {
                     JournalSettingsView()
                 }
+                SettingsRow("Standby", symbol: "display", tint: StandardColor.informative,
+                            value: preferences.weatherPlace?.name, id: "standby") {
+                    StandbySettingsView()
+                }
             } header: { Text("Personalize").sectionText() }
 
             Section {
