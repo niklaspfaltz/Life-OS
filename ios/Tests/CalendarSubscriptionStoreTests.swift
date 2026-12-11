@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 import StandardCore
+import StandardData
 import StandardIntegrations
 
 /// Calendars subscribed to by link: the link goes to the secret store, a failed add keeps

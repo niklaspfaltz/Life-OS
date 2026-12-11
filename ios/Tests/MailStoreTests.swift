@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 import StandardCore
+import StandardData
 import StandardIntegrations
 
 /// Mailboxes on the device: a mailbox is kept only after a successful sign-in, its password
