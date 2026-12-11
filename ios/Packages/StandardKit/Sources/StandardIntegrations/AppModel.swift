@@ -114,7 +114,7 @@ public final class AppModel {
             self?.weather.settingsDidChange()
             self?.rescheduleReminders()
         }
-        preferences.onFaithChange = { [weak self] in self?.rescheduleReminders() }
+        preferences.onTimedRemindersChange = { [weak self] in self?.rescheduleReminders() }
     }
 
     // MARK: Entries that do not concern the user
@@ -344,7 +344,8 @@ public final class AppModel {
     // MARK: Private
 
     private func dataDidChange(_ domains: Set<DataDomain>) {
-        if domains.contains(.tasks) || domains.contains(.habits) || domains.contains(.events) { rescheduleReminders() }
+        if domains.contains(.tasks) || domains.contains(.habits) || domains.contains(.events)
+            || (domains.contains(.journal) && preferences.photoOfDayReminder != nil) { rescheduleReminders() }
         if !domains.subtracting([.claude, .profile]).isEmpty { refreshSnapshot() }
         if domains.contains(where: { $0.aiModule != nil }) { bridge.markDirty() }
     }
@@ -359,7 +360,7 @@ public final class AppModel {
     private func rescheduleReminders() {
         reminders.reschedule(tasks: store.tasks.openTasks(), habits: store.habits.habits(), events: upcomingEventReminders(),
                              preferences: preferences.notifications, journal: preferences.journalSchedule,
-                             timed: prayerReminders(), calendar: store.tasks.calendar)
+                             timed: prayerReminders() + photoReminders(), calendar: store.tasks.calendar)
     }
 
     // MARK: Faith
@@ -374,6 +375,19 @@ public final class AppModel {
             TimedReminder(id: "prayer." + item.id, date: item.time, title: item.slot.name,
                           body: faith.intention.isEmpty ? "A moment for \(faith.faith.practiceWord.lowercased())." : faith.intention,
                           link: .prayer)
+        }
+    }
+
+    /// The photo-of-the-day reminder for the next three days, skipping days that have a photo.
+    func photoReminders(now: Date = Date()) -> [TimedReminder] {
+        guard let minutes = preferences.photoOfDayReminder else { return [] }
+        let calendar = store.journal.calendar
+        return (0..<3).compactMap { offset -> TimedReminder? in
+            let day = DayMath.addDays(offset, to: calendar.startOfDay(for: now), calendar: calendar)
+            let fire = DayMath.date(on: day, minutesSinceMidnight: minutes, calendar: calendar)
+            guard fire > now, offset > 0 || store.journal.photoOfTheDay(day) == nil else { return nil }
+            return TimedReminder(id: "photo." + DayMath.dayKey(day, calendar: calendar), date: fire, title: "Photo of the day",
+                                 body: "One picture of today for your journal.", link: .photoOfDay)
         }
     }
 

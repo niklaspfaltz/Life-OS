@@ -64,6 +64,7 @@ struct JournalListView: View {
     @State private var editing: JournalEntry?
     @State private var creating: JournalMoment?
     @State private var reflecting = false
+    @State private var showingAlbum = false
 
     var body: some View {
         let _ = app.store.changes.revision
@@ -80,7 +81,9 @@ struct JournalListView: View {
                 }
             }
             if search.isEmpty && mood == nil {
+                YearReviewBanner()
                 JournalTodaySection(write: { creating = $0 }, reflect: { reflecting = true })
+                PhotoOfDaySection { showingAlbum = true }
             }
             if entries.isEmpty {
                 EmptyStateView(symbol: "book.closed", title: search.isEmpty && mood == nil ? "Start your journal" : "No matching entries",
@@ -118,6 +121,7 @@ struct JournalListView: View {
         .sheet(item: $creating) { JournalEditor(entry: nil, day: Date(), moment: $0) }
         .sheet(isPresented: $reflecting) { EveningReflectionView() }
         .sheet(item: $editing) { JournalEditor(entry: $0, day: $0.day) }
+        .navigationDestination(isPresented: $showingAlbum) { PhotoAlbumView() }
     }
 }
 

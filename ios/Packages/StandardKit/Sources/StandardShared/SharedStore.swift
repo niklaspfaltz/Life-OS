@@ -138,6 +138,8 @@ public enum DeepLink: Hashable, Sendable {
     case journal(JournalMoment)
     /// Today's prayer times (prayer reminders open it).
     case prayer
+    /// Take or pick today's photo for the journal.
+    case photoOfDay
 
     public init?(url: URL) {
         guard url.scheme == "standard", let host = url.host() else { return nil }
@@ -155,6 +157,7 @@ public enum DeepLink: Hashable, Sendable {
         case ("claude", "requests"): self = .claudeRequests
         case ("planner", "day"): self = .dayPlanner
         case ("faith", "today"): self = .prayer
+        case ("journal", "photo"): self = .photoOfDay
         case (let name, nil):
             guard let module = AppModule(rawValue: name) else { return nil }
             self = .module(module)
@@ -176,6 +179,7 @@ public enum DeepLink: Hashable, Sendable {
         case .dayPlanner: text = "standard://planner/day"
         case .journal(let moment): text = "standard://journal/\(moment.rawValue)"
         case .prayer: text = "standard://faith/today"
+        case .photoOfDay: text = "standard://journal/photo"
         }
         return URL(string: text)!
     }

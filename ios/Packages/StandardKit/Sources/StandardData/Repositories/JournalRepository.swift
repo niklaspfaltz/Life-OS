@@ -81,6 +81,49 @@ public final class JournalRepository {
         try changes.commit(.journal)
     }
 
+    // MARK: Photo of the day
+
+    /// Every journal photo as day + time added (the image data is not loaded).
+    public func photoRefs(in range: DateInterval? = nil) -> [DayPhotoRef] {
+        let list: [JournalEntry]
+        if let range {
+            let start = range.start, end = range.end
+            list = (try? context.fetch(FetchDescriptor<JournalEntry>(predicate: #Predicate { $0.day >= start && $0.day < end }))) ?? []
+        } else {
+            list = entries()
+        }
+        return list.flatMap { entry in
+            (entry.photos ?? []).map { DayPhotoRef(id: $0.id, day: entry.day, addedAt: $0.createdAt) }
+        }
+    }
+
+    public func photo(id: UUID) -> JournalPhoto? {
+        var descriptor = FetchDescriptor<JournalPhoto>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    /// The photo of `day`, if one was added (the first photo of that day's entries).
+    public func photoOfTheDay(_ day: Date) -> JournalPhoto? {
+        let start = calendar.startOfDay(for: day)
+        let refs = photoRefs(in: DateInterval(start: start, end: DayMath.addDays(1, to: start, calendar: calendar)))
+        return PhotoOfTheDay.pick(refs, calendar: calendar).values.first.flatMap { photo(id: $0.id) }
+    }
+
+    /// Adds the day's photo: to the day's first entry, or to a new entry when there is none.
+    @discardableResult
+    public func addPhotoOfTheDay(_ data: Data, day: Date, caption: String = "") throws -> JournalEntry {
+        let entry = try entries(on: day).first
+            ?? create(JournalDraft(day: day, title: "Photo of the day", body: "", mood: nil, gratitude: [], tags: []))
+        let photo = JournalPhoto(imageData: data)
+        photo.caption = caption
+        photo.entry = entry
+        context.insert(photo)
+        entry.updatedAt = Date()
+        try changes.commit(.journal)
+        return entry
+    }
+
     public func deletePhoto(_ photo: JournalPhoto) throws {
         photo.entry?.updatedAt = Date()
         context.delete(photo)

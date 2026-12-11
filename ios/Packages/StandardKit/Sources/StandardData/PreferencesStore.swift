@@ -37,7 +37,7 @@ public final class PreferencesStore {
         case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
-        case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps, faith
+        case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps, faith, photoOfDayReminder
 
         /// Synced through iCloud key-value storage.
         var isSynced: Bool {
@@ -96,8 +96,10 @@ public final class PreferencesStore {
     public var journalLockEnabled: Bool { didSet { store(journalLockEnabled, .journalLockEnabled) } }
     /// Show Apple Reminders in the planner (needs Reminders access on this device).
     public var showAppleReminders: Bool { didSet { store(showAppleReminders, .showAppleReminders) } }
+    /// Minutes after midnight for the photo-of-the-day reminder; nil is off. Device only.
+    public var photoOfDayReminder: Int? { didSet { store(photoOfDayReminder, .photoOfDayReminder); onTimedRemindersChange?() } }
     /// Faith and prayer times. Device only: never sent to iCloud, the backend or Claude.
-    public var faith: FaithSettings { didSet { store(faith, .faith); onFaithChange?() } }
+    public var faith: FaithSettings { didSet { store(faith, .faith); onTimedRemindersChange?() } }
     /// Saved offline map areas (images are files). Device only.
     public var offlineMaps: [OfflineMapArea] { didSet { store(offlineMaps, .offlineMaps) } }
     /// Places saved on the map (destinations). Device only.
@@ -125,8 +127,8 @@ public final class PreferencesStore {
     /// Claude's copy of the calendar are worked out again.
     @ObservationIgnored public var onEventDismissalsChange: (@MainActor () -> Void)?
     @ObservationIgnored public var onWeatherSettingsChange: (@MainActor () -> Void)?
-    /// Called after the faith settings changed: prayer reminders are planned again.
-    @ObservationIgnored public var onFaithChange: (@MainActor () -> Void)?
+    /// Called after faith or photo-reminder settings changed: timed reminders are planned again.
+    @ObservationIgnored public var onTimedRemindersChange: (@MainActor () -> Void)?
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let cloud: KeyValueMirror?
@@ -169,6 +171,7 @@ public final class PreferencesStore {
         calendarConnected = load(Bool.self, .calendarConnected) ?? false
         journalLockEnabled = load(Bool.self, .journalLockEnabled) ?? false
         showAppleReminders = load(Bool.self, .showAppleReminders) ?? false
+        photoOfDayReminder = load(Int?.self, .photoOfDayReminder) ?? nil
         faith = load(FaithSettings.self, .faith) ?? FaithSettings()
         offlineMaps = load([OfflineMapArea].self, .offlineMaps) ?? []
         savedPlaces = load([Place].self, .savedPlaces) ?? []
@@ -272,6 +275,7 @@ public final class PreferencesStore {
         calendarConnected = false
         journalLockEnabled = false
         showAppleReminders = false
+        photoOfDayReminder = nil
         faith = FaithSettings()
         offlineMaps = []
         savedPlaces = []

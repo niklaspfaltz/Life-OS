@@ -66,6 +66,7 @@ public enum AppGuide {
                 features: [
                     Feature(title: "Your rhythm", detail: "Write whenever, in the morning, in the evening or both, with reminders if you like."),
                     Feature(title: "Evening reflection", detail: "Walk through your plan, your habits and what you did with your free time, then note the highlight."),
+                    Feature(title: "Photo of the day", detail: "Take or pick one picture a day. The photo album shows one per day, and in December your year plays back in photos."),
                     Feature(title: "Designs", detail: "Seven paper styles, from classic to a ruled notebook or a typewriter page."),
                     Feature(title: "Lock", detail: "Open the journal with Face ID; Claude sees it only if you allow it separately."),
                 ],

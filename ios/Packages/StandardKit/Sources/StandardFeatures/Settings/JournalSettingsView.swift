@@ -49,6 +49,21 @@ struct JournalSettingsView: View {
                 }
             }
 
+            Section {
+                Toggle("Remind me", isOn: Binding(get: { preferences.photoOfDayReminder != nil }, set: { on in
+                    preferences.photoOfDayReminder = on ? 18 * 60 : nil
+                    if on { Task { _ = await app.reminders.requestAuthorization() } }
+                }))
+                .accessibilityIdentifier("journal.photoReminder")
+                if preferences.photoOfDayReminder != nil {
+                    MinutesTimePicker(title: "At", minutes: Binding(get: { preferences.photoOfDayReminder ?? 18 * 60 },
+                                                                    set: { preferences.photoOfDayReminder = $0 }))
+                }
+            } header: { Text("Photo of the day").sectionText() } footer: {
+                Text("A reminder to take one picture of your day, skipped on days that already have one. In December and January the journal plays your year in photos.")
+                    .sectionText()
+            }
+
             JournalLockSection()
         }
         .scrollContentBackground(.hidden)
