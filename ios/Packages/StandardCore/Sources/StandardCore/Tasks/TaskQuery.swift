@@ -46,13 +46,16 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable, Codable {
     public var recurrence: RecurrenceRule?
     public var subtaskCount: Int
     public var completedSubtaskCount: Int
+    /// Start of the task's time frame (a whole day): it can be done from this day on and is due
+    /// by `dueDate` ("between Monday and Friday"). nil = no start.
+    public var notBefore: Date?
 
     public init(id: UUID = UUID(), title: String, notes: String = "", priority: TaskPriority = .none,
                 dueDate: Date? = nil, dueHasTime: Bool = false, scheduledStart: Date? = nil,
                 estimatedMinutes: Int? = nil, isCompleted: Bool = false, completedAt: Date? = nil,
                 tags: [String] = [], listID: UUID? = nil, listName: String? = nil, goalID: UUID? = nil,
                 createdAt: Date = Date(), isFlexible: Bool = false, recurrence: RecurrenceRule? = nil,
-                subtaskCount: Int = 0, completedSubtaskCount: Int = 0) {
+                subtaskCount: Int = 0, completedSubtaskCount: Int = 0, notBefore: Date? = nil) {
         self.id = id
         self.title = title
         self.notes = notes
@@ -72,6 +75,20 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable, Codable {
         self.recurrence = recurrence
         self.subtaskCount = subtaskCount
         self.completedSubtaskCount = completedSubtaskCount
+        self.notBefore = notBefore
+    }
+
+    /// The time frame has started (or the task has none).
+    public func hasStarted(on day: Date, calendar: Calendar) -> Bool {
+        guard let notBefore else { return true }
+        return calendar.startOfDay(for: notBefore) <= calendar.startOfDay(for: day)
+    }
+
+    /// Open, inside its time frame on `day` and not due yet: it can be done today.
+    public func isInWindow(on day: Date, calendar: Calendar) -> Bool {
+        guard !isCompleted, notBefore != nil, hasStarted(on: day, calendar: calendar) else { return false }
+        guard let due = dueDate else { return true }
+        return calendar.startOfDay(for: due) >= calendar.startOfDay(for: day)
     }
 
     /// Overdue: open and the due day has passed (or the due time has passed, for timed tasks).
@@ -152,10 +169,14 @@ public struct TaskQuery: Hashable, Sendable {
             }
             if let due = task.dueDate, due < today.end { return true }
             if let start = task.scheduledStart, today.contains(start) { return true }
+            // Inside its time frame ("between Monday and Friday"): it can be done today.
+            if task.isInWindow(on: today.start, calendar: calendar) { return true }
             return false
         case .upcoming:
             guard !task.isCompleted else { return false }
+            if task.isInWindow(on: today.start, calendar: calendar) { return false }
             if let due = task.dueDate, due >= today.end { return true }
+            if task.dueDate == nil, let notBefore = task.notBefore, notBefore >= today.end { return true }
             if task.dueDate == nil, let start = task.scheduledStart, start >= today.end { return true }
             return false
         case .scheduled:

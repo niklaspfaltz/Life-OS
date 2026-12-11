@@ -49,7 +49,8 @@ public enum DaySuggestionEngine {
         if profile.suggestTasks {
             var ranked: [(task: TaskSnapshot, score: TaskScore)] = []
             for task in tasks where !task.isCompleted && !plannedTaskIDs.contains(task.id) {
-                guard !task.isScheduled(on: day, calendar: calendar), !skipped(.task, task.id.uuidString), !planned(task.title) else { continue }
+                guard !task.isScheduled(on: day, calendar: calendar), !skipped(.task, task.id.uuidString), !planned(task.title),
+                      task.hasStarted(on: day, calendar: calendar) else { continue }
                 let score = taskScore(task, day: day, freeDay: availability.isFreeDay, calendar: calendar)
                 if score.value >= 10 { ranked.append((task, score)) }
             }
@@ -138,6 +139,12 @@ public enum DaySuggestionEngine {
     static func taskScore(_ task: TaskSnapshot, day: Date, freeDay: Bool, calendar: Calendar) -> TaskScore {
         var value = 0
         var reasons: [String] = []
+        // Inside its time frame and not due yet: a good day for it, more so near the end.
+        if task.notBefore != nil, task.isInWindow(on: day, calendar: calendar),
+           let due = task.dueDate, DayMath.daysBetween(day, due, calendar: calendar) > 3 {
+            value += 10
+            reasons.append("In its time frame")
+        }
         if let due = task.dueDate {
             let days = DayMath.daysBetween(day, due, calendar: calendar)
             if days < 0 {

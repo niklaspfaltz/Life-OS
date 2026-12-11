@@ -34,7 +34,7 @@ public final class WidgetSnapshotBuilder {
                                         colorHex: $0.colorHex, location: $0.location) }
 
         // Tasks: the Today view.
-        let taskSnapshots = fetch(TaskItem.self).map(\.snapshot)
+        let taskSnapshots = fetch(TaskItem.self).map { [windows = windowStarts] in $0.snapshot(windows: windows) }
         let todayTasks = TaskQuery(view: .today).apply(to: taskSnapshots, now: now, calendar: calendar)
         let progress = DailyTaskProgress.compute(tasks: taskSnapshots, now: now, calendar: calendar)
         let widgetTasks = todayTasks.filter { !$0.isCompleted }.prefix(8).map {
@@ -104,6 +104,11 @@ public final class WidgetSnapshotBuilder {
                               habits: habits, sleep: sleep, focus: focus, focusMinutesToday: Int(focusSeconds / 60),
                               goals: Array(goals), journal: journal, collector: collector, insights: insights,
                               accent: accent.rawValue)
+    }
+
+    /// Task id → start of its time frame (`TaskWindow`).
+    private var windowStarts: [UUID: Date] {
+        Dictionary(fetch(TaskWindow.self).map { ($0.taskID, $0.notBefore) }, uniquingKeysWith: { first, _ in first })
     }
 
     private func fetch<T: PersistentModel>(_ type: T.Type) -> [T] {

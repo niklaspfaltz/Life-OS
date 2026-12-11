@@ -35,7 +35,51 @@ public final class TaskRepository {
     public func tasks(matching query: TaskQuery, now: Date = Date()) -> [TaskItem] {
         let models = allTasks()
         let byID = Dictionary(models.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return query.apply(to: models.map(\.snapshot), now: now, calendar: calendar).compactMap { byID[$0.id] }
+        let windows = windowStarts()
+        return query.apply(to: models.map { $0.snapshot(windows: windows) }, now: now, calendar: calendar).compactMap { byID[$0.id] }
+    }
+
+    // MARK: Time frames
+
+    /// Task id → start of its time frame.
+    public func windowStarts() -> [UUID: Date] {
+        let windows = (try? context.fetch(FetchDescriptor<TaskWindow>())) ?? []
+        // Two devices may each have written one before syncing: the newest wins.
+        var result: [UUID: (Date, Date)] = [:]
+        for window in windows where (result[window.taskID]?.1 ?? .distantPast) <= window.updatedAt {
+            result[window.taskID] = (window.notBefore, window.updatedAt)
+        }
+        return result.mapValues(\.0)
+    }
+
+    public func windowStart(of task: TaskItem) -> Date? { windowStarts()[task.id] }
+
+    /// The task with its time frame, for screens and logic in StandardCore.
+    public func snapshot(of task: TaskItem) -> TaskSnapshot { task.snapshot(windows: windowStarts()) }
+
+    public func snapshots(of tasks: [TaskItem]) -> [TaskSnapshot] {
+        let windows = windowStarts()
+        return tasks.map { $0.snapshot(windows: windows) }
+    }
+
+    /// Sets or clears when the task's time frame starts (stored as a whole day). Commits with
+    /// the next `commit`; call `saveEdits` or this method's caller commits.
+    public func setWindowStart(_ start: Date?, for task: TaskItem) {
+        let taskID = task.id
+        let existing = (try? context.fetch(FetchDescriptor<TaskWindow>(predicate: #Predicate { $0.taskID == taskID }))) ?? []
+        if let start {
+            let day = calendar.startOfDay(for: start)
+            if let first = existing.first {
+                first.notBefore = day
+                first.updatedAt = Date()
+                existing.dropFirst().forEach(context.delete)
+            } else {
+                context.insert(TaskWindow(taskID: taskID, notBefore: day))
+            }
+        } else {
+            existing.forEach(context.delete)
+        }
+        task.updatedAt = Date()
     }
 
     public func lists() -> [TaskList] {
@@ -167,7 +211,7 @@ public final class TaskRepository {
     @discardableResult
     public func rescheduleUnfinished(from day: Date, to targetDay: Date) throws -> Int {
         let models = openTasks()
-        let moves = Rescheduler.movesForUnfinished(tasks: models.map(\.snapshot), from: day, to: targetDay, calendar: calendar)
+        let moves = Rescheduler.movesForUnfinished(tasks: snapshots(of: models), from: day, to: targetDay, calendar: calendar)
         let byID = Dictionary(models.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for move in moves {
             byID[move.taskID]?.dueDate = move.newDueDate
@@ -179,6 +223,7 @@ public final class TaskRepository {
 
     /// User-initiated deletion from the UI (after the UI's own confirmation).
     public func delete(_ task: TaskItem) throws {
+        setWindowStart(nil, for: task)
         context.delete(task)
         try changes.commit(.tasks)
     }

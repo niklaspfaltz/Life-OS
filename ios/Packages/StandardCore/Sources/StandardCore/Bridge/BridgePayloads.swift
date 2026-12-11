@@ -35,6 +35,8 @@ public struct BridgePayloadBuilder: Sendable {
         p["dueDate"] = date(t.dueDate)
         p["dueHasTime"] = .bool(t.dueHasTime)
         p["scheduledStart"] = date(t.scheduledStart)
+        // Start of the task's time frame ("can be done from"), when it has one.
+        p["startsOn"] = date(t.notBefore)
         p["priority"] = .string(t.priority.name)
         p["isCompleted"] = .bool(t.isCompleted)
         p["completedAt"] = date(t.completedAt)

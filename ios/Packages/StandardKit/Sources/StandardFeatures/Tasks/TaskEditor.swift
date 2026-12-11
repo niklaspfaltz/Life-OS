@@ -17,6 +17,8 @@ struct TaskEditor: View {
     @State private var title = ""
     @State private var notes = ""
     @State private var due: Date?
+    /// Start of the time frame: the task can be done from this day on.
+    @State private var startsOn: Date?
     @State private var dueHasTime = false
     @State private var priority: TaskPriority = .none
     @State private var estimate: Int?
@@ -49,7 +51,9 @@ struct TaskEditor: View {
                         .lineLimit(2...8)
                 }
                 Section {
-                    OptionalDateRow(title: "Due date", date: $due, includesTime: dueHasTime)
+                    OptionalDateRow(title: "From", date: $startsOn, includesTime: false)
+                        .accessibilityHint("The first day the task can be done. With a due date this makes a time frame.")
+                    OptionalDateRow(title: due != nil && startsOn != nil ? "Until" : "Due date", date: $due, includesTime: dueHasTime)
                     if due != nil {
                         Toggle("Time", isOn: $dueHasTime)
                         Picker("Reminder", selection: $reminder) {
@@ -62,7 +66,13 @@ struct TaskEditor: View {
                     }
                     RecurrencePicker(rule: $recurrence)
                         .disabled(due == nil)
-                } header: { Text("When").sectionText() }
+                } header: { Text("When").sectionText() } footer: {
+                    if let startsOn, let due, startsOn > due {
+                        Text("The time frame starts after the due date.").foregroundStyle(StandardColor.warning)
+                    } else if startsOn != nil {
+                        Text("From its first day the task shows in Today until it is done or due.").sectionText()
+                    }
+                }
                 Section {
                     Picker("Priority", selection: $priority) {
                         ForEach(TaskPriority.allCases, id: \.self) { Text($0.name.capitalized).tag($0) }
@@ -113,7 +123,8 @@ struct TaskEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Save", action: save).disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                                          || (startsOn != nil && due != nil && startsOn! > due!))
                 }
             }
             .confirmationDialog("Delete this task?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -146,6 +157,7 @@ struct TaskEditor: View {
         recurrence = task.recurrence
         reminder = task.reminderOffsetMinutes
         goalID = task.goal?.id
+        startsOn = app.store.tasks.windowStart(of: task)
     }
 
     private func addSubtask() {
@@ -179,12 +191,17 @@ struct TaskEditor: View {
                     task.recurrence = dueDate == nil ? nil : recurrence
                     task.reminderOffsetMinutes = dueDate == nil ? nil : reminder
                     task.goal = goal
+                    app.store.tasks.setWindowStart(startsOn, for: task)
                     try app.store.tasks.saveEdits(to: task)
                 } else {
                     let draft = TaskDraft(title: title, notes: notes.isEmpty ? nil : notes, dueDate: dueDate, dueHasTime: dueHasTime,
                                           priority: priority, estimatedMinutes: estimate, listName: list?.name, tags: tags)
-                    _ = try app.store.tasks.create(draft, recurrence: dueDate == nil ? nil : recurrence, goal: goal, subtasks: newSubtasks,
-                                                   reminderOffsetMinutes: dueDate == nil ? nil : reminder)
+                    let created = try app.store.tasks.create(draft, recurrence: dueDate == nil ? nil : recurrence, goal: goal, subtasks: newSubtasks,
+                                                             reminderOffsetMinutes: dueDate == nil ? nil : reminder)
+                    if startsOn != nil {
+                        app.store.tasks.setWindowStart(startsOn, for: created)
+                        try app.store.tasks.saveEdits(to: created)
+                    }
                 }
             } catch {
                 failed = true

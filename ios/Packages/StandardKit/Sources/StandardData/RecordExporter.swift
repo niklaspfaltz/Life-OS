@@ -54,7 +54,7 @@ public final class RecordExporter {
         var records: [BridgeRecord] = []
 
         if modules.contains(.tasks) {
-            records += fetch(TaskItem.self).map { builder.task($0.snapshot, updatedAt: $0.updatedAt) }
+            records += fetch(TaskItem.self).map { [windows = windowStarts] in builder.task($0.snapshot(windows: windows), updatedAt: $0.updatedAt) }
         }
         if modules.contains(.calendar) {
             let window = eventWindow(now: now)
@@ -152,7 +152,7 @@ public final class RecordExporter {
         let input = DayOutlookInput(
             events: events,
             plannedBlocks: plans.flatMap(\.plannedBlocks),
-            tasks: sources.contains(.tasks) ? fetch(TaskItem.self).filter { !$0.isCompleted }.map(\.snapshot) : [],
+            tasks: sources.contains(.tasks) ? fetch(TaskItem.self).filter { !$0.isCompleted }.map { [windows = windowStarts] in $0.snapshot(windows: windows) } : [],
             habits: sources.contains(.habits) ? fetch(Habit.self).filter { !$0.isArchived }.map(\.snapshot) : [],
             goals: sources.contains(.goals) ? fetch(Goal.self).filter { !$0.isArchived }.map(\.snapshot) : [],
             profile: profile)
@@ -171,14 +171,14 @@ public final class RecordExporter {
         let blocks = plans.flatMap(\.plannedBlocks)
         let taskIDs = Set(blocks.compactMap(\.taskID))
         return EveningReview.build(day: day, events: events, plannedBlocks: blocks,
-                                   tasks: fetch(TaskItem.self).filter { taskIDs.contains($0.id) }.map(\.snapshot),
+                                   tasks: fetch(TaskItem.self).filter { taskIDs.contains($0.id) }.map { [windows = windowStarts] in $0.snapshot(windows: windows) },
                                    habits: fetch(Habit.self).filter { !$0.isArchived }.map(\.snapshot),
                                    profile: profile, calendar: calendar)
     }
 
     /// Everything `InsightsCalculator` needs, from the store.
     public func insightsInput(sleepNights: [SleepNight]?) -> InsightsInput {
-        InsightsInput(tasks: fetch(TaskItem.self).map(\.snapshot),
+        InsightsInput(tasks: fetch(TaskItem.self).map { [windows = windowStarts] in $0.snapshot(windows: windows) },
                       habits: fetch(Habit.self).map(\.snapshot),
                       focusSessions: fetch(FocusSession.self).map(\.snapshot),
                       sleepNights: sleepNights,
@@ -196,6 +196,11 @@ public final class RecordExporter {
         let today = calendar.startOfDay(for: now)
         return DateInterval(start: DayMath.addDays(-Self.eventWindowDaysBack, to: today, calendar: calendar),
                             end: DayMath.addDays(Self.eventWindowDaysAhead, to: today, calendar: calendar))
+    }
+
+    /// Task id → start of its time frame (`TaskWindow`).
+    private var windowStarts: [UUID: Date] {
+        Dictionary(fetch(TaskWindow.self).map { ($0.taskID, $0.notBefore) }, uniquingKeysWith: { first, _ in first })
     }
 
     private func fetch<T: PersistentModel>(_ type: T.Type) -> [T] {

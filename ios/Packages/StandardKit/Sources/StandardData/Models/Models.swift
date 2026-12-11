@@ -621,6 +621,31 @@ enum CustomModuleCoding {
     }()
 }
 
+/// Schema version 3: when a task's time frame starts ("between Monday and Friday"). Kept
+/// beside the task by its id, so `TaskItem` stays exactly as earlier versions stored it and
+/// the migration only adds an entity.
+@Model public final class TaskWindow {
+    public var id: UUID = UUID()
+    public var taskID: UUID = UUID()
+    /// Start of the time frame (a whole day).
+    public var notBefore: Date = Date()
+    public var updatedAt: Date = Date()
+
+    public init(taskID: UUID, notBefore: Date) {
+        self.taskID = taskID
+        self.notBefore = notBefore
+    }
+}
+
+public extension TaskItem {
+    /// The task with its time frame's start from `windows` (task id → start).
+    func snapshot(windows: [UUID: Date]) -> TaskSnapshot {
+        var value = snapshot
+        value.notBefore = windows[id]
+        return value
+    }
+}
+
 public enum StandardSchema {
     /// The models of schema version 1. Frozen: stores created by earlier builds open with it.
     public static let modelsV1: [any PersistentModel.Type] = [
@@ -633,6 +658,9 @@ public enum StandardSchema {
     /// Version 2 adds the user's own modules.
     public static let modelsV2: [any PersistentModel.Type] = modelsV1 + [CustomModule.self, CustomEntry.self]
 
+    /// Version 3 adds task time frames.
+    public static let modelsV3: [any PersistentModel.Type] = modelsV2 + [TaskWindow.self]
+
     /// Every model of the current schema.
-    public static let models: [any PersistentModel.Type] = modelsV2
+    public static let models: [any PersistentModel.Type] = modelsV3
 }

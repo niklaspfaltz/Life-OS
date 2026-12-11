@@ -188,7 +188,7 @@ struct TaskRow: View {
 
     var body: some View {
         let calendar = app.store.tasks.calendar
-        let snapshot = task.snapshot
+        let snapshot = app.store.tasks.snapshot(of: task)
         HStack(alignment: .firstTextBaseline, spacing: StandardSpacing.xs) {
             CompletionCheck(isOn: task.isCompleted) {
                 perform($error) { _ = try app.store.tasks.setCompleted(task, !task.isCompleted) }
@@ -200,7 +200,11 @@ struct TaskRow: View {
                     .strikethrough(task.isCompleted, color: StandardColor.textTertiary)
                     .foregroundStyle(task.isCompleted ? StandardColor.textSecondary : StandardColor.textPrimary)
                 HStack(spacing: StandardSpacing.xs) {
-                    if let due = task.dueDate {
+                    if let start = snapshot.notBefore, !task.isCompleted {
+                        Label(Self.frameText(start: start, due: task.dueDate, calendar: calendar),
+                              systemImage: snapshot.hasStarted(on: Date(), calendar: calendar) ? "clock.badge.checkmark" : "clock")
+                    }
+                    if let due = task.dueDate, snapshot.notBefore == nil || task.isCompleted {
                         Label(DayText.due(due, hasTime: task.dueHasTime, calendar: calendar), systemImage: "calendar")
                             .foregroundStyle(snapshot.isOverdue(now: Date(), calendar: calendar) ? StandardColor.destructive : StandardColor.textSecondary)
                     }
@@ -220,6 +224,13 @@ struct TaskRow: View {
             PriorityMark(task.priority)
         }
         .padding(.vertical, 2)
+    }
+
+    /// "From Mon 14" or "Mon 14 – Fri 18" for a task with a time frame.
+    static func frameText(start: Date, due: Date?, calendar: Calendar) -> String {
+        let style = Date.FormatStyle.dateTime.weekday(.abbreviated).day()
+        guard let due else { return "From \(start.formatted(style))" }
+        return "\(start.formatted(style)) – \(due.formatted(style))"
     }
 }
 

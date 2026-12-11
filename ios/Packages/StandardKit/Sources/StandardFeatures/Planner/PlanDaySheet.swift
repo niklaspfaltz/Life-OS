@@ -83,7 +83,10 @@ struct PlanDaySheet: View {
     private func candidates() -> [PlannableTask] {
         let calendar = app.store.planner.calendar
         let dayEnd = DayMath.addDays(1, to: calendar.startOfDay(for: day), calendar: calendar)
-        let open = app.store.tasks.openTasks().map(\.snapshot).filter { task in
+        let open = app.store.tasks.snapshots(of: app.store.tasks.openTasks()).filter { task in
+            // Not before its time frame starts; inside it, it can be planned on any day.
+            guard task.hasStarted(on: day, calendar: calendar) else { return false }
+            if task.isInWindow(on: day, calendar: calendar) { return true }
             if let due = task.dueDate { return due < dayEnd }
             return task.priority >= .medium
         }

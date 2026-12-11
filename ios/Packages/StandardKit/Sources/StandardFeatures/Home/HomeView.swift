@@ -360,7 +360,7 @@ struct HomeView: View {
     }
 
     private func progress(now: Date, calendar: Calendar) -> some View {
-        let tasks = DailyTaskProgress.compute(tasks: app.store.tasks.allTasks().map(\.snapshot), now: now, calendar: calendar)
+        let tasks = DailyTaskProgress.compute(tasks: app.store.tasks.snapshots(of: app.store.tasks.allTasks()), now: now, calendar: calendar)
         let habits = HabitDayProgress.compute(habits: app.store.habits.habits().map(\.snapshot), day: now, calendar: calendar)
         return VStack(alignment: .leading, spacing: StandardSpacing.s) {
             SectionHeader("Daily progress")

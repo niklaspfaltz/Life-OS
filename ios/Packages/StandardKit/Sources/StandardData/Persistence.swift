@@ -16,15 +16,22 @@ public enum StandardSchemaV2: VersionedSchema {
     public static var models: [any PersistentModel.Type] { StandardSchema.modelsV2 }
 }
 
+/// Version 3: task time frames (`TaskWindow`). Again only a new entity.
+public enum StandardSchemaV3: VersionedSchema {
+    public static var versionIdentifier: Schema.Version { Schema.Version(3, 0, 0) }
+    public static var models: [any PersistentModel.Type] { StandardSchema.modelsV3 }
+}
+
 public enum StandardMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [StandardSchemaV1.self, StandardSchemaV2.self] }
+    public static var schemas: [any VersionedSchema.Type] { [StandardSchemaV1.self, StandardSchemaV2.self, StandardSchemaV3.self] }
     public static var stages: [MigrationStage] {
-        [.lightweight(fromVersion: StandardSchemaV1.self, toVersion: StandardSchemaV2.self)]
+        [.lightweight(fromVersion: StandardSchemaV1.self, toVersion: StandardSchemaV2.self),
+         .lightweight(fromVersion: StandardSchemaV2.self, toVersion: StandardSchemaV3.self)]
     }
 }
 
 /// The schema the app opens: always the newest version.
-public typealias StandardSchemaCurrent = StandardSchemaV2
+public typealias StandardSchemaCurrent = StandardSchemaV3
 
 /// How the store was opened, shown in Settings → iCloud.
 public enum StorageMode: String, Sendable {
