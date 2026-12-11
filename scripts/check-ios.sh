@@ -25,3 +25,15 @@ docker run --rm -v "$ROOT/ios:/ios" -w /ios/.typecheck "$IMAGE" bash -c '
   swiftc -parse $files
   echo "syntax check: OK ($count files)"
 '
+
+# Two top-level types with one name in the same module only fail in Xcode (the Apple-only
+# files are not type-checked here), so catch that by name.
+echo "== duplicate type names =="
+dupes=""
+for module in "$ROOT"/ios/Packages/StandardKit/Sources/*/; do
+  found=$(grep -rhoE "^(public |private |fileprivate |final )*(struct|enum|class|protocol|actor) [A-Za-z0-9_]+" --include=*.swift "$module" \
+    | awk '{print $NF}' | sort | uniq -d)
+  [ -n "$found" ] && dupes="$dupes $(basename "$module"): $found"
+done
+if [ -n "$dupes" ]; then echo "duplicate types:$dupes"; exit 1; fi
+echo "duplicate types: none"

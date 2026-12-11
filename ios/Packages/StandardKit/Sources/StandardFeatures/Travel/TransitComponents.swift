@@ -35,7 +35,7 @@ struct LineChip: View {
 }
 
 /// One connection: departure (with delay), lines, platform, arrival, and when to leave.
-struct ConnectionRow: View {
+struct TransitConnectionRow: View {
     let connection: TransitConnection
     let now: Date
     var walkMinutes = 0

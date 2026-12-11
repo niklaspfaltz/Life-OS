@@ -105,7 +105,7 @@ struct RouteCard: View {
                 Text("No connections found for this time.").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
             }
             ForEach(shown) { connection in
-                ConnectionRow(connection: connection, now: now, walkMinutes: route.timing == .afterEvent ? 0 : route.walkMinutes)
+                TransitConnectionRow(connection: connection, now: now, walkMinutes: route.timing == .afterEvent ? 0 : route.walkMinutes)
             }
             if let fetched = state.fetchedAt {
                 Text("Updated \(fetched.formatted(date: .omitted, time: .shortened))")
@@ -144,7 +144,7 @@ struct TransitHomeCard: View {
                                 .font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
                         }
                         ForEach(state.connections.filter { $0.departure.best > now.addingTimeInterval(-30) }.prefix(2)) { connection in
-                            ConnectionRow(connection: connection, now: now, walkMinutes: route.timing == .afterEvent ? 0 : route.walkMinutes)
+                            TransitConnectionRow(connection: connection, now: now, walkMinutes: route.timing == .afterEvent ? 0 : route.walkMinutes)
                         }
                     }
                 }
