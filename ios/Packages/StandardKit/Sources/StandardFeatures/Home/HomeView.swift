@@ -12,7 +12,6 @@ struct HomeView: View {
     @State private var showingCustomize = false
     @State private var showingNewTask = false
     @State private var showingJournal = false
-    @State private var showingStandby = false
     @State private var showingGuide = false
     @State private var addingEntryTo: CustomModule?
     @State private var error: String?
@@ -49,12 +48,11 @@ struct HomeView: View {
                     .accessibilityLabel("Settings")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showingStandby = true } label: { Image(systemName: "display") }
+                Button { StandbyPresenter.shared.show(page: nil, app: app) } label: { Image(systemName: "display") }
                     .accessibilityLabel("Standby")
                     .accessibilityIdentifier("home.standby")
             }
         }
-        .fullScreenCover(isPresented: $showingStandby) { StandbyView(start: app.preferences.standby.pages.first) }
         .sheet(isPresented: $showingCustomize) { DashboardCustomizeView() }
         .fullScreenCover(isPresented: $showingGuide) { AppGuideView(mode: .tour) }
         .sheet(isPresented: $showingNewTask) { TaskEditor(task: nil) }

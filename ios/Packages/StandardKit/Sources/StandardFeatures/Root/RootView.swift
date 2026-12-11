@@ -1,4 +1,6 @@
+import Combine
 import SwiftUI
+import UIKit
 import StandardCore
 import StandardData
 import StandardDesign
@@ -41,9 +43,12 @@ enum RootSheet: Identifiable, Equatable {
 /// Home · three configurable modules · More (docs/ARCHITECTURE.md §4).
 public struct RootView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab: RootTab = .home
     @State private var morePath = NavigationPath()
     @State private var sheet: RootSheet?
+    /// The charging state last seen, to notice plugging in and unplugging.
+    @State private var power: PowerState = .unknown
 
     public init() {}
 
@@ -111,9 +116,60 @@ public struct RootView: View {
                 open(link, primary: primary)
             }
         }
+        // Standby and the charger (Settings → Standby → Charger).
+        .onChange(of: watchesPower, initial: true) { _, on in
+            UIDevice.current.isBatteryMonitoringEnabled = on
+            power = on ? .current : .unknown
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in
+            powerChanged(to: .current, active: scenePhase == .active)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Taken off the charger while STANDARD was in the background: standby closes on
+            // return. Plugging in meanwhile does not open it (the user came back to use the app).
+            guard phase == .active, watchesPower else { return }
+            powerChanged(to: .current, active: true, opens: false)
+        }
+    }
+
+    /// Battery monitoring is on only while it is needed: to open standby when plugged in, or
+    /// to close it when unplugged.
+    private var watchesPower: Bool {
+        let standby = app.preferences.standby
+        return standby.openWhenCharging || (app.isStandbyShowing && standby.closeWhenUnplugged)
+    }
+
+    private func powerChanged(to new: PowerState, active: Bool, opens: Bool = true) {
+        let old = power
+        power = new
+        guard active, app.preferences.onboardingCompleted else { return }
+        let presenter = StandbyPresenter.shared
+        switch app.preferences.standby.powerAction(from: old, to: new, isShowing: presenter.isShowing) {
+        case .open?:
+            // Only over the main screens: plugging in should not cover an editor in use.
+            if opens { presenter.show(page: nil, app: app, overOtherScreens: false) }
+        case .close?:
+            presenter.close()
+        case nil:
+            break
+        }
     }
 
     private func open(_ link: DeepLink, primary: [AppModule]) {
+        if case .standby(let page) = link {
+            // Not before onboarding is done: standby would cover it.
+            if app.preferences.onboardingCompleted { StandbyPresenter.shared.show(page: page, app: app) }
+            return
+        }
+        // Standby covers the whole app, so any other link closes it first.
+        if StandbyPresenter.shared.isShowing {
+            StandbyPresenter.shared.close { follow(link, primary: primary) }
+        } else {
+            follow(link, primary: primary)
+        }
+    }
+
+    private func follow(_ link: DeepLink, primary: [AppModule]) {
         switch link {
         case .module(let module): show(module, primary: primary)
         case .task(let id): sheet = .task(id)
@@ -132,6 +188,7 @@ public struct RootView: View {
         case .prayer: sheet = .prayer
         case .photoOfDay: sheet = .photoOfDay
         case .mindfulPause(let app): sheet = .mindfulPause(app)
+        case .standby: break  // handled in open(_:primary:)
         }
     }
 

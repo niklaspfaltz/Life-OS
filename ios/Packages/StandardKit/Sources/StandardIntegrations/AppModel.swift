@@ -55,6 +55,8 @@ public final class AppModel {
     public var showsEveningReflection = false
     /// UI tests turn this off for the same reason as the morning planner.
     @ObservationIgnored public var opensEveningReflection = true
+    /// Standby is on screen (above everything else). What would open by itself waits until it closes.
+    public var isStandbyShowing = false
 
     @ObservationIgnored private var snapshotTask: Task<Void, Never>?
     @ObservationIgnored private var started = false
@@ -205,6 +207,15 @@ public final class AppModel {
         if let link = DeepLink(url: url) { pendingDeepLink = link }
     }
 
+    /// Standby closed. The day planner or evening reflection that waited opens now, unless
+    /// standby closed for a link or something else is still open underneath (`openDue` false).
+    public func standbyDidClose(openDue: Bool) {
+        isStandbyShowing = false
+        guard openDue else { return }
+        openMorningPlannerIfDue()
+        openEveningReflectionIfDue()
+    }
+
     /// Notification and calendar preferences changed (hidden calendars change what Claude sees too).
     public func preferencesDidChange() {
         rescheduleReminders()
@@ -225,7 +236,8 @@ public final class AppModel {
     /// until the time set in Settings → Planner), once per day across the user's devices.
     public func openMorningPlannerIfDue(now: Date = Date()) {
         let profile = preferences.planning
-        guard opensMorningPlanner, profile.morningPlanner, preferences.onboardingCompleted, pendingDeepLink == nil else { return }
+        guard opensMorningPlanner, profile.morningPlanner, preferences.onboardingCompleted, pendingDeepLink == nil,
+              !isStandbyShowing else { return }
         let calendar = store.planner.calendar
         let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
         let day = DayMath.dayKey(now, calendar: calendar)
@@ -240,7 +252,8 @@ public final class AppModel {
     /// Opens the evening reflection the first time the app becomes active after the evening
     /// journal time, once per day across devices, unless today already has an evening entry.
     public func openEveningReflectionIfDue(now: Date = Date()) {
-        guard opensEveningReflection, preferences.onboardingCompleted, pendingDeepLink == nil, !showsDayPlanner else { return }
+        guard opensEveningReflection, preferences.onboardingCompleted, pendingDeepLink == nil, !showsDayPlanner,
+              !isStandbyShowing else { return }
         let calendar = store.journal.calendar
         let times = store.journal.entries(on: now).map(\.createdAt)
         guard preferences.journalSchedule.eveningReflectionIsDue(now: now, shownDay: preferences.eveningReflectionShownDay,

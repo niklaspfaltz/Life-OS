@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 import StandardCore
@@ -9,23 +10,32 @@ import StandardShared
 /// Fullscreen pages to leave open on a stand or desk: flip clock, weather, today's calendar
 /// and more. Swipe between pages, tap for controls. The screen stays on while it is open,
 /// dims and turns red at night, and shifts a few points every minute against burn-in.
+///
+/// StandbyPresenter shows it above everything else; `onClose` closes it there.
 struct StandbyView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
 
     @State private var page: StandbyPage
+    /// The page a shortcut or link asked for; shown even when switched off in Settings.
+    @State private var requested: StandbyPage?
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
     @State private var showingSettings = false
+    private let route: StandbyRoute?
+    private let onClose: (() -> Void)?
 
-    init(start: StandbyPage? = nil) {
-        _page = State(initialValue: start ?? .flipClock)
+    /// `start` is a page asked for by name (nil: `firstPage`, the first one switched on).
+    init(start: StandbyPage? = nil, firstPage: StandbyPage = .flipClock, route: StandbyRoute? = nil, onClose: (() -> Void)? = nil) {
+        _page = State(initialValue: start ?? firstPage)
+        _requested = State(initialValue: start)
+        self.route = route
+        self.onClose = onClose
     }
 
     var body: some View {
         let settings = app.preferences.standby
-        let pages = settings.pages.isEmpty ? [StandbyPage.flipClock] : settings.pages
+        let pages = settings.shownPages(requested: requested)
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let now = context.date
             let night = settings.isNight(now)
@@ -64,9 +74,20 @@ struct StandbyView: View {
             updateOrientation(portrait: true)
             hideTask?.cancel()
         }
-        .onChange(of: scenePhase) { _, phase in
-            UIApplication.shared.isIdleTimerDisabled = phase == .active
-            if phase == .active { Task { await app.weather.refresh() } }
+        // Standby is hosted outside the app's scene, so the app's own notifications say when
+        // it comes back (the screen stays on only while STANDARD is in front).
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            UIApplication.shared.isIdleTimerDisabled = true
+            Task { await app.weather.refresh() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+        .onChange(of: route?.requested) { _, asked in
+            guard let asked else { return }
+            route?.requested = nil
+            requested = asked
+            withAnimation { page = asked }
         }
         .sheet(isPresented: $showingSettings, onDismiss: scheduleHide) {
             NavigationStack {
@@ -79,7 +100,7 @@ struct StandbyView: View {
     private func controls(title: String) -> some View {
         VStack {
             HStack(spacing: 12) {
-                Button { dismiss() } label: {
+                Button { close() } label: {
                     Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
                         .background(.white.opacity(0.15), in: Circle())
                 }
@@ -100,6 +121,10 @@ struct StandbyView: View {
             Spacer()
         }
         .transition(.opacity)
+    }
+
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
     }
 
     private func toggleControls() {
@@ -124,7 +149,12 @@ struct StandbyView: View {
 
     private func updateOrientation(portrait: Bool = false) {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
-        scene.windows.first?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        // Every screen in the presentation chain, standby itself included, is asked again.
+        var controller = scene.windows.first?.rootViewController
+        while let current = controller {
+            current.setNeedsUpdateOfSupportedInterfaceOrientations()
+            controller = current.presentedViewController
+        }
         if portrait, UIDevice.current.userInterfaceIdiom == .phone {
             scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in }
         }

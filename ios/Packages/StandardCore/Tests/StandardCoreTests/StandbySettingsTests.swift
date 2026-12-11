@@ -42,6 +42,39 @@ import Testing
         #expect(settings.nightDim)
         let empty = try JSONDecoder().decode(StandbySettings.self, from: Data("{}".utf8))
         #expect(empty == StandbySettings())
+        #expect(!empty.openWhenCharging)
+        #expect(empty.closeWhenUnplugged)
+        let charging = try JSONDecoder().decode(StandbySettings.self, from: Data(#"{"openWhenCharging":true,"closeWhenUnplugged":"no"}"#.utf8))
+        #expect(charging.openWhenCharging)
+        #expect(charging.closeWhenUnplugged)
+        let roundTrip = try JSONDecoder().decode(StandbySettings.self, from: JSONEncoder().encode(charging))
+        #expect(roundTrip == charging)
+    }
+
+    @Test func requestedPageIsShownEvenWhenSwitchedOff() {
+        let settings = StandbySettings(pages: [.flipClock, .weather])
+        #expect(settings.shownPages(requested: nil) == [.flipClock, .weather])
+        #expect(settings.shownPages(requested: .weather) == [.flipClock, .weather])
+        #expect(settings.shownPages(requested: .prayer) == [.flipClock, .weather, .prayer])
+        #expect(StandbySettings(pages: []).shownPages(requested: nil) == [.flipClock])
+    }
+
+    @Test func chargingOpensAndUnpluggingCloses() {
+        let settings = StandbySettings(openWhenCharging: true)
+        #expect(settings.powerAction(from: .unplugged, to: .charging, isShowing: false) == .open)
+        #expect(settings.powerAction(from: .unplugged, to: .full, isShowing: false) == .open)
+        // Already open, a first reading, or still on the charger: nothing happens.
+        #expect(settings.powerAction(from: .unplugged, to: .charging, isShowing: true) == nil)
+        #expect(settings.powerAction(from: .unknown, to: .charging, isShowing: false) == nil)
+        #expect(settings.powerAction(from: .charging, to: .full, isShowing: false) == nil)
+        #expect(settings.powerAction(from: .charging, to: .unplugged, isShowing: true) == .close)
+        #expect(settings.powerAction(from: .full, to: .unplugged, isShowing: true) == .close)
+        #expect(settings.powerAction(from: .charging, to: .unplugged, isShowing: false) == nil)
+        #expect(settings.powerAction(from: .unknown, to: .unplugged, isShowing: true) == nil)
+
+        let manual = StandbySettings(openWhenCharging: false, closeWhenUnplugged: false)
+        #expect(manual.powerAction(from: .unplugged, to: .charging, isShowing: false) == nil)
+        #expect(manual.powerAction(from: .charging, to: .unplugged, isShowing: true) == nil)
     }
 
     @Test func dayProgress() {

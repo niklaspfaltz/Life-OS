@@ -68,6 +68,7 @@ widgets or Live Activity at runtime.
 | Faith: optional, device only; prayer times (sun-based), reminders, morning card, Home line | ✅ solar times and schedule (tested) · 🟡 UI on device |
 | Journal photo of the day, album, year in review | ✅ album logic (tested) · 🟡 camera and UI on device |
 | Screen time: log + goal + trend, mindful pause (Shortcuts), phone-free times, bedtime, weekly check-in | ✅ logic (tested) · 🟡 Shortcuts flow on device · ❌ app blocking (needs Family Controls entitlement) |
+| Standby from the charger: Open Standby shortcut action (per screen), ShortcutsLink + automation steps, links per screen, open/close with the charger in the app, standby above open sheets | ✅ links and power logic (tested) · 🟡 automation and presentation on device |
 
 ## Phase 4 — Apple integrations
 | Item | Status |

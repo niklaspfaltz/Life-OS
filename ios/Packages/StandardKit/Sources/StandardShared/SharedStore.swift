@@ -142,6 +142,9 @@ public enum DeepLink: Hashable, Sendable {
     case photoOfDay
     /// The breathing pause before an app (opened by the Mindful Pause shortcut action).
     case mindfulPause(app: String)
+    /// Standby, at a page or at the first enabled page (`standard://standby/weather`). Opened by
+    /// the Open Standby shortcut action, for example in a "when connected to power" automation.
+    case standby(page: StandbyPage?)
 
     public init?(url: URL) {
         guard url.scheme == "standard", let host = url.host() else { return nil }
@@ -163,6 +166,11 @@ public enum DeepLink: Hashable, Sendable {
         case ("pause", _):
             guard let app = query.first(where: { $0.name == "app" })?.value, !app.isEmpty else { return nil }
             self = .mindfulPause(app: String(app.prefix(60)))
+        case (let name, let page) where name.lowercased() == "standby":
+            // An unknown page (from a newer version, or a typo) still opens standby.
+            self = .standby(page: page.flatMap { raw in
+                StandbyPage(rawValue: raw) ?? StandbyPage.allCases.first { $0.rawValue.lowercased() == raw.lowercased() }
+            })
         case (let name, nil):
             guard let module = AppModule(rawValue: name) ?? AppModule.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() })
             else { return nil }
@@ -190,6 +198,7 @@ public enum DeepLink: Hashable, Sendable {
             var components = URLComponents(string: "standard://pause")!
             components.queryItems = [URLQueryItem(name: "app", value: app)]
             return components.url!
+        case .standby(let page): text = "standard://standby" + (page.map { "/\($0.rawValue)" } ?? "")
         }
         return URL(string: text)!
     }

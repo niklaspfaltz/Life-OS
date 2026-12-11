@@ -83,6 +83,52 @@ struct MindfulPauseIntent: AppIntent {
     }
 }
 
+/// Opens standby, for example from an automation "When iPhone is connected to power". When
+/// standby is open already it switches to the chosen screen.
+struct OpenStandbyIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Standby"
+    static let description = IntentDescription("Opens STANDARD's standby at a screen: flip clock, weather, today's calendar and more. Use it in a Shortcuts automation that runs when iPhone is connected to power.")
+    static let openAppWhenRun = true
+
+    @Parameter(title: "Screen", default: .standby)
+    var screen: StandbyScreen
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Open \(\.$screen)")
+    }
+
+    @Dependency
+    private var app: AppModel
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        app.open(DeepLink.standby(page: screen.page).url)
+        return .result()
+    }
+}
+
+/// The screens Open Standby can show: the first enabled page, or one by name (also one
+/// switched off in Settings → Standby).
+enum StandbyScreen: String, AppEnum {
+    case standby, flipClock, weather, today, nextUp, dayProgress, worldClock, analogClock, prayer
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Standby Screen"
+    static let caseDisplayRepresentations: [StandbyScreen: DisplayRepresentation] = [
+        .standby: DisplayRepresentation(title: "Standby", subtitle: "Starts at your first page", image: .init(systemName: "display")),
+        .flipClock: DisplayRepresentation(title: "Flip Clock", image: .init(systemName: "clock")),
+        .weather: DisplayRepresentation(title: "Weather & Time", image: .init(systemName: "cloud.sun")),
+        .today: DisplayRepresentation(title: "Today's Calendar", image: .init(systemName: "calendar")),
+        .nextUp: DisplayRepresentation(title: "Next Up", image: .init(systemName: "arrow.right.circle")),
+        .dayProgress: DisplayRepresentation(title: "Day Progress", image: .init(systemName: "chart.pie")),
+        .worldClock: DisplayRepresentation(title: "World Clock", image: .init(systemName: "globe")),
+        .analogClock: DisplayRepresentation(title: "Analog Clock", image: .init(systemName: "clock.circle")),
+        .prayer: DisplayRepresentation(title: "Prayer Times", image: .init(systemName: "sun.horizon")),
+    ]
+
+    /// nil for `standby`: the first page switched on.
+    var page: StandbyPage? { StandbyPage(rawValue: rawValue) }
+}
+
 struct StandardShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: AddTaskIntent(),
@@ -100,6 +146,9 @@ struct StandardShortcuts: AppShortcutsProvider {
         AppShortcut(intent: MindfulPauseIntent(),
                     phrases: ["Mindful pause in \(.applicationName)"],
                     shortTitle: "Mindful Pause", systemImageName: "wind")
+        AppShortcut(intent: OpenStandbyIntent(),
+                    phrases: ["Start standby in \(.applicationName)", "Show \(\.$screen) in \(.applicationName)"],
+                    shortTitle: "Standby", systemImageName: "display")
         AppShortcut(intent: NewJournalEntryIntent(),
                     phrases: ["Write in my \(.applicationName) journal", "New \(.applicationName) journal entry"],
                     shortTitle: "Journal", systemImageName: "book")

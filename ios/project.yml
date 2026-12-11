@@ -137,7 +137,7 @@ targets:
     dependencies:
       - package: StandardCore
       - package: StandardKit
-        products: [StandardData, StandardIntegrations]
+        products: [StandardShared, StandardData, StandardIntegrations]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(STANDARD_APP_BUNDLE_ID).tests

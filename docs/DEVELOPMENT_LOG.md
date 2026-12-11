@@ -570,19 +570,47 @@
   * Phone-free times (also past midnight), bedtime, weekly check-in: reminders.
 * Device-only preference.
 
+### Standby with the charger and Shortcuts
+* iOS does not let an app create an automation or add a shortcut by link; the
+  user adds one automation once. To make that easy:
+  * App Intent **Open Standby** with a screen parameter (Standby = first page,
+    or any page by name, also one switched off). App Shortcuts "Start standby
+    in STANDARD" and "Show <screen> in STANDARD", so Shortcuts lists a ready
+    action per screen.
+  * Settings → Standby: `ShortcutsLink` opens STANDARD's actions in Shortcuts,
+    three steps for the automation (Charger → Is Connected → Run Immediately →
+    Open Standby), and a copyable link per screen (`standard://standby/weather`).
+  * In the app: "Open when plugged in" (off by default) and "Close when
+    unplugged" (on). iOS reports the charger only while the app runs; battery
+    monitoring is on only while one of the two needs it. Unplugging while the
+    app was in the background closes standby on return; plugging in meanwhile
+    does not open it.
+* Standby is now shown by `StandbyPresenter` above everything (UIKit
+  presentation from the top of the chain) instead of a cover on Home or
+  Settings: a shortcut or link that fires while an editor is open covers it
+  and the editor is still there, with its text, when standby closes. Any other
+  link closes standby first. A second Open Standby switches the page. The
+  morning planner and evening reflection wait while standby shows and open when
+  it closes (not when it closed for a link or over another screen).
+* Tests: StandbySettings (decoding, requested page, power transitions),
+  `ios/Tests/DeepLinkTests.swift` (every link round-trips; also run here on the
+  Linux mirror), UI test: standby link over an unsaved task editor.
+
 ### Fixes and checks
 * CI build of 1fd3071 failed: two `ConnectionRow` types in StandardFeatures.
   Renamed; `check-ios.sh` now fails on duplicate top-level type names in a
   module (Apple-only files are not type-checked on Linux).
-* Verified here: StandardCore 245 tests (new: Faith 8, PhotoYear 4,
-  ScreenTime 5, Transit 8, Weather 7, Standby 4, MapTheme 2), backend 78,
-  `check-ios.sh` (type-check, syntax of 124 files, duplicate types).
+* Verified here: StandardCore 247 tests (new: Faith 8, PhotoYear 4,
+  ScreenTime 5, Transit 8, Weather 7, Standby 6, MapTheme 2), backend 78,
+  `check-ios.sh` (type-check, syntax of 126 files, duplicate types), deep link
+  tests on the Linux mirror.
 * Not verified: the Xcode build of these changes. Since f91e79c GitHub again
   refuses to start CI jobs ("recent account payments have failed or your
   spending limit needs to be increased"), so there is no new `.ipa` until
   billing is fixed. On a device: map colour designs, flip animation,
   transport.opendata.ch answers (blocked from this environment), the
-  `OpenURLIntent` pause flow in Shortcuts, camera capture.
+  `OpenURLIntent` pause flow in Shortcuts, camera capture, the Open Standby
+  automation (charger, locked phone), standby presented over sheets.
 * Health on the sideloaded app: still the "development" HealthKit error. Most
   likely Sideloadly signing with a free Apple ID drops or mismatches the
   HealthKit entitlement; the app now explains this, but it is not fixed.

@@ -36,6 +36,15 @@ public enum StandbyPage: String, Codable, CaseIterable, Sendable, Identifiable {
     }
 }
 
+/// The device's charging state, as UIKit reports it.
+public enum PowerState: Sendable, Equatable {
+    case unknown, unplugged, charging, full
+}
+
+public enum StandbyPowerAction: Sendable, Equatable {
+    case open, close
+}
+
 /// How the standby screens look. Device only. Decoding is tolerant so new fields can be added.
 public struct StandbySettings: Codable, Hashable, Sendable {
     /// Shown pages in order.
@@ -47,16 +56,24 @@ public struct StandbySettings: Codable, Hashable, Sendable {
     public var nightEndHour: Int
     /// IANA time zone identifiers for the world clock.
     public var worldClockZones: [String]
+    /// Opens standby when the device is plugged in while STANDARD is open. (When the app is
+    /// closed, a Shortcuts automation does it; see Settings → Standby.)
+    public var openWhenCharging: Bool
+    /// Closes standby again when the device is taken off the charger.
+    public var closeWhenUnplugged: Bool
 
     public init(pages: [StandbyPage] = StandbyPage.defaultPages, showsSeconds: Bool = false, nightDim: Bool = true,
                 nightStartHour: Int = 22, nightEndHour: Int = 7,
-                worldClockZones: [String] = ["Europe/London", "America/New_York", "Asia/Tokyo"]) {
+                worldClockZones: [String] = ["Europe/London", "America/New_York", "Asia/Tokyo"],
+                openWhenCharging: Bool = false, closeWhenUnplugged: Bool = true) {
         self.pages = pages
         self.showsSeconds = showsSeconds
         self.nightDim = nightDim
         self.nightStartHour = nightStartHour
         self.nightEndHour = nightEndHour
         self.worldClockZones = worldClockZones
+        self.openWhenCharging = openWhenCharging
+        self.closeWhenUnplugged = closeWhenUnplugged
     }
 
     public init(from decoder: Decoder) throws {
@@ -71,6 +88,29 @@ public struct StandbySettings: Codable, Hashable, Sendable {
         nightEndHour = (try? c.decodeIfPresent(Int.self, forKey: .nightEndHour)) ?? nil ?? d.nightEndHour
         worldClockZones = ((try? c.decodeIfPresent([String].self, forKey: .worldClockZones)) ?? nil ?? d.worldClockZones)
             .filter { TimeZone(identifier: $0) != nil }
+        openWhenCharging = (try? c.decodeIfPresent(Bool.self, forKey: .openWhenCharging)) ?? nil ?? d.openWhenCharging
+        closeWhenUnplugged = (try? c.decodeIfPresent(Bool.self, forKey: .closeWhenUnplugged)) ?? nil ?? d.closeWhenUnplugged
+    }
+
+    /// The pages standby shows when opened at `requested`: the enabled pages, plus the
+    /// requested one at the end when it is switched off (a shortcut can open any page).
+    public func shownPages(requested: StandbyPage?) -> [StandbyPage] {
+        let enabled = pages.isEmpty ? [StandbyPage.flipClock] : pages
+        guard let requested, !enabled.contains(requested) else { return enabled }
+        return enabled + [requested]
+    }
+
+    /// What a change of the charging state means for standby, if anything. Only real changes
+    /// count: a state read for the first time (`unknown` before) never opens or closes it.
+    public func powerAction(from old: PowerState, to new: PowerState, isShowing: Bool) -> StandbyPowerAction? {
+        switch (old, new) {
+        case (.unplugged, .charging), (.unplugged, .full):
+            return openWhenCharging && !isShowing ? .open : nil
+        case (.charging, .unplugged), (.full, .unplugged):
+            return closeWhenUnplugged && isShowing ? .close : nil
+        default:
+            return nil
+        }
     }
 
     public func isEnabled(_ page: StandbyPage) -> Bool { pages.contains(page) }

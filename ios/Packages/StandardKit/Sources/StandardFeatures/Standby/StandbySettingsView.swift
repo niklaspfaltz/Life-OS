@@ -1,23 +1,27 @@
+import AppIntents
 import SwiftUI
+import UIKit
 import StandardCore
 import StandardData
 import StandardDesign
 import StandardIntegrations
+import StandardShared
 
-/// Settings → Standby: which pages, night dimming, world clock cities, weather place.
+/// Settings → Standby: which pages, opening it with the charger (in the app and with a
+/// Shortcuts automation), links, night dimming, world clock cities, weather place.
 struct StandbySettingsView: View {
     @Environment(AppModel.self) private var app
     /// False inside standby itself, which is already running.
     var showsStart = true
     @State private var addingZone = false
-    @State private var starting = false
+    @State private var copied: String?
 
     var body: some View {
         @Bindable var preferences = app.preferences
         Form {
             if showsStart {
             Section {
-                Button { starting = true } label: {
+                Button { StandbyPresenter.shared.show(page: nil, app: app) } label: {
                     Label("Start standby", systemImage: "play.rectangle")
                 }
                 .accessibilityIdentifier("standby.start")
@@ -42,6 +46,44 @@ struct StandbySettingsView: View {
                 }
             } header: { Text("Pages").sectionText() } footer: {
                 Text("Hold and drag to change the order.").sectionText()
+            }
+
+            Section {
+                Toggle(isOn: $preferences.standby.openWhenCharging) {
+                    Label("Open when plugged in", systemImage: "bolt")
+                }
+                .accessibilityIdentifier("standby.openWhenCharging")
+                Toggle(isOn: $preferences.standby.closeWhenUnplugged) {
+                    Label("Close when unplugged", systemImage: "powerplug")
+                }
+            } header: { Text("Charger").sectionText() } footer: {
+                Text("iOS tells an app about the charger only while the app is open. To open standby every time you plug in, also when STANDARD is closed, add the automation below once.")
+                    .sectionText()
+            }
+
+            Section {
+                ShortcutsLink()
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                VStack(alignment: .leading, spacing: StandardSpacing.s) {
+                    step(1, "In Shortcuts, open Automation and tap +.")
+                    step(2, "Choose Charger, then Is Connected and Run Immediately.")
+                    step(3, "Tap New Blank Automation, add STANDARD's Open Standby action and pick a screen.")
+                }
+                .padding(.vertical, StandardSpacing.xs)
+            } header: { Text("Open with the charger").sectionText() } footer: {
+                Text("The button opens STANDARD's actions in Shortcuts: Open Standby is there for every screen, ready for automations, the home screen or Siri (“Start standby in STANDARD”). If iPhone is locked when you plug it in, unlock it and standby is there. Apple's own StandBy, shown while locked on its side, is separate.")
+                    .sectionText()
+            }
+
+            Section {
+                linkRow(title: "Standby", symbol: "display", link: .standby(page: nil))
+                ForEach(StandbyPage.allCases) { page in
+                    linkRow(title: page.title, symbol: page.symbol, link: .standby(page: page))
+                }
+            } header: { Text("Links").sectionText() } footer: {
+                Text("Each link opens standby at that screen, also screens switched off above. Use it in Shortcuts with Open URLs, or anywhere links open apps.")
+                    .sectionText()
             }
 
             Section {
@@ -90,7 +132,41 @@ struct StandbySettingsView: View {
                 if !preferences.standby.worldClockZones.contains(zone) { preferences.standby.worldClockZones.append(zone) }
             }
         }
-        .fullScreenCover(isPresented: $starting) { StandbyView(start: preferences.standby.pages.first) }
+    }
+
+    private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: StandardSpacing.s) {
+            Text("\(number)").font(StandardFont.caption.monospacedDigit()).foregroundStyle(StandardColor.textSecondary)
+                .frame(width: 16, alignment: .leading)
+            Text(text).font(StandardFont.callout)
+        }
+    }
+
+    private func linkRow(title: String, symbol: String, link: DeepLink) -> some View {
+        let text = link.url.absoluteString
+        return HStack {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(text).font(StandardFont.caption.monospaced()).foregroundStyle(StandardColor.textSecondary)
+                        .textSelection(.enabled)
+                }
+            } icon: { Image(systemName: symbol) }
+            Spacer()
+            Button {
+                UIPasteboard.general.string = text
+                copied = text
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    if copied == text { copied = nil }
+                }
+            } label: {
+                Image(systemName: copied == text ? "checkmark" : "doc.on.doc")
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(copied == text ? "Copied" : "Copy link for \(title)")
+        }
     }
 
     /// Enabled pages in their order, then the switched-off ones.

@@ -103,7 +103,7 @@ public enum AppGuide {
                 features: [
                     Feature(title: "Trips", detail: "From one stop to another, any time, or tied to calendar entries like “Fussball”: after it ends, or to get there in time."),
                     Feature(title: "Live delays", detail: "Departures, platforms and delays for all Swiss operators, refreshed while you look. Your next ride also shows on Home."),
-                    Feature(title: "Standby", detail: "Flip clock, weather, today's calendar and more as fullscreen pages to leave open on a stand."),
+                    Feature(title: "Standby", detail: "Flip clock, weather, today's calendar and more as fullscreen pages to leave open on a stand. A Shortcuts automation opens it when you plug in."),
                 ],
                 choice: nil, settingsPath: "More → Travel"),
         Chapter(id: "screenTime", title: "Screen time", symbol: AppModule.screenTime.symbol,

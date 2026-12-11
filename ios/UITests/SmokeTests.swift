@@ -132,6 +132,38 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(standby.waitForExistence(timeout: 5), "Standby did not close")
     }
 
+    /// A standby link, as the Open Standby shortcut action sends it, opens standby above an
+    /// editor that is open; closing standby returns to the editor with the text still there.
+    @MainActor
+    func testStandbyLinkOpensAboveAnEditorAndKeepsIt() throws {
+        let app = launchForUITests()
+        let skip = app.buttons["Skip"]
+        if skip.waitForExistence(timeout: 30) { skip.tap() }
+
+        app.tabBars.firstMatch.buttons["Tasks"].tap()
+        let add = app.buttons["New task"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "No New task button")
+        add.tap()
+        let field = app.descendants(matching: .any).matching(identifier: "task.title").firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "No title field")
+        field.tap()
+        field.typeText("Unsaved title")
+
+        XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "standard://standby/weather")))
+        // iOS may ask before it follows a link into an app.
+        let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if confirm.waitForExistence(timeout: 3) { confirm.tap() }
+
+        let close = app.buttons["standby.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "Standby did not open from the link")
+        capture(app, "53 Standby from a link")
+        if !close.isHittable { app.tap() }
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "The editor is gone after standby closed")
+        XCTAssertEqual(field.value as? String, "Unsaved title", "The typed title was lost")
+    }
+
     /// Creates a list from the Tasks filter menu.
     @MainActor
     func testCreateListFromTasks() throws {
