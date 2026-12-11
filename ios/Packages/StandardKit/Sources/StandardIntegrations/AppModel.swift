@@ -110,7 +110,11 @@ public final class AppModel {
         preferences.onLayoutChange = { [weak self] in self?.layoutDidChange() }
         preferences.onPlanningChange = { [weak self] in self?.planningDidChange() }
         preferences.onEventDismissalsChange = { [weak self] in self?.externalCalendarDidChange() }
-        preferences.onWeatherSettingsChange = { [weak self] in self?.weather.settingsDidChange() }
+        preferences.onWeatherSettingsChange = { [weak self] in
+            self?.weather.settingsDidChange()
+            self?.rescheduleReminders()
+        }
+        preferences.onFaithChange = { [weak self] in self?.rescheduleReminders() }
     }
 
     // MARK: Entries that do not concern the user
@@ -160,6 +164,8 @@ public final class AppModel {
         Task { await calendarSubscriptions.refreshStale() }
         Task { await mail.checkIfNeeded() }
         Task { await weather.refresh() }
+        // Prayer times move a little every day, so their reminders are re-planned on each open.
+        if preferences.faith.remindersOn { rescheduleReminders() }
         Task {
             await bridge.sync()
             await bridge.refreshStatus()
@@ -353,7 +359,32 @@ public final class AppModel {
     private func rescheduleReminders() {
         reminders.reschedule(tasks: store.tasks.openTasks(), habits: store.habits.habits(), events: upcomingEventReminders(),
                              preferences: preferences.notifications, journal: preferences.journalSchedule,
-                             calendar: store.tasks.calendar)
+                             timed: prayerReminders(), calendar: store.tasks.calendar)
+    }
+
+    // MARK: Faith
+
+    /// The place prayer times are worked out for: the one set for faith, else the weather place.
+    public var prayerPlace: Place? { preferences.faith.place ?? preferences.weatherPlace }
+
+    /// Prayer reminders for the next three days (re-planned whenever the app opens).
+    func prayerReminders(now: Date = Date()) -> [TimedReminder] {
+        let faith = preferences.faith
+        return faith.reminders(from: now, days: 3, place: prayerPlace, calendar: store.tasks.calendar).map { item in
+            TimedReminder(id: "prayer." + item.id, date: item.time, title: item.slot.name,
+                          body: faith.intention.isEmpty ? "A moment for \(faith.faith.practiceWord.lowercased())." : faith.intention,
+                          link: .prayer)
+        }
+    }
+
+    /// Marks today's prayer as done (or not) for the streak.
+    public func setPrayedToday(_ prayed: Bool, now: Date = Date()) {
+        let key = DayMath.dayKey(now, calendar: store.tasks.calendar)
+        // Only the last year is kept.
+        let cutoff = DayMath.dayKey(now.addingTimeInterval(-366 * 86_400), calendar: store.tasks.calendar)
+        var days = preferences.faith.prayedDays.filter { $0 >= cutoff }
+        if prayed { days.insert(key) } else { days.remove(key) }
+        preferences.faith.prayedDays = days
     }
 
     /// Occurrences in the next 8 days of STANDARD events that have a reminder.

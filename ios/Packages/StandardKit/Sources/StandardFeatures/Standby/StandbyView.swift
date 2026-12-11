@@ -152,6 +152,7 @@ struct StandbyPageView: View {
         case .dayProgress: DayProgressStandbyPage(now: now)
         case .worldClock: WorldClockStandbyPage(now: now, zones: settings.worldClockZones)
         case .analogClock: AnalogClockPage(now: now, showsSeconds: settings.showsSeconds)
+        case .prayer: PrayerStandbyPage(now: now)
         }
     }
 }

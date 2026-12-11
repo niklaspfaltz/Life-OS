@@ -37,7 +37,7 @@ public final class PreferencesStore {
         case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
-        case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps
+        case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps, faith
 
         /// Synced through iCloud key-value storage.
         var isSynced: Bool {
@@ -96,6 +96,8 @@ public final class PreferencesStore {
     public var journalLockEnabled: Bool { didSet { store(journalLockEnabled, .journalLockEnabled) } }
     /// Show Apple Reminders in the planner (needs Reminders access on this device).
     public var showAppleReminders: Bool { didSet { store(showAppleReminders, .showAppleReminders) } }
+    /// Faith and prayer times. Device only: never sent to iCloud, the backend or Claude.
+    public var faith: FaithSettings { didSet { store(faith, .faith); onFaithChange?() } }
     /// Saved offline map areas (images are files). Device only.
     public var offlineMaps: [OfflineMapArea] { didSet { store(offlineMaps, .offlineMaps) } }
     /// Places saved on the map (destinations). Device only.
@@ -123,6 +125,8 @@ public final class PreferencesStore {
     /// Claude's copy of the calendar are worked out again.
     @ObservationIgnored public var onEventDismissalsChange: (@MainActor () -> Void)?
     @ObservationIgnored public var onWeatherSettingsChange: (@MainActor () -> Void)?
+    /// Called after the faith settings changed: prayer reminders are planned again.
+    @ObservationIgnored public var onFaithChange: (@MainActor () -> Void)?
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let cloud: KeyValueMirror?
@@ -165,6 +169,7 @@ public final class PreferencesStore {
         calendarConnected = load(Bool.self, .calendarConnected) ?? false
         journalLockEnabled = load(Bool.self, .journalLockEnabled) ?? false
         showAppleReminders = load(Bool.self, .showAppleReminders) ?? false
+        faith = load(FaithSettings.self, .faith) ?? FaithSettings()
         offlineMaps = load([OfflineMapArea].self, .offlineMaps) ?? []
         savedPlaces = load([Place].self, .savedPlaces) ?? []
         mapThemeID = load(String.self, .mapThemeID) ?? "standard"
@@ -267,6 +272,7 @@ public final class PreferencesStore {
         calendarConnected = false
         journalLockEnabled = false
         showAppleReminders = false
+        faith = FaithSettings()
         offlineMaps = []
         savedPlaces = []
         mapThemeID = "standard"

@@ -2,7 +2,10 @@ import Foundation
 
 /// A fullscreen page to leave open on a stand or desk.
 public enum StandbyPage: String, Codable, CaseIterable, Sendable, Identifiable {
-    case flipClock, weather, today, nextUp, dayProgress, worldClock, analogClock
+    case flipClock, weather, today, nextUp, dayProgress, worldClock, analogClock, prayer
+
+    /// Pages shown before the user changes anything (prayer times only when chosen).
+    public static let defaultPages: [StandbyPage] = allCases.filter { $0 != .prayer }
 
     public var id: String { rawValue }
 
@@ -15,6 +18,7 @@ public enum StandbyPage: String, Codable, CaseIterable, Sendable, Identifiable {
         case .dayProgress: "Day progress"
         case .worldClock: "World clock"
         case .analogClock: "Analog clock"
+        case .prayer: "Prayer times"
         }
     }
 
@@ -27,6 +31,7 @@ public enum StandbyPage: String, Codable, CaseIterable, Sendable, Identifiable {
         case .dayProgress: "chart.pie"
         case .worldClock: "globe"
         case .analogClock: "clock.circle"
+        case .prayer: "sun.horizon"
         }
     }
 }
@@ -43,7 +48,7 @@ public struct StandbySettings: Codable, Hashable, Sendable {
     /// IANA time zone identifiers for the world clock.
     public var worldClockZones: [String]
 
-    public init(pages: [StandbyPage] = StandbyPage.allCases, showsSeconds: Bool = false, nightDim: Bool = true,
+    public init(pages: [StandbyPage] = StandbyPage.defaultPages, showsSeconds: Bool = false, nightDim: Bool = true,
                 nightStartHour: Int = 22, nightEndHour: Int = 7,
                 worldClockZones: [String] = ["Europe/London", "America/New_York", "Asia/Tokyo"]) {
         self.pages = pages

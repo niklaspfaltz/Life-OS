@@ -1,6 +1,7 @@
 import Foundation
 import StandardCore
 import StandardData
+import StandardShared
 
 // Seams between the app logic (type-checked on Linux) and Apple frameworks. The concrete
 // implementations live in files that import EventKit, HealthKit, UserNotifications,
@@ -80,13 +81,30 @@ public struct EventReminder: Hashable, Sendable {
     }
 }
 
+/// A one-off reminder at a set time (prayer times and other computed moments).
+public struct TimedReminder: Hashable, Sendable {
+    public let id: String
+    public let date: Date
+    public let title: String
+    public let body: String
+    public let link: DeepLink
+
+    public init(id: String, date: Date, title: String, body: String, link: DeepLink) {
+        self.id = id
+        self.date = date
+        self.title = title
+        self.body = body
+        self.link = link
+    }
+}
+
 /// Local notifications.
 @MainActor
 public protocol ReminderScheduling: AnyObject {
     func requestAuthorization() async -> Bool
     /// Replaces all task, habit, event and routine reminders from the current data.
     func reschedule(tasks: [TaskItem], habits: [Habit], events: [EventReminder], preferences: NotificationPreferences,
-                    journal: JournalSchedule, calendar: Calendar)
+                    journal: JournalSchedule, timed: [TimedReminder], calendar: Calendar)
     func scheduleFocusPhaseEnd(at date: Date, title: String, body: String)
     func cancelFocusAlerts()
     func notifyClaudeRequest(title: String, body: String)
@@ -212,7 +230,7 @@ public final class SilentReminders: ReminderScheduling {
     public init() {}
     public func requestAuthorization() async -> Bool { false }
     public func reschedule(tasks: [TaskItem], habits: [Habit], events: [EventReminder], preferences: NotificationPreferences,
-                           journal: JournalSchedule, calendar: Calendar) {}
+                           journal: JournalSchedule, timed: [TimedReminder], calendar: Calendar) {}
     public func scheduleFocusPhaseEnd(at date: Date, title: String, body: String) {}
     public func cancelFocusAlerts() {}
     public func notifyClaudeRequest(title: String, body: String) {}

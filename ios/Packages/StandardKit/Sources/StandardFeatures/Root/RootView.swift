@@ -19,6 +19,7 @@ enum RootSheet: Identifiable, Equatable {
     case claudeRequests
     case dayPlanner
     case journal(JournalMoment)
+    case prayer
 
     var id: String {
         switch self {
@@ -28,6 +29,7 @@ enum RootSheet: Identifiable, Equatable {
         case .claudeRequests: "claudeRequests"
         case .dayPlanner: "dayPlanner"
         case .journal(let moment): "journal-\(moment.rawValue)"
+        case .prayer: "prayer"
         }
     }
 }
@@ -76,6 +78,7 @@ public struct RootView: View {
             case .dayPlanner: DayPlannerView()
             case .journal(.morning): JournalEditor(entry: nil, day: Date(), moment: .morning)
             case .journal(.evening): EveningReflectionView()
+            case .prayer: NavigationStack { PrayerTodayView() }
             }
         }
         // The day planner (in the morning by itself, or from Home). It never covers another sheet.
@@ -120,6 +123,7 @@ public struct RootView: View {
         case .claudeRequests: sheet = .claudeRequests
         case .dayPlanner: sheet = .dayPlanner
         case .journal(let moment): sheet = .journal(moment)
+        case .prayer: sheet = .prayer
         }
     }
 

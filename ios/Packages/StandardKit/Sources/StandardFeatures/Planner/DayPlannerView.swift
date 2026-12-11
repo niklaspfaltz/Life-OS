@@ -27,6 +27,7 @@ struct DayPlannerView: View {
                         FilterChip("Today", selected: !showsTomorrow) { showsTomorrow = false }
                         FilterChip("Tomorrow", selected: showsTomorrow) { showsTomorrow = true }
                     }
+                    if !showsTomorrow, JournalMoment.of(now, calendar: calendar) == .morning { MorningPrayerCard(now: now) }
                     if let outlook {
                         entries(outlook.availability)
                         freeTime(outlook.availability)

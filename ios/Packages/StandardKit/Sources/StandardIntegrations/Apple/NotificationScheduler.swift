@@ -4,7 +4,7 @@ import StandardData
 import StandardShared
 import UserNotifications
 
-/// Local notifications for task due times, event, habit and routine reminders, focus phases and
+/// Local notifications for task due times, event, habit, routine and prayer reminders, focus phases and
 /// Claude requests. iOS keeps at most 64 pending requests per app, so reminders are planned
 /// for the next 7 days, earliest first, and re-planned whenever data changes or the app opens.
 @MainActor
@@ -18,6 +18,7 @@ public final class NotificationScheduler: ReminderScheduling {
         static let habit = "habit."
         static let event = "event."
         static let routine = "routine."
+        static let timed = "timed."
         static let focus = "focus.phase"
         static let claude = "claude.request"
     }
@@ -32,7 +33,7 @@ public final class NotificationScheduler: ReminderScheduling {
     }
 
     public func reschedule(tasks: [TaskItem], habits: [Habit], events: [EventReminder], preferences: NotificationPreferences,
-                           journal: JournalSchedule, calendar: Calendar) {
+                           journal: JournalSchedule, timed: [TimedReminder], calendar: Calendar) {
         let now = Date()
         let horizon = calendar.date(byAdding: .day, value: Self.horizonDays, to: now)!
         var planned: [(date: Date, request: UNNotificationRequest)] = []
@@ -80,6 +81,11 @@ public final class NotificationScheduler: ReminderScheduling {
             }
         }
 
+        for reminder in timed where reminder.date > now && reminder.date < horizon {
+            let content = Self.content(title: reminder.title, body: reminder.body, link: reminder.link, category: "TIMED")
+            planned.append((reminder.date, request(Prefix.timed + reminder.id, content, reminder.date, calendar)))
+        }
+
         planned.sort { $0.date < $1.date }
         var requests = planned.prefix(Self.budget - 3).map(\.request)
 
@@ -100,7 +106,7 @@ public final class NotificationScheduler: ReminderScheduling {
         pendingWork = Task { [center] in
             guard await Self.isAuthorized(center), !Task.isCancelled else { return }
             let existing = await center.pendingNotificationRequests().map(\.identifier)
-                .filter { id in [Prefix.task, Prefix.habit, Prefix.event, Prefix.routine].contains { id.hasPrefix($0) } }
+                .filter { id in [Prefix.task, Prefix.habit, Prefix.event, Prefix.routine, Prefix.timed].contains { id.hasPrefix($0) } }
             center.removePendingNotificationRequests(withIdentifiers: existing)
             for request in requests where !Task.isCancelled {
                 try? await center.add(request)

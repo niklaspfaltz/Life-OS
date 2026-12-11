@@ -36,6 +36,10 @@ struct SettingsView: View {
                             value: preferences.weatherPlace?.name, id: "standby") {
                     StandbySettingsView()
                 }
+                SettingsRow("Faith", symbol: "sun.horizon", tint: StandardColor.warning,
+                            value: preferences.faith.faith == .notSaying ? nil : preferences.faith.faith.title, id: "faith") {
+                    FaithSettingsView()
+                }
             } header: { Text("Personalize").sectionText() }
 
             Section {

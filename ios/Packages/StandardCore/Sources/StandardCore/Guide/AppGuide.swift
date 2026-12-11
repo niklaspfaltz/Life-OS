@@ -6,7 +6,7 @@ import Foundation
 public enum AppGuide {
     /// Raised when the guide gains something worth showing to people who already saw it:
     /// Home then offers "What's new" once.
-    public static let version = 2
+    public static let version = 3
 
     public struct Feature: Hashable, Sendable {
         public let title: String
@@ -56,6 +56,7 @@ public enum AppGuide {
                     Feature(title: "Planner", detail: "Day, week and month with your calendars (iCloud, Google, Outlook, Exchange, CalDAV or any link) and time blocks."),
                     Feature(title: "Day planner", detail: "Free and busy time, the kind of day (workday, weekend, holiday) and ideas for the gaps. Tap an entry to say what it means."),
                     Feature(title: "Tasks", detail: "Lists, due dates, priorities, subtasks, repeats and smart views."),
+                    Feature(title: "Faith (optional)", detail: "Choose a faith, none, or prefer not to say. Prayer times, reminders and a moment in the morning plan. Kept on this device only. Settings → Faith."),
                     Feature(title: "Waiting for your reply", detail: "Connect iCloud, Gmail, Outlook, Yahoo, GMX, WEB.DE, T-Online and other mailboxes in Settings → Mail; Home lists mail from people you have not answered yet. Read only, and never shared with Claude."),
                 ],
                 choice: .dayPlanner, settingsPath: "Settings → Planner & calendars"),

@@ -162,6 +162,7 @@ final class SmokeTests: XCTestCase {
             (app.buttons["settings.layout"].firstMatch, "Home & tab bar"),
             (app.buttons["settings.journal"].firstMatch, "Journal"),
             (app.buttons["settings.standby"].firstMatch, "Standby"),
+            (app.buttons["settings.faith"].firstMatch, "Faith"),
             (app.buttons["settings.planner"].firstMatch, "Planner"),
             (app.buttons["settings.health"].firstMatch, "Apple Health"),
             (app.buttons["settings.claude"].firstMatch, "Claude"),
