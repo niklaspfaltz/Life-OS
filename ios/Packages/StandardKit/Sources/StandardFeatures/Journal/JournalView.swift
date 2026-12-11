@@ -167,7 +167,7 @@ struct JournalTodaySection: View {
     }
 
     private func subtitle(_ moment: JournalMoment, schedule: JournalSchedule) -> String {
-        let time = DayAvailability.clock(schedule.minutes(for: moment))
+        let time = ActiveHours.clock(schedule.minutes(for: moment))
         return moment == .morning ? "Around \(time) · look ahead" : "From \(time) · plan, free time, highlight"
     }
 }

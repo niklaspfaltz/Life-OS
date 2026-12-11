@@ -80,9 +80,9 @@ extension JournalSchedule {
     var summary: String {
         switch moments {
         case .off: "Whenever"
-        case .morning: "Mornings · " + DayAvailability.clock(morningMinutes)
-        case .evening: "Evenings · " + DayAvailability.clock(eveningMinutes)
-        case .both: DayAvailability.clock(morningMinutes) + " & " + DayAvailability.clock(eveningMinutes)
+        case .morning: "Mornings · " + ActiveHours.clock(morningMinutes)
+        case .evening: "Evenings · " + ActiveHours.clock(eveningMinutes)
+        case .both: ActiveHours.clock(morningMinutes) + " & " + ActiveHours.clock(eveningMinutes)
         }
     }
 }
