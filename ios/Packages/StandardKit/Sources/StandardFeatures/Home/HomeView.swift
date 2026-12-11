@@ -61,6 +61,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: StandardSpacing.xxs) {
             Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide)).uppercased())
                 .font(StandardFont.caption).tracking(0.8).foregroundStyle(StandardColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             Text(GreetingPeriod(date: now, calendar: calendar).greeting(name: app.preferences.displayName.isEmpty ? nil : app.preferences.displayName))
                 .font(StandardFont.display).foregroundStyle(StandardColor.textPrimary)
         }
