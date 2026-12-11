@@ -6,7 +6,7 @@ import Foundation
 public enum AppGuide {
     /// Raised when the guide gains something worth showing to people who already saw it:
     /// Home then offers "What's new" once.
-    public static let version = 1
+    public static let version = 2
 
     public struct Feature: Hashable, Sendable {
         public let title: String
@@ -95,6 +95,15 @@ public enum AppGuide {
                     Feature(title: "Insights", detail: "Week and month summaries of everything you track."),
                 ],
                 choice: .connections, settingsPath: "Settings → Apple Health"),
+        Chapter(id: "travel", title: "Get around", symbol: AppModule.travel.symbol,
+                summary: "Save trips and see the next bus or train with live delays, right when your training or class ends.",
+                modules: [.travel],
+                features: [
+                    Feature(title: "Trips", detail: "From one stop to another, any time, or tied to calendar entries like “Fussball”: after it ends, or to get there in time."),
+                    Feature(title: "Live delays", detail: "Departures, platforms and delays for all Swiss operators, refreshed while you look. Your next ride also shows on Home."),
+                    Feature(title: "Standby", detail: "Flip clock, weather, today's calendar and more as fullscreen pages to leave open on a stand."),
+                ],
+                choice: nil, settingsPath: "More → Travel"),
         Chapter(id: "claude", title: "Your own Claude", symbol: "sparkle",
                 summary: "STANDARD has no AI of its own. Connect your Claude and it can plan, add and sort things for you, within what you allow.",
                 modules: [],

@@ -23,6 +23,7 @@ public final class AppModel {
     /// Mailboxes read for "Waiting for your reply" (device only, never sent to Claude).
     public let mail: MailStore
     public let weather: WeatherStore
+    public let transit: TransitStore
     public let appleReminders: AppleRemindersProviding
     public let health: HealthProviding
     public let reminders: ReminderScheduling
@@ -69,6 +70,7 @@ public final class AppModel {
                                                       directory: stateDirectory.appending(path: "CalendarSubscriptions"))
         calendarSubscriptions = subscriptions
         weather = WeatherStore(preferences: preferences, directory: stateDirectory.appending(path: "Weather"))
+        transit = TransitStore(preferences: preferences)
         mail = MailStore(preferences: preferences, secrets: secrets, directory: stateDirectory.appending(path: "Mail"),
                          reader: mailReader, authorizer: oauthAuthorizer, oauth: oauthConfigurations)
         let calendarProvider = SubscribedCalendarProvider(base: calendarProvider, subscriptions: subscriptions)
@@ -321,6 +323,12 @@ public final class AppModel {
         mail.removeAll()
         preferences.reset()
         widgets.reloadAll()
+    }
+
+    /// Own events and calendar entries from now for `hours`, for trips tied to entries.
+    public func upcomingEvents(hours: Double = 24, now: Date = Date()) -> [AgendaEvent] {
+        let range = DateInterval(start: Calendar.current.startOfDay(for: now), end: now.addingTimeInterval(hours * 3600))
+        return CalendarGrid.deduplicate(store.planner.occurrences(in: range) + calendarProvider.events(in: range))
     }
 
     // MARK: Private

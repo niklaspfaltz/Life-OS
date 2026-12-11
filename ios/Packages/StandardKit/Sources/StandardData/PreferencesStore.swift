@@ -37,7 +37,7 @@ public final class PreferencesStore {
         case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
-        case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, temperatureUnit
+        case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, temperatureUnit, transitRoutes
 
         /// Synced through iCloud key-value storage.
         var isSynced: Bool {
@@ -96,6 +96,8 @@ public final class PreferencesStore {
     public var journalLockEnabled: Bool { didSet { store(journalLockEnabled, .journalLockEnabled) } }
     /// Show Apple Reminders in the planner (needs Reminders access on this device).
     public var showAppleReminders: Bool { didSet { store(showAppleReminders, .showAppleReminders) } }
+    /// Saved public transport trips. Device only.
+    public var transitRoutes: [TransitRoute] { didSet { store(transitRoutes, .transitRoutes) } }
     /// Units for temperatures.
     public var temperatureUnit: TemperatureUnit { didSet { store(temperatureUnit, .temperatureUnit); onWeatherSettingsChange?() } }
     /// Where the weather is for; nil means weather is off. Device only; only rounded coordinates are ever sent.
@@ -157,6 +159,7 @@ public final class PreferencesStore {
         calendarConnected = load(Bool.self, .calendarConnected) ?? false
         journalLockEnabled = load(Bool.self, .journalLockEnabled) ?? false
         showAppleReminders = load(Bool.self, .showAppleReminders) ?? false
+        transitRoutes = load([TransitRoute].self, .transitRoutes) ?? []
         temperatureUnit = load(TemperatureUnit.self, .temperatureUnit) ?? (Locale.current.measurementSystem == .us ? .fahrenheit : .celsius)
         weatherPlace = load(Place?.self, .weatherPlace) ?? nil
         standby = load(StandbySettings.self, .standby) ?? StandbySettings()
@@ -255,6 +258,7 @@ public final class PreferencesStore {
         calendarConnected = false
         journalLockEnabled = false
         showAppleReminders = false
+        transitRoutes = []
         temperatureUnit = (Locale.current.measurementSystem == .us ? .fahrenheit : .celsius)
         weatherPlace = nil
         standby = StandbySettings()

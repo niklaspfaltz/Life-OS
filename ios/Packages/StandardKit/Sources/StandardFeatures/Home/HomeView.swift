@@ -25,6 +25,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: density.sectionSpacing) {
                 header(now: now, calendar: calendar)
                 if app.claudeRequestCount > 0 { claudeBanner }
+                if !app.transit.routes.isEmpty { TransitHomeCard(now: now) }
                 if AppGuide.offersWhatsNew(seenVersion: app.preferences.guideVersionSeen,
                                            onboardingCompleted: app.preferences.onboardingCompleted) { whatsNew }
                 ForEach(app.preferences.dashboardLayout.visibleSections) { section in
