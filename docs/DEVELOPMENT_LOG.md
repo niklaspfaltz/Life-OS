@@ -490,3 +490,99 @@
   against real servers, the OAuth sign-in pages and the Mail screens on a
   device.
 
+
+## Session 3 — 2026-12-11
+
+### Calendar: choose calendars, "Does not concern me"
+* At the start (and in Settings → Planner & calendars) the user picks which
+  calendars STANDARD uses, e.g. "Niklas" and "School".
+* Long press on an entry → "Does not concern me" (this one or the whole
+  series). The entry stays in Apple Calendar; STANDARD leaves it out of the
+  planner, Home, free time, widgets and Claude's copy. Device only, can be
+  undone.
+
+### Tasks: time frame
+* A task can have "From" and "Until": hidden from Today before it starts,
+  due at the end. New `TaskWindow` model (schema V3, no property added to an
+  existing model). Claude's bridge sees `startsOn`.
+
+### Lists and goals in one step
+* "New list" from the Tasks filter menu and from the task editor (name,
+  colour, suggestions, duplicate check). Goals: eight templates
+  (`QuickGoalSection`) that prefill the goal editor.
+
+### Standby screens
+* Home → standby button: full screen pages to leave open on a stand — flip
+  clock, analog clock, weather with time (Open-Meteo, place chosen by name,
+  coordinates rounded), today's calendar, next up, day progress, world clock,
+  prayer times (off by default). Screen stays on, red night dimming, small
+  burn-in shift. On iPhone landscape is allowed only here.
+
+### Travel: public transport with live delays (Switzerland)
+* Saved trips ("football → home") tied to calendar entries by keyword: after
+  the entry ends, the next departures with delays and platforms
+  (transport.opendata.ch). Refreshed every 30 s while visible; Home shows the
+  next ride. New Travel module.
+
+### Map
+* MapKit with 12 designs (incl. "Arcade neon", a night-city look), search,
+  walk/drive routes, transit ETA, saved places, open in Apple Maps.
+* Offline: MapKit has no tile download for apps, so "offline areas" are
+  rendered images (three zoom levels) of an area around you, kept on the
+  device. Location only when a location button is tapped.
+
+### Faith (optional)
+* Settings → Faith: prefer not to say (default), none (atheist/agnostic) or a
+  faith. Suggested prayer/meditation times per faith, editable: fixed time or
+  tied to the sun (dawn, sunrise, midday, afternoon, sunset, nightfall ±
+  minutes), daily or weekly. Sun times worked out on the device
+  (`SolarTimes`, praytimes.org formulas, five calculation methods, Hanafi
+  Asr, high-latitude fallback). Place: its own or the weather place.
+* Reminders through a new `TimedReminder` path in `NotificationScheduler`
+  (three days ahead, re-planned on each open). Morning plan card (intention,
+  today's times, "I did it", streak), Home "next prayer" line, prayer sheet
+  from the notification, standby page.
+* Privacy: device-only preference; not synced to iCloud, not sent to the
+  backend or Claude. Only the typed place name goes to the place search.
+
+### Journal: photo of the day and year in review
+* Journal → Photo of the day: camera (new `NSCameraUsageDescription`) or
+  library. The photo goes into the day's first entry, or a new "Photo of the
+  day" entry. The day's photo is the first one added (no schema change).
+* Photo album: one photo per day by year, stats (days, share of the year,
+  best run), swipe through. Year in review: full screen title, numbers, every
+  photo, end card; offered as a banner in December and January.
+* Optional reminder (Settings → Journal), skipped on days with a photo. The
+  reminder sheet respects the journal lock.
+
+### Screen time
+* New Screen time module. iOS lets no app read Screen Time and blocking apps
+  needs Apple's Family Controls entitlement, which a sideloaded app signed
+  with a free Apple ID does not get. So nothing pretends to block; instead:
+  * Daily limit: the user logs the day's total from iOS Screen Time (five
+    seconds); week chart against the goal, average, trend vs last week, days
+    within goal; reminder to log.
+  * Mindful pause: a Shortcuts automation "When Instagram is opened → Mindful
+    Pause (STANDARD)". The App Intent opens a breathing pause; "Continue"
+    reopens the app by its URL scheme and starts a grace period, during which
+    the intent opens the app directly — so the automation cannot loop.
+    Outcomes per day are counted.
+  * Phone-free times (also past midnight), bedtime, weekly check-in: reminders.
+* Device-only preference.
+
+### Fixes and checks
+* CI build of 1fd3071 failed: two `ConnectionRow` types in StandardFeatures.
+  Renamed; `check-ios.sh` now fails on duplicate top-level type names in a
+  module (Apple-only files are not type-checked on Linux).
+* Verified here: StandardCore 245 tests (new: Faith 8, PhotoYear 4,
+  ScreenTime 5, Transit 8, Weather 7, Standby 4, MapTheme 2), backend 78,
+  `check-ios.sh` (type-check, syntax of 124 files, duplicate types).
+* Not verified: the Xcode build of these changes. Since f91e79c GitHub again
+  refuses to start CI jobs ("recent account payments have failed or your
+  spending limit needs to be increased"), so there is no new `.ipa` until
+  billing is fixed. On a device: map colour designs, flip animation,
+  transport.opendata.ch answers (blocked from this environment), the
+  `OpenURLIntent` pause flow in Shortcuts, camera capture.
+* Health on the sideloaded app: still the "development" HealthKit error. Most
+  likely Sideloadly signing with a free Apple ID drops or mismatches the
+  HealthKit entitlement; the app now explains this, but it is not fixed.

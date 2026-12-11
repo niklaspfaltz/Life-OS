@@ -56,6 +56,19 @@ widgets or Live Activity at runtime.
 | Look: accent presets, density, appearance (Settings → Look; widgets and Live Activity follow the accent) | ✅ presets and contrast (tested) · 🟡 UI |
 | App guide (every feature, choices for look, journal, day planner, connections; reopen in Settings → Help; "New in STANDARD" on Home) and Settings grouped by topic | ✅ guide content (tested) · 🟡 UI (next CI run) |
 
+## Phase 3b — Session 3 additions
+| Item | Status |
+|---|---|
+| Calendar choice at start, "Does not concern me" by long press | ✅ logic (tested) · 🟡 UI on device |
+| Tasks time frame (from / until) | ✅ logic (tested) · 🟡 UI |
+| New list / goal templates in one step | 🟡 UI (UI smoke test written) |
+| Standby screens (flip clock, weather, today, next up, day progress, world clock, prayer) | ✅ weather/standby logic (tested) · 🟡 UI on device |
+| Travel: Swiss public transport, live delays, tied to calendar entries | ✅ parsing and planning (tested) · 🟡 live API on device |
+| Map: 12 designs, routes, saved places, offline area images | ✅ themes (tested) · 🟡 rendering on device |
+| Faith: optional, device only; prayer times (sun-based), reminders, morning card, Home line | ✅ solar times and schedule (tested) · 🟡 UI on device |
+| Journal photo of the day, album, year in review | ✅ album logic (tested) · 🟡 camera and UI on device |
+| Screen time: log + goal + trend, mindful pause (Shortcuts), phone-free times, bedtime, weekly check-in | ✅ logic (tested) · 🟡 Shortcuts flow on device · ❌ app blocking (needs Family Controls entitlement) |
+
 ## Phase 4 — Apple integrations
 | Item | Status |
 |---|---|
