@@ -61,6 +61,28 @@ struct NewJournalEntryIntent: AppIntent {
     }
 }
 
+/// For a Shortcuts automation "When <app> is opened": shows STANDARD's breathing pause first.
+/// Right after the user chose to continue it opens the app again instead, so the automation
+/// does not loop.
+struct MindfulPauseIntent: AppIntent {
+    static let title: LocalizedStringResource = "Mindful Pause"
+    static let description = IntentDescription("Shows a short breathing pause in STANDARD before an app. Use it in an automation that runs when the app is opened.")
+
+    @Parameter(title: "App name")
+    var appName: String
+
+    @Dependency
+    private var app: AppModel
+
+    @MainActor
+    func perform() async throws -> some IntentResult & OpensIntent {
+        guard let url = app.mindfulPauseTarget(appName: appName) else {
+            throw $appName.needsValueError("Which app is this pause for?")
+        }
+        return .result(opensIntent: OpenURLIntent(url))
+    }
+}
+
 struct StandardShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: AddTaskIntent(),
@@ -75,6 +97,9 @@ struct StandardShortcuts: AppShortcutsProvider {
         AppShortcut(intent: OpenPlannerIntent(),
                     phrases: ["Plan my day in \(.applicationName)", "Show my \(.applicationName) planner"],
                     shortTitle: "Plan My Day", systemImageName: "calendar")
+        AppShortcut(intent: MindfulPauseIntent(),
+                    phrases: ["Mindful pause in \(.applicationName)"],
+                    shortTitle: "Mindful Pause", systemImageName: "wind")
         AppShortcut(intent: NewJournalEntryIntent(),
                     phrases: ["Write in my \(.applicationName) journal", "New \(.applicationName) journal entry"],
                     shortTitle: "Journal", systemImageName: "book")

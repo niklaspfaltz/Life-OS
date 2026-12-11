@@ -360,7 +360,7 @@ public final class AppModel {
     private func rescheduleReminders() {
         reminders.reschedule(tasks: store.tasks.openTasks(), habits: store.habits.habits(), events: upcomingEventReminders(),
                              preferences: preferences.notifications, journal: preferences.journalSchedule,
-                             timed: prayerReminders() + photoReminders(), calendar: store.tasks.calendar)
+                             timed: prayerReminders() + photoReminders() + screenTimeReminders(), calendar: store.tasks.calendar)
     }
 
     // MARK: Faith
@@ -389,6 +389,29 @@ public final class AppModel {
             return TimedReminder(id: "photo." + DayMath.dayKey(day, calendar: calendar), date: fire, title: "Photo of the day",
                                  body: "One picture of today for your journal.", link: .photoOfDay)
         }
+    }
+
+    // MARK: Screen time
+
+    func screenTimeReminders(now: Date = Date()) -> [TimedReminder] {
+        preferences.screenTime.reminders(from: now, days: 3, calendar: store.tasks.calendar).map {
+            TimedReminder(id: "screen." + $0.id, date: $0.date, title: $0.title, body: $0.body, link: .module(.screenTime))
+        }
+    }
+
+    /// What the "Mindful Pause" shortcut action opens: the pause, or (right after the user chose
+    /// to continue) the app itself again, so the automation does not loop.
+    /// Apps without a known link get the pause screen, which then only says to switch back.
+    public func mindfulPauseTarget(appName: String, now: Date = Date()) -> URL? {
+        let name = appName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        let pause = DeepLink.mindfulPause(app: name).url
+        if preferences.screenTime.shouldPause(name, now: now) { return pause }
+        return preferences.screenTime.pausedApp(named: name)?.urlScheme.flatMap(URL.init(string:)) ?? pause
+    }
+
+    public func recordPause(appName: String, continued: Bool, now: Date = Date()) {
+        preferences.screenTime.recordPause(appName, continued: continued, at: now, calendar: store.tasks.calendar)
     }
 
     /// Marks today's prayer as done (or not) for the streak.

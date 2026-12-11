@@ -114,7 +114,7 @@ public struct DashboardLayout: Codable, Hashable, Sendable {
 
 /// App modules (used for navigation, permissions, deep links).
 public enum AppModule: String, CaseIterable, Codable, Sendable, Identifiable {
-    case home, planner, tasks, journal, health, habits, collector, knowledge, goals, focus, insights, modules, travel, settings
+    case home, planner, tasks, journal, health, habits, collector, knowledge, goals, focus, insights, modules, travel, screenTime, settings
 
     public var id: String { rawValue }
 
@@ -133,6 +133,7 @@ public enum AppModule: String, CaseIterable, Codable, Sendable, Identifiable {
         case .insights: "Insights"
         case .modules: "My modules"
         case .travel: "Travel"
+        case .screenTime: "Screen time"
         case .settings: "Settings"
         }
     }
@@ -152,6 +153,7 @@ public enum AppModule: String, CaseIterable, Codable, Sendable, Identifiable {
         case .insights: "chart.xyaxis.line"
         case .modules: "square.stack"
         case .travel: "tram"
+        case .screenTime: "hourglass"
         case .settings: "gearshape"
         }
     }

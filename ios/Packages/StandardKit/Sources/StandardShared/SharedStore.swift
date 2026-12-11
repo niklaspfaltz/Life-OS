@@ -140,6 +140,8 @@ public enum DeepLink: Hashable, Sendable {
     case prayer
     /// Take or pick today's photo for the journal.
     case photoOfDay
+    /// The breathing pause before an app (opened by the Mindful Pause shortcut action).
+    case mindfulPause(app: String)
 
     public init?(url: URL) {
         guard url.scheme == "standard", let host = url.host() else { return nil }
@@ -158,8 +160,12 @@ public enum DeepLink: Hashable, Sendable {
         case ("planner", "day"): self = .dayPlanner
         case ("faith", "today"): self = .prayer
         case ("journal", "photo"): self = .photoOfDay
+        case ("pause", _):
+            guard let app = query.first(where: { $0.name == "app" })?.value, !app.isEmpty else { return nil }
+            self = .mindfulPause(app: String(app.prefix(60)))
         case (let name, nil):
-            guard let module = AppModule(rawValue: name) else { return nil }
+            guard let module = AppModule(rawValue: name) ?? AppModule.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() })
+            else { return nil }
             self = .module(module)
         default: return nil
         }
@@ -180,6 +186,10 @@ public enum DeepLink: Hashable, Sendable {
         case .journal(let moment): text = "standard://journal/\(moment.rawValue)"
         case .prayer: text = "standard://faith/today"
         case .photoOfDay: text = "standard://journal/photo"
+        case .mindfulPause(let app):
+            var components = URLComponents(string: "standard://pause")!
+            components.queryItems = [URLQueryItem(name: "app", value: app)]
+            return components.url!
         }
         return URL(string: text)!
     }

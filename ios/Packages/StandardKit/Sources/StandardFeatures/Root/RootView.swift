@@ -21,6 +21,7 @@ enum RootSheet: Identifiable, Equatable {
     case journal(JournalMoment)
     case prayer
     case photoOfDay
+    case mindfulPause(String)
 
     var id: String {
         switch self {
@@ -32,6 +33,7 @@ enum RootSheet: Identifiable, Equatable {
         case .journal(let moment): "journal-\(moment.rawValue)"
         case .prayer: "prayer"
         case .photoOfDay: "photoOfDay"
+        case .mindfulPause(let app): "pause-\(app)"
         }
     }
 }
@@ -82,6 +84,7 @@ public struct RootView: View {
             case .journal(.evening): EveningReflectionView()
             case .prayer: NavigationStack { PrayerTodayView() }
             case .photoOfDay: NavigationStack { PhotoOfDaySheet() }
+            case .mindfulPause(let app): MindfulPauseView(appName: app)
             }
         }
         // The day planner (in the morning by itself, or from Home). It never covers another sheet.
@@ -128,6 +131,7 @@ public struct RootView: View {
         case .journal(let moment): sheet = .journal(moment)
         case .prayer: sheet = .prayer
         case .photoOfDay: sheet = .photoOfDay
+        case .mindfulPause(let app): sheet = .mindfulPause(app)
         }
     }
 

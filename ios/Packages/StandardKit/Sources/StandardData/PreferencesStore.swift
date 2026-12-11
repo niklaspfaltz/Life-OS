@@ -37,7 +37,7 @@ public final class PreferencesStore {
         case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
-        case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps, faith, photoOfDayReminder
+        case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps, faith, photoOfDayReminder, screenTime
 
         /// Synced through iCloud key-value storage.
         var isSynced: Bool {
@@ -96,6 +96,8 @@ public final class PreferencesStore {
     public var journalLockEnabled: Bool { didSet { store(journalLockEnabled, .journalLockEnabled) } }
     /// Show Apple Reminders in the planner (needs Reminders access on this device).
     public var showAppleReminders: Bool { didSet { store(showAppleReminders, .showAppleReminders) } }
+    /// Screen time methods, daily logs and mindful pauses. Device only.
+    public var screenTime: ScreenTimeSettings { didSet { store(screenTime, .screenTime); onTimedRemindersChange?() } }
     /// Minutes after midnight for the photo-of-the-day reminder; nil is off. Device only.
     public var photoOfDayReminder: Int? { didSet { store(photoOfDayReminder, .photoOfDayReminder); onTimedRemindersChange?() } }
     /// Faith and prayer times. Device only: never sent to iCloud, the backend or Claude.
@@ -171,6 +173,7 @@ public final class PreferencesStore {
         calendarConnected = load(Bool.self, .calendarConnected) ?? false
         journalLockEnabled = load(Bool.self, .journalLockEnabled) ?? false
         showAppleReminders = load(Bool.self, .showAppleReminders) ?? false
+        screenTime = load(ScreenTimeSettings.self, .screenTime) ?? ScreenTimeSettings()
         photoOfDayReminder = load(Int?.self, .photoOfDayReminder) ?? nil
         faith = load(FaithSettings.self, .faith) ?? FaithSettings()
         offlineMaps = load([OfflineMapArea].self, .offlineMaps) ?? []
@@ -275,6 +278,7 @@ public final class PreferencesStore {
         calendarConnected = false
         journalLockEnabled = false
         showAppleReminders = false
+        screenTime = ScreenTimeSettings()
         photoOfDayReminder = nil
         faith = FaithSettings()
         offlineMaps = []

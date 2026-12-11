@@ -1973,7 +1973,8 @@
                 "focus",
                 "insights",
                 "modules",
-                "travel"
+                "travel",
+                "screenTime"
               ]
             },
             "minItems": 3,
