@@ -95,9 +95,16 @@ struct DayPlannerView: View {
 
     private func header(now: Date, calendar: Calendar, outlook: DayOutlook?) -> some View {
         VStack(alignment: .leading, spacing: StandardSpacing.xxs) {
-            Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide)).uppercased())
-                .font(StandardFont.caption).tracking(0.8).foregroundStyle(StandardColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            // At accessibility sizes the spaced capitals of a long date ("WEDNESDAY, SEPTEMBER 30")
+            // get clipped, so the line turns short and plain there.
+            if dynamicTypeSize.isAccessibilitySize {
+                Text(now.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                    .font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide)).uppercased())
+                    .font(StandardFont.caption).tracking(0.8).foregroundStyle(StandardColor.textSecondary)
+            }
             Text(GreetingPeriod(date: now, calendar: calendar).greeting(name: app.preferences.displayName.isEmpty ? nil : app.preferences.displayName))
                 .font(StandardFont.display).foregroundStyle(StandardColor.textPrimary)
             if let outlook { DayKindLine(availability: outlook.availability).padding(.top, StandardSpacing.xxs) }
