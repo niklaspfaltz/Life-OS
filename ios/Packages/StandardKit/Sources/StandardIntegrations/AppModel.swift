@@ -24,6 +24,8 @@ public final class AppModel {
     public let mail: MailStore
     public let weather: WeatherStore
     public let transit: TransitStore
+    /// Where STANDARD keeps its files (feeds, mail state, weather, offline maps).
+    public let stateDirectory: URL
     public let appleReminders: AppleRemindersProviding
     public let health: HealthProviding
     public let reminders: ReminderScheduling
@@ -71,6 +73,7 @@ public final class AppModel {
         calendarSubscriptions = subscriptions
         weather = WeatherStore(preferences: preferences, directory: stateDirectory.appending(path: "Weather"))
         transit = TransitStore(preferences: preferences)
+        self.stateDirectory = stateDirectory
         mail = MailStore(preferences: preferences, secrets: secrets, directory: stateDirectory.appending(path: "Mail"),
                          reader: mailReader, authorizer: oauthAuthorizer, oauth: oauthConfigurations)
         let calendarProvider = SubscribedCalendarProvider(base: calendarProvider, subscriptions: subscriptions)
@@ -321,6 +324,7 @@ public final class AppModel {
         _ = shared.drainActions()
         calendarSubscriptions.removeAll()
         mail.removeAll()
+        try? FileManager.default.removeItem(at: stateDirectory.appending(path: "OfflineMaps"))
         preferences.reset()
         widgets.reloadAll()
     }

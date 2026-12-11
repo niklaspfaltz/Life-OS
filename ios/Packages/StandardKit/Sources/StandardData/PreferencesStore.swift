@@ -37,7 +37,7 @@ public final class PreferencesStore {
         case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
-        case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, temperatureUnit, transitRoutes
+        case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps
 
         /// Synced through iCloud key-value storage.
         var isSynced: Bool {
@@ -96,6 +96,12 @@ public final class PreferencesStore {
     public var journalLockEnabled: Bool { didSet { store(journalLockEnabled, .journalLockEnabled) } }
     /// Show Apple Reminders in the planner (needs Reminders access on this device).
     public var showAppleReminders: Bool { didSet { store(showAppleReminders, .showAppleReminders) } }
+    /// Saved offline map areas (images are files). Device only.
+    public var offlineMaps: [OfflineMapArea] { didSet { store(offlineMaps, .offlineMaps) } }
+    /// Places saved on the map (destinations). Device only.
+    public var savedPlaces: [Place] { didSet { store(savedPlaces, .savedPlaces) } }
+    /// The map design. Device only.
+    public var mapThemeID: String { didSet { store(mapThemeID, .mapThemeID) } }
     /// Saved public transport trips. Device only.
     public var transitRoutes: [TransitRoute] { didSet { store(transitRoutes, .transitRoutes) } }
     /// Units for temperatures.
@@ -159,6 +165,9 @@ public final class PreferencesStore {
         calendarConnected = load(Bool.self, .calendarConnected) ?? false
         journalLockEnabled = load(Bool.self, .journalLockEnabled) ?? false
         showAppleReminders = load(Bool.self, .showAppleReminders) ?? false
+        offlineMaps = load([OfflineMapArea].self, .offlineMaps) ?? []
+        savedPlaces = load([Place].self, .savedPlaces) ?? []
+        mapThemeID = load(String.self, .mapThemeID) ?? "standard"
         transitRoutes = load([TransitRoute].self, .transitRoutes) ?? []
         temperatureUnit = load(TemperatureUnit.self, .temperatureUnit) ?? (Locale.current.measurementSystem == .us ? .fahrenheit : .celsius)
         weatherPlace = load(Place?.self, .weatherPlace) ?? nil
@@ -258,6 +267,9 @@ public final class PreferencesStore {
         calendarConnected = false
         journalLockEnabled = false
         showAppleReminders = false
+        offlineMaps = []
+        savedPlaces = []
+        mapThemeID = "standard"
         transitRoutes = []
         temperatureUnit = (Locale.current.measurementSystem == .us ? .fahrenheit : .celsius)
         weatherPlace = nil

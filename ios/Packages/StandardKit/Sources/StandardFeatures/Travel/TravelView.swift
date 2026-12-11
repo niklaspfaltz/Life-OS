@@ -16,6 +16,14 @@ struct TravelView: View {
     var body: some View {
         let routes = app.transit.routes
         List {
+            Section {
+                NavigationLink { MapScreen() } label: {
+                    Label("Map", systemImage: "map")
+                }
+                .accessibilityIdentifier("travel.map")
+            } footer: {
+                Text("Search places, find a route, save destinations, pick a design and keep areas for offline use.").sectionText()
+            }
             if routes.isEmpty {
                 EmptyStateView(symbol: "tram", title: "No trips yet",
                                message: "Save a trip like “football → home” and see the next departures with live delays, right when training ends.",
