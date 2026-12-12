@@ -7,7 +7,7 @@ import { bridgeRouter } from './bridge/routes.js';
 import type { Config } from './config.js';
 import type { DB } from './db.js';
 import type { ToolCatalog } from './lib/catalog.js';
-import { Sealer } from './lib/crypto.js';
+import { Sealer, safeEqual } from './lib/crypto.js';
 import { SUPPORTED_SCOPES } from './lib/scopes.js';
 import { mcpRouter } from './mcp/server.js';
 import { consentRouter } from './oauth/consent.js';
@@ -18,7 +18,10 @@ import { Store } from './store.js';
 export const VERSION = '0.1.0';
 
 export interface AppDeps {
-  config: Pick<Config, 'publicBaseUrl' | 'mcpUrl' | 'devAuth' | 'TRUST_PROXY' | 'DATA_ENCRYPTION_KEY'>;
+  config: Pick<Config, 'publicBaseUrl' | 'mcpUrl' | 'devAuth' | 'ownerSignIn' | 'TRUST_PROXY' | 'DATA_ENCRYPTION_KEY'> & {
+    /** Bearer secret of the scheduled housekeeping call (Vercel Cron); absent turns the route off. */
+    CRON_SECRET?: string | undefined;
+  };
   db: DB;
   catalog: ToolCatalog;
   apple?: AppleTokenVerifier;
@@ -60,7 +63,15 @@ export function createApp(deps: AppDeps): AppContext {
     next();
   });
 
-  app.get('/health', (_req, res) => void res.json({ ok: true, version: VERSION }));
+  app.get('/health', async (_req, res) => {
+    try {
+      await deps.db.one('SELECT 1 AS ok');
+      res.set('Cache-Control', 'no-store').json({ ok: true, version: VERSION, database: deps.db.kind });
+    } catch (error) {
+      console.error('Health check: database unavailable', error);
+      res.status(503).json({ ok: false, version: VERSION, database: 'unavailable' });
+    }
+  });
 
   // OAuth 2.1 authorization server + protected resource metadata for the MCP endpoint.
   app.use(
@@ -73,17 +84,38 @@ export function createApp(deps: AppDeps): AppContext {
       clientRegistrationOptions: { clientSecretExpirySeconds: 0 },
     }),
   );
-  app.use('/oauth/consent', consentRouter(oauth, store));
-  app.use('/mcp', mcpRouter({ store, mirror, catalog: deps.catalog, verifier: oauth, resourceUrl: deps.config.mcpUrl, version: VERSION }));
+  app.use('/oauth/consent', consentRouter(oauth, store, deps.db));
+  app.use('/mcp', mcpRouter({ db: deps.db, store, mirror, catalog: deps.catalog, verifier: oauth, resourceUrl: deps.config.mcpUrl, version: VERSION }));
 
   // STANDARD app APIs.
-  app.use('/v1/auth', deviceAuthRouter(store, { ...(deps.apple ? { apple: deps.apple } : {}), devAuth: deps.config.devAuth, attest }));
+  app.use(
+    '/v1/auth',
+    deviceAuthRouter(store, deps.db, {
+      ...(deps.apple ? { apple: deps.apple } : {}), devAuth: deps.config.devAuth, ownerSignIn: deps.config.ownerSignIn, attest,
+    }),
+  );
   const device = requireDevice(store);
-  app.use('/v1/bridge', device, bridgeRouter(store, mirror, oauth, push));
-  app.delete('/v1/account', device, (req, res) => {
-    oauth.revokeAllGrants(req.userId!);
-    store.deleteUser(req.userId!);
+  app.use('/v1/bridge', device, bridgeRouter(store, deps.db, mirror, oauth, push));
+  app.delete('/v1/account', device, async (req, res) => {
+    await oauth.revokeAllGrants(req.userId!);
+    await store.deleteUser(req.userId!);
     res.status(204).end();
+  });
+  /** Personal server: replaces the owner's account key (the old key stops working). */
+  app.post('/v1/account/key', device, async (req, res) => {
+    const accountKey = await store.renewAccountKey(req.userId!);
+    if (!accountKey) return void res.status(404).json({ error: 'not_owner' });
+    await store.audit({ userId: req.userId!, channel: 'system', clientName: 'STANDARD', toolName: 'account_key', outcome: 'renewed' });
+    res.set('Cache-Control', 'no-store').json({ accountKey });
+  });
+
+  // Daily housekeeping, called by the platform scheduler (Vercel Cron sends the secret as a bearer token).
+  const cronSecret = deps.config.CRON_SECRET;
+  app.get('/internal/prune', async (req, res) => {
+    const match = /^Bearer (.+)$/.exec(req.get('authorization') ?? '');
+    if (!cronSecret || !match || !safeEqual(match[1]!, cronSecret)) return void res.status(404).json({ error: 'not_found' });
+    await store.prune();
+    res.json({ ok: true });
   });
 
   app.use((_req, res) => void res.status(404).json({ error: 'not_found' }));

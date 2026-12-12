@@ -9,6 +9,7 @@ import type { Mirror } from '../bridge/mirror.js';
 import { availableTools, type ToolCatalog } from '../lib/catalog.js';
 import { RateLimiter } from '../lib/rateLimit.js';
 import { scopesAllow } from '../lib/scopes.js';
+import type { DB } from '../db.js';
 import type { Store } from '../store.js';
 import { executeExternalTool } from './executor.js';
 
@@ -25,6 +26,7 @@ const INSTRUCTIONS = `STANDARD is the user's personal life operating system (cal
 - Times are ISO 8601 with an offset; use the user's time zone reported by the tools.`;
 
 export interface McpDeps {
+  db: DB;
   store: Store;
   mirror: Mirror;
   catalog: ToolCatalog;
@@ -33,8 +35,8 @@ export interface McpDeps {
   version: string;
 }
 
-function toolsFor(deps: McpDeps, userId: string, scopes: readonly string[]): Tool[] {
-  const permissions = deps.store.getPermissions(userId);
+async function toolsFor(deps: McpDeps, userId: string, scopes: readonly string[]): Promise<Tool[]> {
+  const permissions = await deps.store.getPermissions(userId);
   if (!permissions.externalAccessEnabled) return [];
   return availableTools(deps.catalog, permissions)
     .filter((tool) => (tool.module ? scopesAllow(scopes, tool.module, tool.access) : scopes.some((s) => s.endsWith(':write'))))
@@ -56,9 +58,9 @@ export function buildMcpServer(deps: McpDeps, userId: string, clientName: string
     { name: 'standard', title: 'STANDARD', version: deps.version },
     { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
   );
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: toolsFor(deps, userId, scopes) }));
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: await toolsFor(deps, userId, scopes) }));
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const outcome = executeExternalTool(
+    const outcome = await executeExternalTool(
       { userId, clientName, scopes, store: deps.store, mirror: deps.mirror, catalog: deps.catalog, now: new Date(deps.store.now()) },
       request.params.name,
       request.params.arguments ?? {},
@@ -74,7 +76,7 @@ export function buildMcpServer(deps: McpDeps, userId: string, clientName: string
 
 export function mcpRouter(deps: McpDeps): Router {
   const router = express.Router();
-  const limiter = new RateLimiter({ capacity: 120, refillPerMinute: 120 });
+  const limiter = new RateLimiter(deps.db, 'mcp', { capacity: 120, refillPerMinute: 120 }, deps.store.now);
   const auth = requireBearerAuth({
     verifier: deps.verifier,
     resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(deps.resourceUrl),
@@ -85,7 +87,7 @@ export function mcpRouter(deps: McpDeps): Router {
     const info = req.auth!;
     const userId = String(info.extra?.userId ?? '');
     const clientName = String(info.extra?.clientName ?? 'Claude client');
-    if (!limiter.take(userId)) {
+    if (!(await limiter.take(userId))) {
       res.status(429).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Too many requests' }, id: null });
       return;
     }

@@ -4,8 +4,10 @@ import { loadConfig } from './config.js';
 import { openDatabase } from './db.js';
 import { loadCatalog } from './lib/catalog.js';
 
+/** Long-running server (Docker, a VM or `npm run dev`). On Vercel the entry is `vercel.ts`. */
+
 const config = loadConfig();
-const db = openDatabase(config.DATABASE_PATH);
+const db = await openDatabase({ url: config.DATABASE_URL, path: config.DATABASE_PATH });
 const catalog = config.TOOL_CATALOG_PATH ? loadCatalog(config.TOOL_CATALOG_PATH) : loadCatalog();
 
 const { app, store } = createApp({
@@ -17,21 +19,23 @@ const { app, store } = createApp({
   appAttest: config.appAttest,
 });
 
-const housekeeping = setInterval(() => store.prune(), 60 * 60 * 1000);
+const housekeeping = setInterval(() => {
+  store.prune().catch((error) => console.error('Housekeeping failed', error));
+}, 60 * 60 * 1000);
 housekeeping.unref();
 
 const server = app.listen(config.PORT, () => {
-  console.log(`STANDARD backend listening on :${config.PORT} (${config.publicBaseUrl.origin})`);
+  console.log(`STANDARD backend listening on :${config.PORT} (${config.publicBaseUrl.origin}), database: ${db.kind}`);
+  if (config.ownerSignIn) console.log('Owner sign-in is on: the first device to connect claims this server.');
   if (!config.apns) console.warn('APNs is not configured: Claude requests reach the app when it next opens.');
-  if (!config.appAttest) console.warn('APP_ATTEST is off: any client with a valid Apple sign-in can open a session.');
+  if (!config.appAttest) console.warn('APP_ATTEST is off: any client that can sign in can open a session.');
   else console.log(`App Attest: ${config.appAttest.mode} for ${config.appAttest.appId}`);
   if (config.devAuth) console.warn('DEV_AUTH is enabled: development sign-in is available. Never enable this in production.');
 });
 
 function shutdown() {
   server.close(() => {
-    db.close();
-    process.exit(0);
+    db.close().finally(() => process.exit(0));
   });
 }
 process.on('SIGTERM', shutdown);

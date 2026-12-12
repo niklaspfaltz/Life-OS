@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   AI_MODULES, isAIModule, levelAllows, levelFor,
@@ -28,7 +28,11 @@ export interface ToolCatalog {
   tools: ToolDefinition[];
 }
 
-export const DEFAULT_CATALOG_PATH = fileURLToPath(new URL('../../../shared/tool-catalog.json', import.meta.url));
+/** `npm run build` copies the catalog next to the compiled code (dist/tool-catalog.json) for deployments without the repository. */
+const BUNDLED_CATALOG_PATH = fileURLToPath(new URL('../tool-catalog.json', import.meta.url));
+export const DEFAULT_CATALOG_PATH = existsSync(BUNDLED_CATALOG_PATH)
+  ? BUNDLED_CATALOG_PATH
+  : fileURLToPath(new URL('../../../shared/tool-catalog.json', import.meta.url));
 
 export function loadCatalog(path: string = DEFAULT_CATALOG_PATH): ToolCatalog {
   return parseCatalog(JSON.parse(readFileSync(path, 'utf8')));

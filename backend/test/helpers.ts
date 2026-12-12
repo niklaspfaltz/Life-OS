@@ -19,6 +19,23 @@ export interface TestServer extends AppContext {
   clock: { now: number };
 }
 
+/**
+ * One database per test process, emptied before each server starts (an embedded Postgres takes
+ * a second or two to create). TEST_DATABASE_URL runs the suite against a Postgres server instead:
+ * `TEST_DATABASE_URL=postgres://… npm run test:postgres` (one file at a time, as they share it).
+ */
+let shared: Promise<DB> | null = null;
+
+export async function testDatabase(): Promise<DB> {
+  shared ??= openDatabase(process.env.TEST_DATABASE_URL ? { url: process.env.TEST_DATABASE_URL } : { path: ':memory:' });
+  const db = await shared;
+  const tables = await db.all<{ tablename: string }>(
+    "SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename <> 'schema_version'",
+  );
+  await db.run(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`);
+  return db;
+}
+
 export async function startServer(
   options: {
     apns?: ApnsConfig | null;
@@ -26,17 +43,19 @@ export async function startServer(
     pushDebounceMs?: number;
     apple?: AppleTokenVerifier;
     appAttest?: AppAttestConfig | null;
+    ownerSignIn?: boolean;
+    cronSecret?: string;
   } = {},
 ): Promise<TestServer> {
   // The SDK's bearer middleware checks expiry against the real clock, so tests start at real time.
   const clock = { now: Date.now() };
-  const db = openDatabase(':memory:');
+  const db = await testDatabase();
   let handler: ((req: IncomingMessage, res: ServerResponse) => void) | null = null;
   const server = createServer((req, res) => handler!(req, res));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const ctx = createApp({
-    config: config(url), db, catalog, now: () => clock.now,
+    config: config(url, options.ownerSignIn ?? false, options.cronSecret), db, catalog, now: () => clock.now,
     apns: options.apns ?? null,
     appAttest: options.appAttest ?? null,
     ...(options.apple ? { apple: options.apple } : {}),
@@ -53,20 +72,23 @@ export async function startServer(
     close: () => {
       if (closed) return closed;
       server.closeAllConnections();
-      closed = new Promise<void>((resolve) => server.close(() => { db.close(); resolve(); }));
+      // The database stays open for the next test of this process.
+      closed = new Promise<void>((resolve) => server.close(() => resolve()));
       return closed;
     },
   };
 }
 
-function config(base: string) {
+function config(base: string, ownerSignIn: boolean, cronSecret?: string) {
   const publicBaseUrl = new URL(base);
   return {
     publicBaseUrl,
     mcpUrl: new URL('/mcp', publicBaseUrl),
     devAuth: true,
+    ownerSignIn,
     TRUST_PROXY: 0,
     DATA_ENCRYPTION_KEY: TEST_KEY,
+    ...(cronSecret ? { CRON_SECRET: cronSecret } : {}),
   };
 }
 

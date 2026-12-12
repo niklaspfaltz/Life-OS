@@ -12,3 +12,4 @@ dist/
 coverage/
 ios/.typecheck/
 ios/Config/Local.xcconfig
+.vercel/

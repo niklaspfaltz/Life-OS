@@ -4,12 +4,15 @@ import { z } from 'zod';
 import { AppAttestError } from '../attest/appAttest.js';
 import type { AppAttestService } from '../attest/service.js';
 import { RateLimiter } from '../lib/rateLimit.js';
+import type { DB } from '../db.js';
 import type { Store } from '../store.js';
 
 /**
- * Authentication of the STANDARD app itself. The app signs in with Apple; the server verifies
- * the identity token against Apple's keys and issues an opaque device session token that is
- * stored only as a hash. The app keeps it in the Keychain.
+ * Authentication of the STANDARD app itself. Two ways in, each ending in an opaque device
+ * session token that is stored only as a hash (the app keeps it in the Keychain):
+ * - Sign in with Apple: the server verifies the identity token against Apple's keys.
+ * - Personal server (owner sign-in): the first device claims the server and receives an
+ *   account key; that key signs the owner in again on any device.
  */
 
 export type AppleTokenVerifier = (identityToken: string) => Promise<{ sub: string }>;
@@ -32,10 +35,10 @@ declare module 'express-serve-static-core' {
 }
 
 export function requireDevice(store: Store) {
-  return (req: Request, res: Response, next: NextFunction) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
     const header = req.get('authorization') ?? '';
     const match = /^Bearer (.+)$/i.exec(header);
-    const session = match ? store.session(match[1]!.trim()) : null;
+    const session = match ? await store.session(match[1]!.trim()) : null;
     if (!session) {
       res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'unauthorized' });
       return;
@@ -54,23 +57,70 @@ const attestationSchema = z.object({
 
 export function deviceAuthRouter(
   store: Store,
-  options: { apple?: AppleTokenVerifier; devAuth: boolean; attest: AppAttestService },
+  db: DB,
+  options: { apple?: AppleTokenVerifier; devAuth: boolean; ownerSignIn: boolean; attest: AppAttestService },
 ): Router {
   const router = express.Router();
-  const limiter = new RateLimiter({ capacity: 10, refillPerMinute: 10 });
-  const challengeLimiter = new RateLimiter({ capacity: 10, refillPerMinute: 10 });
+  const limiter = new RateLimiter(db, 'sign-in', { capacity: 10, refillPerMinute: 10 }, store.now);
+  const challengeLimiter = new RateLimiter(db, 'attest-challenge', { capacity: 10, refillPerMinute: 10 }, store.now);
   router.use(express.json({ limit: '32kb' }));
+  const limited = async (req: Request, res: Response) => {
+    if (await limiter.take(req.ip ?? 'unknown')) return false;
+    res.status(429).json({ error: 'rate_limited' });
+    return true;
+  };
+  const sessionBody = (session: { token: string; expiresAt: number }, userId: string, attested: boolean) => ({
+    token: session.token, userId, expiresAt: new Date(session.expiresAt).toISOString(), attested,
+  });
+
+  /** How this server lets the app sign in. */
+  router.get('/options', async (_req: Request, res: Response) => {
+    res.set('Cache-Control', 'no-store').json({
+      apple: Boolean(options.apple),
+      owner: options.ownerSignIn ? { claimed: await store.ownerClaimed() } : null,
+      dev: options.devAuth,
+      appAttest: options.attest.mode,
+    });
+  });
+
+  /** Personal server: the first device to call this becomes its owner and receives the account key. */
+  router.post('/claim', async (req: Request, res: Response) => {
+    if (!options.ownerSignIn) return void res.status(404).json({ error: 'owner_sign_in_off' });
+    if (await limited(req, res)) return;
+    const claim = await store.claimServer();
+    if (!claim) {
+      return void res.status(409).json({
+        error: 'already_claimed',
+        message: 'This server already has an owner. Sign in with your account key.',
+      });
+    }
+    const session = await store.createSession(claim.userId);
+    await store.audit({ userId: claim.userId, channel: 'system', clientName: 'STANDARD', toolName: 'claim_server', outcome: 'claimed' });
+    res.status(201).json({ ...sessionBody(session, claim.userId, false), accountKey: claim.accountKey });
+  });
+
+  /** Personal server: the owner signs in on another device, or again after signing out. */
+  router.post('/account-key', async (req: Request, res: Response) => {
+    if (!options.ownerSignIn) return void res.status(404).json({ error: 'owner_sign_in_off' });
+    if (await limited(req, res)) return;
+    const body = z.object({ accountKey: z.string().min(20).max(64) }).safeParse(req.body);
+    if (!body.success) return void res.status(400).json({ error: 'invalid_request' });
+    const userId = await store.ownerForKey(body.data.accountKey);
+    if (!userId) return void res.status(401).json({ error: 'invalid_account_key', message: 'That account key is not valid for this server.' });
+    const session = await store.createSession(userId);
+    res.json(sessionBody(session, userId, false));
+  });
 
   // One-time challenge for App Attest; 404 tells the app the server does not use it.
-  router.post('/attest-challenge', (req: Request, res: Response) => {
+  router.post('/attest-challenge', async (req: Request, res: Response) => {
     if (options.attest.mode === 'off') return void res.status(404).json({ error: 'app_attest_off' });
-    if (!challengeLimiter.take(req.ip ?? 'unknown')) return void res.status(429).json({ error: 'rate_limited' });
-    const { challenge, expiresAt } = options.attest.issueChallenge();
+    if (!(await challengeLimiter.take(req.ip ?? 'unknown'))) return void res.status(429).json({ error: 'rate_limited' });
+    const { challenge, expiresAt } = await options.attest.issueChallenge();
     res.json({ challenge, expiresAt: new Date(expiresAt).toISOString() });
   });
 
   router.post('/apple', async (req: Request, res: Response) => {
-    if (!limiter.take(req.ip ?? 'unknown')) return void res.status(429).json({ error: 'rate_limited' });
+    if (await limited(req, res)) return;
     if (!options.apple) return void res.status(503).json({ error: 'apple_sign_in_not_configured' });
     const body = z
       .object({ identityToken: z.string().min(20).max(8000), attestation: attestationSchema.optional() })
@@ -86,9 +136,9 @@ export function deviceAuthRouter(
     let attestKeyId: string | null = null;
     let userId: string | null = null;
     if (mode !== 'off' && body.data.attestation) {
-      userId = store.findOrCreateAppleUser(sub);
+      userId = await store.findOrCreateAppleUser(sub);
       try {
-        attestKeyId = options.attest.registerKey(userId, body.data.attestation);
+        attestKeyId = await options.attest.registerKey(userId, body.data.attestation);
       } catch (error) {
         if (!(error instanceof AppAttestError)) throw error;
         console.warn(`App Attest rejected at sign-in: ${error.message}`);
@@ -100,26 +150,26 @@ export function deviceAuthRouter(
         message: 'This server only accepts the STANDARD app on a real iPhone. Update the app and try again.',
       });
     }
-    userId ??= store.findOrCreateAppleUser(sub);
-    const session = store.createSession(userId, attestKeyId);
-    res.json({ token: session.token, userId, expiresAt: new Date(session.expiresAt).toISOString(), attested: attestKeyId !== null });
+    userId ??= await store.findOrCreateAppleUser(sub);
+    const session = await store.createSession(userId, attestKeyId);
+    res.json(sessionBody(session, userId, attestKeyId !== null));
   });
 
   // Development and simulator use only; refused in production by configuration.
-  router.post('/dev', (req: Request, res: Response) => {
+  router.post('/dev', async (req: Request, res: Response) => {
     if (!options.devAuth) return void res.status(404).json({ error: 'not_found' });
     const body = z.object({ deviceId: z.string().min(8).max(100) }).safeParse(req.body);
     if (!body.success) return void res.status(400).json({ error: 'invalid_request' });
-    const userId = store.findOrCreateDevUser(body.data.deviceId);
-    const session = store.createSession(userId);
-    res.json({ token: session.token, userId, expiresAt: new Date(session.expiresAt).toISOString(), attested: false });
+    const userId = await store.findOrCreateDevUser(body.data.deviceId);
+    const session = await store.createSession(userId);
+    res.json(sessionBody(session, userId, false));
   });
 
-  router.post('/logout', (req: Request, res: Response) => {
+  router.post('/logout', async (req: Request, res: Response) => {
     const match = /^Bearer (.+)$/i.exec(req.get('authorization') ?? '');
     if (match) {
-      const keyId = store.deleteSession(match[1]!.trim());
-      if (keyId) options.attest.removeKey(keyId);
+      const keyId = await store.deleteSession(match[1]!.trim());
+      if (keyId) await options.attest.removeKey(keyId);
     }
     res.status(204).end();
   });

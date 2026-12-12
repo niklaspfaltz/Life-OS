@@ -1,7 +1,9 @@
 import express, { type Request, type Response, type Router } from 'express';
+import { InvalidGrantError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import { MODULE_TITLES, isSensitive, type AIModule } from '../lib/permissions.js';
 import { describeScope, normalizeScopes, type Scope } from '../lib/scopes.js';
 import { RateLimiter } from '../lib/rateLimit.js';
+import type { DB } from '../db.js';
 import type { Store } from '../store.js';
 import { MAX_CONSENT_ATTEMPTS, type PendingAuthorization, type StandardOAuthProvider } from './provider.js';
 
@@ -103,41 +105,47 @@ function consentHTML(pending: PendingAuthorization, checked: Set<string>, error?
     </form>`);
 }
 
-export function consentRouter(provider: StandardOAuthProvider, store: Store): Router {
+export function consentRouter(provider: StandardOAuthProvider, store: Store, db: DB): Router {
   const router = express.Router();
-  const limiter = new RateLimiter({ capacity: 20, refillPerMinute: 10 });
+  const limiter = new RateLimiter(db, 'consent', { capacity: 20, refillPerMinute: 10 }, store.now);
 
   const expired = (res: Response) =>
     send(res, 400, page('Request expired', '<h1>This request has expired</h1><p>Start connecting again from Claude.</p>'));
 
-  router.get('/', (req: Request, res: Response) => {
-    const pending = provider.getPending(String(req.query.request ?? ''));
+  router.get('/', async (req: Request, res: Response) => {
+    const pending = await provider.getPending(String(req.query.request ?? ''));
     if (!pending) return expired(res);
     const defaults = new Set(pending.scopes.filter((s) => !isSensitive(describeScope(s as Scope).module)));
     send(res, 200, consentHTML(pending, defaults));
   });
 
-  router.post('/', express.urlencoded({ extended: false, limit: '16kb' }), (req: Request, res: Response) => {
+  router.post('/', express.urlencoded({ extended: false, limit: '16kb' }), async (req: Request, res: Response) => {
     const body = req.body as Record<string, string | string[] | undefined>;
-    const pending = provider.getPending(String(body.request ?? ''));
+    const pending = await provider.getPending(String(body.request ?? ''));
     if (!pending) return expired(res);
-    if (body.action === 'deny') return res.redirect(302, provider.deny(pending));
+    if (body.action === 'deny') return res.redirect(302, await provider.deny(pending));
 
     const selected = normalizeScopes(([] as string[]).concat(body.scope ?? [])).filter((s) => pending.scopes.includes(s));
     if (selected.length === 0) {
       return send(res, 400, consentHTML(pending, new Set(), 'Select at least one permission.'));
     }
-    if (!limiter.take(req.ip ?? 'unknown')) {
+    if (!(await limiter.take(req.ip ?? 'unknown'))) {
       return send(res, 429, consentHTML(pending, new Set(selected), 'Too many attempts. Wait a minute and try again.'));
     }
-    const userId = store.consumePairingCode(String(body.pairing_code ?? ''));
+    const userId = await store.consumePairingCode(String(body.pairing_code ?? ''));
     if (!userId) {
-      const attempts = provider.recordFailedAttempt(pending.id);
+      const attempts = await provider.recordFailedAttempt(pending.id);
       if (attempts >= MAX_CONSENT_ATTEMPTS) return expired(res);
       return send(res, 400, consentHTML(pending, new Set(selected), 'That code is not valid or has expired.'));
     }
-    const redirect = provider.approve(pending, userId, selected);
-    store.audit({ userId, channel: 'system', clientName: pending.clientName, toolName: 'connect', outcome: 'approved', detail: selected.join(' ') });
+    let redirect: string;
+    try {
+      redirect = await provider.approve(pending, userId, selected);
+    } catch (error) {
+      if (error instanceof InvalidGrantError) return expired(res);
+      throw error;
+    }
+    await store.audit({ userId, channel: 'system', clientName: pending.clientName, toolName: 'connect', outcome: 'approved', detail: selected.join(' ') });
     return res.redirect(302, redirect);
   });
 

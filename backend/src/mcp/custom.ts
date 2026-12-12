@@ -209,7 +209,7 @@ export function entryDate(value: unknown, timeZone: string): Date | null {
 
 export interface CustomWriteContext {
   target: MirrorRecord | null;
-  moduleRecord: (id: string) => MirrorRecord | null;
+  moduleRecord: (id: string) => Promise<MirrorRecord | null>;
   now: Date;
   timeZone: string;
 }
@@ -219,7 +219,7 @@ export interface CustomWriteContext {
  * (module changes wait for the user, so the mirror keeps the current definition).
  * Returns undefined for tools that are not custom-module writes.
  */
-export function checkCustomWrite(toolName: string, args: Args, ctx: CustomWriteContext): Payload | null | undefined {
+export async function checkCustomWrite(toolName: string, args: Args, ctx: CustomWriteContext): Promise<Payload | null | undefined> {
   switch (toolName) {
     case 'create_custom_module':
       checkDefinition(definitionFromArgs(args));
@@ -229,7 +229,7 @@ export function checkCustomWrite(toolName: string, args: Args, ctx: CustomWriteC
       return null;
     case 'add_custom_entry': {
       const moduleId = String(args.moduleId ?? '');
-      const module = ctx.moduleRecord(moduleId);
+      const module = await ctx.moduleRecord(moduleId);
       if (!module) throw new ToolInputError(`No custom module with id ${moduleId} is shared with Claude.`);
       const note = typeof args.note === 'string' ? args.note.trim() : '';
       const values = normalizeEntryValues(module.payload, (args.values ?? {}) as Payload, null, note);
@@ -239,7 +239,7 @@ export function checkCustomWrite(toolName: string, args: Args, ctx: CustomWriteC
     case 'update_custom_entry': {
       const entry = ctx.target!;
       const moduleId = String(entry.payload.moduleId ?? '');
-      const module = ctx.moduleRecord(moduleId);
+      const module = await ctx.moduleRecord(moduleId);
       if (!module) throw new ToolInputError(`The module of entry ${entry.id} is not shared with Claude.`);
       const keys = ['values', 'date', 'note'];
       if (!keys.some((k) => args[k] !== undefined)) throw new ToolInputError('The change is empty.');

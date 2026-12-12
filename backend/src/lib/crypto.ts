@@ -62,3 +62,17 @@ export function pairingCode(): string {
 export function normalizePairingCode(input: string): string {
   return input.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
+
+/**
+ * Account key of a personal server's owner: 25 characters (125 bits) in groups of five,
+ * e.g. `K7M2Q-9X4TP-…`. Signs the owner in on a new device or after signing out.
+ */
+export function accountKey(): string {
+  const bytes = randomBytes(25);
+  const characters = Array.from(bytes, (b) => PAIRING_ALPHABET[b % PAIRING_ALPHABET.length]).join('');
+  return characters.match(/.{5}/g)!.join('-');
+}
+
+export function normalizeAccountKey(input: string): string {
+  return normalizePairingCode(input);
+}

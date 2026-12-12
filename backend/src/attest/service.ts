@@ -48,22 +48,20 @@ export class AppAttestService {
     return this.config?.mode ?? 'off';
   }
 
-  issueChallenge(): { challenge: string; expiresAt: number } {
+  async issueChallenge(): Promise<{ challenge: string; expiresAt: number }> {
     const now = this.now();
-    this.db.prepare('DELETE FROM attest_challenges WHERE expires_at <= ?').run(now);
+    await this.db.run('DELETE FROM attest_challenges WHERE expires_at <= ?', [now]);
     const challenge = randomBytes(32).toString('base64url');
     const expiresAt = now + CHALLENGE_TTL_MS;
-    this.db.prepare('INSERT INTO attest_challenges (challenge_hash, expires_at) VALUES (?, ?)').run(hash(challenge), expiresAt);
+    await this.db.run('INSERT INTO attest_challenges (challenge_hash, expires_at) VALUES (?, ?)', [hash(challenge), expiresAt]);
     return { challenge, expiresAt };
   }
 
   /** Verifies the attestation and stores the key for `userId`. Each challenge works once. */
-  registerKey(userId: string, body: AttestationBody): string {
+  async registerKey(userId: string, body: AttestationBody): Promise<string> {
     if (!this.config || !this.root) throw new AppAttestError('App Attest is off');
-    const consumed = this.db
-      .prepare('DELETE FROM attest_challenges WHERE challenge_hash = ? AND expires_at > ?')
-      .run(hash(body.challenge), this.now());
-    if (Number(consumed.changes) !== 1) throw new AppAttestError('Unknown or expired challenge');
+    const consumed = await this.db.run('DELETE FROM attest_challenges WHERE challenge_hash = ? AND expires_at > ?', [hash(body.challenge), this.now()]);
+    if (consumed !== 1) throw new AppAttestError('Unknown or expired challenge');
     const key = verifyAttestation(
       {
         attestationObject: Buffer.from(body.attestationObject, 'base64'),
@@ -73,15 +71,15 @@ export class AppAttestService {
       { appId: this.config.appId, allowDevelopment: this.config.allowDevelopment, root: this.root, now: this.now() },
     );
     const keyId = Buffer.from(body.keyId, 'base64').toString('base64');
-    const existing = this.db.prepare('SELECT user_id FROM attest_keys WHERE key_id = ?').get(keyId) as { user_id: string } | undefined;
-    if (existing) throw new AppAttestError('This key is already registered');
-    this.db
-      .prepare('INSERT INTO attest_keys (key_id, user_id, public_key, counter, environment, created_at) VALUES (?, ?, ?, 0, ?, ?)')
-      .run(keyId, userId, key.publicKeyPem, key.environment, this.now());
+    const inserted = await this.db.run(
+      'INSERT INTO attest_keys (key_id, user_id, public_key, counter, environment, created_at) VALUES (?, ?, ?, 0, ?, ?) ON CONFLICT (key_id) DO NOTHING',
+      [keyId, userId, key.publicKeyPem, key.environment, this.now()],
+    );
+    if (inserted !== 1) throw new AppAttestError('This key is already registered');
     return keyId;
   }
 
-  removeKey(keyId: string): void {
-    this.db.prepare('DELETE FROM attest_keys WHERE key_id = ?').run(keyId);
+  async removeKey(keyId: string): Promise<void> {
+    await this.db.run('DELETE FROM attest_keys WHERE key_id = ?', [keyId]);
   }
 }

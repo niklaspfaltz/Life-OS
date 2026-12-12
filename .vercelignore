@@ -1,0 +1,9 @@
+# Deployments need only the backend and the shared tool catalog.
+/ios
+/design
+/docs
+/scripts
+/.github
+**/node_modules
+**/data
+**/.env

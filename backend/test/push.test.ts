@@ -43,7 +43,7 @@ describe('push for Claude requests', () => {
     const status = await json(`${server.url}/v1/bridge/status`, { token });
     expect(status.body).toMatchObject({ pushEnabled: false, pushRegistered: true });
     // The token is sealed at rest.
-    const stored = server.store.db.prepare('SELECT token_sealed FROM push_tokens').get() as { token_sealed: string };
+    const stored = (await server.store.db.one<{ token_sealed: string }>('SELECT token_sealed FROM push_tokens'))!;
     expect(stored.token_sealed).not.toContain(DEVICE_TOKEN);
     const other = await devLogin(server, 'device-0000002');
     expect((await json(`${server.url}/v1/bridge/status`, { token: other })).body.pushRegistered).toBe(false);
@@ -56,10 +56,8 @@ describe('push for Claude requests', () => {
     server = await startServer({ apns: APNS, pushTransport: transport, pushDebounceMs: 20 });
     const token = await devLogin(server);
     await json(`${server.url}/v1/bridge/push-token`, { method: 'PUT', token, body: JSON.stringify({ token: DEVICE_TOKEN, environment: 'development' }) });
-    const userId = server.store.sessionUser(token)!;
-    enqueue(server, userId);
-    enqueue(server, userId);
-    enqueue(server, userId);
+    const userId = (await server.store.sessionUser(token))!;
+    await Promise.all([enqueue(server, userId), enqueue(server, userId), enqueue(server, userId)]);
     await new Promise((resolve) => setTimeout(resolve, 80));
     expect(transport.requests).toHaveLength(1);
     const request = transport.requests[0]!;
@@ -78,7 +76,7 @@ describe('push for Claude requests', () => {
     server = await startServer({ apns: APNS, pushTransport: transport });
     const token = await devLogin(server);
     await json(`${server.url}/v1/bridge/push-token`, { method: 'PUT', token, body: JSON.stringify({ token: DEVICE_TOKEN, environment: 'production' }) });
-    const userId = server.store.sessionUser(token)!;
+    const userId = (await server.store.sessionUser(token))!;
     expect(await server.push.flush(userId)).toBe('sent');
     expect(await server.push.flush(userId)).toBe('sent');
     expect(transport.requests[0]!.origin).toBe('https://api.push.apple.com');
@@ -87,7 +85,7 @@ describe('push for Claude requests', () => {
     transport.responses.push({ status: 410, reason: 'Unregistered' });
     expect(await server.push.flush(userId)).toBe('token_removed');
     expect(transport.requests[2]!.headers.authorization).not.toBe(transport.requests[0]!.headers.authorization);
-    expect(server.push.hasToken(userId)).toBe(false);
+    expect(await server.push.hasToken(userId)).toBe(false);
     expect(await server.push.flush(userId)).toBe('no_token');
   });
 
@@ -96,8 +94,8 @@ describe('push for Claude requests', () => {
     server = await startServer({ pushTransport: transport, pushDebounceMs: 5 });
     const token = await devLogin(server);
     await json(`${server.url}/v1/bridge/push-token`, { method: 'PUT', token, body: JSON.stringify({ token: DEVICE_TOKEN, environment: 'production' }) });
-    const userId = server.store.sessionUser(token)!;
-    enqueue(server, userId);
+    const userId = (await server.store.sessionUser(token))!;
+    await enqueue(server, userId);
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(await server.push.flush(userId)).toBe('disabled');
     expect(transport.requests).toHaveLength(0);
@@ -108,7 +106,7 @@ describe('push for Claude requests', () => {
     const token = await devLogin(server);
     await json(`${server.url}/v1/bridge/push-token`, { method: 'PUT', token, body: JSON.stringify({ token: DEVICE_TOKEN, environment: 'production' }) });
     expect((await json(`${server.url}/v1/account`, { method: 'DELETE', token })).status).toBe(204);
-    expect(server.store.db.prepare('SELECT COUNT(*) AS n FROM push_tokens').get()).toEqual({ n: 0 });
+    expect(await server.store.db.one('SELECT COUNT(*) AS n FROM push_tokens')).toEqual({ n: 0 });
   });
 });
 

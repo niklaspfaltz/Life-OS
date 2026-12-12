@@ -65,21 +65,20 @@ export class PushNotifier {
     return this.config !== null;
   }
 
-  registerToken(userId: string, token: string, environment: PushEnvironment): void {
-    this.db
-      .prepare(
-        `INSERT INTO push_tokens (user_id, token_sealed, environment, updated_at) VALUES (?, ?, ?, ?)
-         ON CONFLICT(user_id) DO UPDATE SET token_sealed = excluded.token_sealed, environment = excluded.environment, updated_at = excluded.updated_at`,
-      )
-      .run(userId, this.sealer.seal(token, this.aad(userId)), environment, this.now());
+  async registerToken(userId: string, token: string, environment: PushEnvironment): Promise<void> {
+    await this.db.run(
+      `INSERT INTO push_tokens (user_id, token_sealed, environment, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (user_id) DO UPDATE SET token_sealed = excluded.token_sealed, environment = excluded.environment, updated_at = excluded.updated_at`,
+      [userId, this.sealer.seal(token, this.aad(userId)), environment, this.now()],
+    );
   }
 
-  removeToken(userId: string): void {
-    this.db.prepare('DELETE FROM push_tokens WHERE user_id = ?').run(userId);
+  async removeToken(userId: string): Promise<void> {
+    await this.db.run('DELETE FROM push_tokens WHERE user_id = ?', [userId]);
   }
 
-  hasToken(userId: string): boolean {
-    return this.db.prepare('SELECT 1 FROM push_tokens WHERE user_id = ?').get(userId) !== undefined;
+  async hasToken(userId: string): Promise<boolean> {
+    return (await this.db.one('SELECT 1 AS present FROM push_tokens WHERE user_id = ?', [userId])) !== undefined;
   }
 
   /** A command was queued: push once after a short pause, so a burst of tool calls wakes the device once. */
@@ -101,9 +100,10 @@ export class PushNotifier {
       this.timers.delete(userId);
     }
     if (!this.config) return 'disabled';
-    const row = this.db.prepare('SELECT token_sealed, environment FROM push_tokens WHERE user_id = ?').get(userId) as
-      | { token_sealed: string; environment: PushEnvironment }
-      | undefined;
+    const row = await this.db.one<{ token_sealed: string; environment: PushEnvironment }>(
+      'SELECT token_sealed, environment FROM push_tokens WHERE user_id = ?',
+      [userId],
+    );
     if (!row) return 'no_token';
     const deviceToken = this.sealer.open(row.token_sealed, this.aad(userId));
     let response: PushResponse;
@@ -130,7 +130,7 @@ export class PushNotifier {
     if (response.status === 200) return 'sent';
     // The device token is no longer valid (app removed, or token for the other environment).
     if (response.status === 410 || (response.status === 400 && (response.reason === 'BadDeviceToken' || response.reason === 'DeviceTokenNotForTopic'))) {
-      this.removeToken(userId);
+      await this.removeToken(userId);
       return 'token_removed';
     }
     if (response.status === 403 && (response.reason === 'ExpiredProviderToken' || response.reason === 'InvalidProviderToken')) {

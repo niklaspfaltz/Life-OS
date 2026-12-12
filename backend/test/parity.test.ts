@@ -9,8 +9,8 @@ describe('read-tool parity fixture', () => {
   const raw = read('../../shared/fixtures/read-parity.json');
   const fixture = JSON.parse(raw) as ParityFixture;
 
-  it('matches the stored expectations (regenerate with scripts/read-parity.mjs after intended changes)', () => {
-    const actual = runParityFixture(fixture);
+  it('matches the stored expectations (regenerate with scripts/read-parity.mjs after intended changes)', async () => {
+    const actual = await runParityFixture(fixture);
     fixture.calls.forEach((call, i) => expect({ tool: call.tool, result: actual[i] }).toEqual({ tool: call.tool, result: call.expected }));
   });
 

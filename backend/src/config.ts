@@ -13,17 +13,33 @@ const base64Key = z
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(8787),
-  /** Public origin of this server, e.g. https://api.example.com (used for OAuth issuer and MCP resource). */
-  PUBLIC_BASE_URL: z.url(),
-  DATABASE_PATH: z.string().min(1).default('./data/standard.sqlite'),
+  /**
+   * Public origin of this server, e.g. https://api.example.com (used for OAuth issuer and MCP
+   * resource). On Vercel it defaults to the project's production domain.
+   */
+  PUBLIC_BASE_URL: z.url().optional(),
+  /** Postgres server, e.g. Neon's pooled connection string. Without it the server uses DATABASE_PATH. */
+  DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, 'must be a postgres:// URL').optional(),
+  /** Directory of the embedded Postgres database (PGlite) when DATABASE_URL is not set. */
+  DATABASE_PATH: z.string().min(1).default('./data/pglite'),
   /** Encrypts mirrored records, queued commands and push tokens at rest (AES-256-GCM). */
   DATA_ENCRYPTION_KEY: base64Key,
   /** Audience of Sign in with Apple identity tokens (the app's bundle identifier). */
   APPLE_BUNDLE_ID: z.string().min(1).optional(),
+  /**
+   * Personal server: the first device claims it and signs in with an account key, no Apple
+   * account needed. Defaults to on when APPLE_BUNDLE_ID is not set.
+   */
+  OWNER_SIGN_IN: z.enum(['0', '1']).optional(),
   /** Development only: allows POST /v1/auth/dev without Apple. Refused when NODE_ENV=production. */
   DEV_AUTH: z.enum(['0', '1']).default('0'),
-  /** Number of reverse proxies in front of the server (Express "trust proxy"). */
-  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  /** Number of reverse proxies in front of the server (Express "trust proxy"); 1 on Vercel. */
+  TRUST_PROXY: z.coerce.number().int().min(0).optional(),
+  /** Secret of the scheduled housekeeping call (GET /internal/prune); Vercel Cron sends it. */
+  CRON_SECRET: z.string().min(16).optional(),
+  /** Set by Vercel. */
+  VERCEL: z.string().optional(),
+  VERCEL_PROJECT_PRODUCTION_URL: z.string().min(1).optional(),
   TOOL_CATALOG_PATH: z.string().min(1).optional(),
   /** APNs auth key (Apple Developer → Keys, with Apple Push Notifications service). All three or none. */
   APNS_KEY_ID: z.string().min(1).optional(),
@@ -42,32 +58,42 @@ const schema = z.object({
   APP_ATTEST_ROOT_CA: z.string().min(1).optional(),
 });
 
-export type Config = z.infer<typeof schema> & {
+export type Config = Omit<z.infer<typeof schema>, 'TRUST_PROXY'> & {
+  TRUST_PROXY: number;
   publicBaseUrl: URL;
   mcpUrl: URL;
   devAuth: boolean;
+  ownerSignIn: boolean;
   apns: ApnsConfig | null;
   appAttest: AppAttestConfig | null;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = schema.safeParse(env);
+  // An empty value (`APPLE_BUNDLE_ID=` in a copied .env.example) counts as not set.
+  const parsed = schema.safeParse(Object.fromEntries(Object.entries(env).filter(([, value]) => value !== '')));
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('\n  ');
     throw new Error(`Invalid configuration:\n  ${issues}`);
   }
   const config = parsed.data;
-  const publicBaseUrl = new URL(config.PUBLIC_BASE_URL);
+  const base = config.PUBLIC_BASE_URL ?? (config.VERCEL_PROJECT_PRODUCTION_URL ? `https://${config.VERCEL_PROJECT_PRODUCTION_URL}` : undefined);
+  if (!base) throw new Error('Invalid configuration:\n  PUBLIC_BASE_URL: required (the public origin of this server)');
+  const publicBaseUrl = new URL(base);
+  const ownerSignIn = config.OWNER_SIGN_IN ? config.OWNER_SIGN_IN === '1' : !config.APPLE_BUNDLE_ID;
   if (config.NODE_ENV === 'production') {
     if (config.DEV_AUTH === '1') throw new Error('DEV_AUTH must not be enabled in production.');
     if (publicBaseUrl.protocol !== 'https:') throw new Error('PUBLIC_BASE_URL must use https in production.');
-    if (!config.APPLE_BUNDLE_ID) throw new Error('APPLE_BUNDLE_ID is required in production.');
+    if (!config.APPLE_BUNDLE_ID && !ownerSignIn) throw new Error('Turn on a way to sign in: APPLE_BUNDLE_ID (Sign in with Apple) or OWNER_SIGN_IN=1.');
   }
+  // Owner sign-in has no attestation step, so it cannot keep a "required" promise.
+  if (ownerSignIn && config.APP_ATTEST === 'required') throw new Error('APP_ATTEST=required cannot be combined with OWNER_SIGN_IN.');
   return {
     ...config,
+    TRUST_PROXY: config.TRUST_PROXY ?? (config.VERCEL ? 1 : 0),
     publicBaseUrl,
     mcpUrl: new URL('/mcp', publicBaseUrl),
     devAuth: config.DEV_AUTH === '1',
+    ownerSignIn,
     apns: apnsConfig(config),
     appAttest: appAttestConfig(config),
   };

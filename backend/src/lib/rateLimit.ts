@@ -1,31 +1,32 @@
+import type { DB } from '../db.js';
+
 /**
- * In-process token bucket keyed by client (IP or user). Sufficient for a single instance;
- * a multi-instance deployment needs a shared store (documented in SECURITY.md).
+ * Token bucket per key (an IP address or a user), kept in the database so every server
+ * instance (serverless functions included) counts against the same bucket.
  */
 export class RateLimiter {
-  private readonly buckets = new Map<string, { tokens: number; updated: number }>();
-
   constructor(
+    private readonly db: DB,
+    /** Namespace of the keys, e.g. "consent". */
+    private readonly name: string,
     private readonly options: { capacity: number; refillPerMinute: number },
     private readonly now: () => number = Date.now,
   ) {}
 
-  take(key: string, cost = 1): boolean {
-    const now = this.now();
-    const bucket = this.buckets.get(key) ?? { tokens: this.options.capacity, updated: now };
-    const refill = ((now - bucket.updated) / 60_000) * this.options.refillPerMinute;
-    bucket.tokens = Math.min(this.options.capacity, bucket.tokens + refill);
-    bucket.updated = now;
-    const allowed = bucket.tokens >= cost;
-    if (allowed) bucket.tokens -= cost;
-    this.buckets.set(key, bucket);
-    if (this.buckets.size > 50_000) this.evict(now);
-    return allowed;
-  }
-
-  private evict(now: number): void {
-    for (const [key, bucket] of this.buckets) {
-      if (now - bucket.updated > 10 * 60_000) this.buckets.delete(key);
-    }
+  async take(key: string, cost = 1): Promise<boolean> {
+    const { capacity, refillPerMinute } = this.options;
+    // SET expressions read the bucket as it was before this statement, so `allowed`
+    // reports whether the refilled bucket held enough tokens.
+    const row = await this.db.one<{ allowed: boolean }>(
+      `INSERT INTO rate_limits AS r (key, tokens, updated_at, allowed) VALUES ($1, $2::float8 - $5::float8, $3::bigint, TRUE)
+       ON CONFLICT (key) DO UPDATE SET
+         allowed = LEAST($2::float8, r.tokens + GREATEST(0, $3::bigint - r.updated_at) * $4::float8) >= $5::float8,
+         tokens = LEAST($2::float8, r.tokens + GREATEST(0, $3::bigint - r.updated_at) * $4::float8)
+           - CASE WHEN LEAST($2::float8, r.tokens + GREATEST(0, $3::bigint - r.updated_at) * $4::float8) >= $5::float8 THEN $5::float8 ELSE 0 END,
+         updated_at = GREATEST(r.updated_at, $3::bigint)
+       RETURNING allowed`,
+      [`${this.name}:${key}`, capacity, this.now(), refillPerMinute / 60_000, cost],
+    );
+    return row?.allowed === true;
   }
 }

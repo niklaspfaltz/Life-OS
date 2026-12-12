@@ -33,7 +33,7 @@ export interface ToolOutcome {
 
 const fail = (message: string): ToolOutcome => ({ isError: true, result: { error: message } });
 
-export function executeExternalTool(ctx: ExternalCallContext, toolName: string, rawArgs: unknown): ToolOutcome {
+export async function executeExternalTool(ctx: ExternalCallContext, toolName: string, rawArgs: unknown): Promise<ToolOutcome> {
   const now = ctx.now ?? new Date();
   const args = (typeof rawArgs === 'object' && rawArgs !== null && !Array.isArray(rawArgs) ? rawArgs : {}) as Record<string, unknown>;
   const audit = (outcome: string, module: string | null, detail?: string) =>
@@ -41,17 +41,16 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
 
   const tool = toolNamed(ctx.catalog, toolName);
   if (!tool) {
-    audit('denied', null, 'unknown tool');
+    await audit('denied', null, 'unknown tool');
     return fail(`Unknown tool ${toolName}.`);
   }
   const module = moduleFor(ctx.catalog, tool, args);
   if (module && !scopesAllow(ctx.scopes, module, tool.access)) {
-    audit('denied', module, 'scope');
+    await audit('denied', module, 'scope');
     return fail(`This connection was not granted ${tool.access === 'read' ? 'read' : 'write'} access to ${MODULE_TITLES[module]}. Reconnect and approve it in STANDARD if you need it.`);
   }
 
-  const permissions = ctx.store.getPermissions(ctx.userId);
-  const timeZone = ctx.store.getTimeZone(ctx.userId);
+  const [permissions, timeZone] = await Promise.all([ctx.store.getPermissions(ctx.userId), ctx.store.getTimeZone(ctx.userId)]);
 
   // Resolve the target of updates and deletions so missing items fail early and external
   // (Apple Calendar) events are recognised.
@@ -60,17 +59,17 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
   if (writeTarget?.mode === 'update' && toolName !== 'update_daily_plan') {
     const id = typeof args.id === 'string' ? args.id : '';
     const kinds: EntityKind[] = writeTarget.kind === 'event' ? ['event', 'external_event'] : [writeTarget.kind];
-    target = kinds.map((k) => ctx.mirror.get(ctx.userId, k, id)).find((r) => r !== null) ?? null;
+    target = await firstRecord(ctx, kinds, id);
   } else if (tool.access === 'delete') {
     const kinds = DELETION_KINDS[String(args.entityType)] ?? [];
     const id = typeof args.id === 'string' ? args.id : '';
-    target = kinds.map((k) => ctx.mirror.get(ctx.userId, k, id)).find((r) => r !== null) ?? null;
+    target = await firstRecord(ctx, kinds, id);
   }
   const targetIsExternal = target?.kind === 'external_event' || target?.payload.source === 'apple';
 
   const decision = authorize(ctx.catalog, toolName, args, permissions, targetIsExternal);
   if (decision.kind === 'denied') {
-    audit('denied', module, decision.reason);
+    await audit('denied', module, decision.reason);
     return fail(decision.reason);
   }
 
@@ -83,14 +82,14 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
         get: (kind, id) => ctx.mirror.get(ctx.userId, kind, id),
         timeZone, now,
       };
-      const result = handler(readContext, args) as Record<string, unknown>;
-      audit('read', decision.module);
+      const result = (await handler(readContext, args)) as Record<string, unknown>;
+      await audit('read', decision.module);
       return { isError: false, result };
     }
 
     if ((writeTarget?.mode === 'update' && toolName !== 'update_daily_plan') || tool.access === 'delete') {
       if (!target) {
-        audit('rejected', decision.module, 'not found');
+        await audit('rejected', decision.module, 'not found');
         return fail(`No ${String(args.entityType ?? writeTarget?.kind ?? 'item').replace('_', ' ')} with id ${String(args.id)} is shared with Claude.`);
       }
     }
@@ -99,13 +98,13 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
       if (!milestones.some((m) => m.id === args.completeMilestoneId)) return fail(`No milestone with id ${args.completeMilestoneId} in this goal.`);
     }
     checkSemantics(toolName, args);
-    const customPayload = checkCustomWrite(toolName, args, {
+    const customPayload = await checkCustomWrite(toolName, args, {
       target, now, timeZone, moduleRecord: (id) => ctx.mirror.get(ctx.userId, 'custom_module', id),
     });
 
     const assignedEntityID = writeTarget?.mode === 'create' ? randomUUID() : null;
     const awaitingUser = decision.kind !== 'execute';
-    const command = ctx.mirror.enqueue(ctx.userId, {
+    const command = await ctx.mirror.enqueue(ctx.userId, {
       toolName,
       module: decision.module,
       access: tool.access,
@@ -121,7 +120,7 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
       const payload = customPayload !== undefined ? customPayload : optimisticPayload(toolName, args, target, now, timeZone);
       if (payload) {
         mirrored = true;
-        ctx.mirror.put(ctx.userId, {
+        await ctx.mirror.put(ctx.userId, {
           module: decision.module,
           kind: target?.kind ?? writeTarget.kind,
           id: assignedEntityID ?? target!.id,
@@ -132,7 +131,7 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
     }
 
     if (decision.kind === 'pendingDeletion') {
-      audit('deletion_requested', decision.module);
+      await audit('deletion_requested', decision.module);
       return {
         isError: false,
         result: {
@@ -142,7 +141,7 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
       };
     }
     if (decision.kind === 'requireConfirmation') {
-      audit('awaiting_confirmation', decision.module);
+      await audit('awaiting_confirmation', decision.module);
       return {
         isError: false,
         result: {
@@ -151,7 +150,7 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
         },
       };
     }
-    audit('queued', decision.module);
+    await audit('queued', decision.module);
     return {
       isError: false,
       result: {
@@ -164,9 +163,18 @@ export function executeExternalTool(ctx: ExternalCallContext, toolName: string, 
     };
   } catch (error) {
     if (error instanceof ToolInputError) {
-      audit('rejected', decision.module, 'invalid input');
+      await audit('rejected', decision.module, 'invalid input');
       return fail(error.message);
     }
     throw error;
   }
+}
+
+/** The first of `kinds` that has a mirrored record with this id. */
+async function firstRecord(ctx: ExternalCallContext, kinds: EntityKind[], id: string): Promise<MirrorRecord | null> {
+  for (const kind of kinds) {
+    const record = await ctx.mirror.get(ctx.userId, kind, id);
+    if (record) return record;
+  }
+  return null;
 }

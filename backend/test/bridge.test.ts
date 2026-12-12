@@ -76,7 +76,7 @@ describe('bridge', () => {
   it('encrypts mirrored content at rest', async () => {
     await setPermissions(server, device, permissions());
     await upload({ timeZoneIdentifier: 'UTC', upserts: [record('tasks', 'task', 'T1', { title: 'Call the notary about the inheritance' })] });
-    const rows = server.store.db.prepare('SELECT payload_sealed FROM mirror_records').all() as Array<{ payload_sealed: string }>;
+    const rows = await server.store.db.all<{ payload_sealed: string }>('SELECT payload_sealed FROM mirror_records');
     expect(rows).toHaveLength(1);
     expect(rows[0]!.payload_sealed).not.toContain('notary');
   });

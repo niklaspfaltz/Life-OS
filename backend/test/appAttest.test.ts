@@ -136,9 +136,9 @@ describe('App Attest in the app API', () => {
   }
 
   /** The fixture was attested over a fixed challenge; register it as if the server had issued it. */
-  function seedChallenge(s: TestServer, attested: Attested) {
+  async function seedChallenge(s: TestServer, attested: Attested) {
     const hash = createHash('sha256').update(attested.challenge).digest('hex');
-    s.db.prepare('INSERT INTO attest_challenges (challenge_hash, expires_at) VALUES (?, ?)').run(hash, s.clock.now + 60_000);
+    await s.db.run('INSERT INTO attest_challenges (challenge_hash, expires_at) VALUES (?, ?)', [hash, s.clock.now + 60_000]);
   }
 
   const identityToken = 'identity-token-of-test-user-0001';
@@ -175,19 +175,19 @@ describe('App Attest in the app API', () => {
     // A challenge the server never issued is refused.
     expect((await signIn(s, fixture.development)).status).toBe(403);
 
-    seedChallenge(s, fixture.development);
+    await seedChallenge(s, fixture.development);
     const login = await signIn(s, fixture.development);
     expect(login.status).toBe(200);
     expect(login.body.attested).toBe(true);
     const token = login.body.token as string;
-    expect(s.store.session(token)?.attestKeyId).toBe(fixture.development.keyId);
+    expect((await s.store.session(token))?.attestKeyId).toBe(fixture.development.keyId);
 
     // The challenge is spent.
     expect((await signIn(s, fixture.development)).status).toBe(403);
 
     expect((await json(`${s.url}/v1/bridge/permissions`, { token })).status).toBe(200);
     expect((await json(`${s.url}/v1/auth/logout`, { method: 'POST', token })).status).toBe(204);
-    expect(s.db.prepare('SELECT COUNT(*) AS n FROM attest_keys').get()).toEqual({ n: 0 });
+    expect(await s.db.one('SELECT COUNT(*) AS n FROM attest_keys')).toEqual({ n: 0 });
   });
 
   it('accepts unattested sign-ins in optional mode and ignores invalid attestations', async () => {
@@ -198,16 +198,16 @@ describe('App Attest in the app API', () => {
     expect(invalid.status).toBe(200);
     expect(invalid.body.attested).toBe(false);
 
-    seedChallenge(s, fixture.production);
+    await seedChallenge(s, fixture.production);
     const attested = await signIn(s, fixture.production);
     expect(attested.body.attested).toBe(true);
   });
 
   it('deletes keys with the account', async () => {
     const s = await start('required');
-    seedChallenge(s, fixture.development);
+    await seedChallenge(s, fixture.development);
     const login = await signIn(s, fixture.development);
     expect((await json(`${s.url}/v1/account`, { method: 'DELETE', token: login.body.token })).status).toBe(204);
-    expect(s.db.prepare('SELECT COUNT(*) AS n FROM attest_keys').get()).toEqual({ n: 0 });
+    expect(await s.db.one('SELECT COUNT(*) AS n FROM attest_keys')).toEqual({ n: 0 });
   });
 });

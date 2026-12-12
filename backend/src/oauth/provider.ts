@@ -9,7 +9,7 @@ import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import type {
   OAuthClientInformationFull, OAuthTokenRevocationRequest, OAuthTokens,
 } from '@modelcontextprotocol/sdk/shared/auth.js';
-import { transaction, type DB } from '../db.js';
+import type { DB, Queryable } from '../db.js';
 import { hashToken, randomToken, type Sealer } from '../lib/crypto.js';
 import { normalizeScopes, SUPPORTED_SCOPES } from '../lib/scopes.js';
 
@@ -37,6 +37,9 @@ export interface PendingAuthorization {
   failedAttempts: number;
 }
 
+/** Outcome of redeeming a code or refresh token: new tokens, or a replay of a spent one. */
+type Redemption = { kind: 'issued'; tokens: OAuthTokens } | { kind: 'spent'; grantId: string };
+
 export interface GrantSummary {
   id: string;
   clientId: string;
@@ -63,12 +66,14 @@ export function isAllowedRedirectUri(uri: string): boolean {
 class ClientsStore implements OAuthRegisteredClientsStore {
   constructor(private readonly db: DB, private readonly sealer: Sealer, private readonly now: () => number) {}
 
-  getClient(clientId: string): OAuthClientInformationFull | undefined {
-    const row = this.db.prepare('SELECT info_json FROM oauth_clients WHERE client_id = ?').get(clientId) as { info_json: string } | undefined;
+  async getClient(clientId: string): Promise<OAuthClientInformationFull | undefined> {
+    const row = await this.db.one<{ info_json: string }>('SELECT info_json FROM oauth_clients WHERE client_id = ?', [clientId]);
     return row ? this.sealer.openJSON<OAuthClientInformationFull>(row.info_json, `client:${clientId}`) : undefined;
   }
 
-  registerClient(client: Omit<OAuthClientInformationFull, 'client_id' | 'client_id_issued_at'> & Partial<OAuthClientInformationFull>): OAuthClientInformationFull {
+  async registerClient(
+    client: Omit<OAuthClientInformationFull, 'client_id' | 'client_id_issued_at'> & Partial<OAuthClientInformationFull>,
+  ): Promise<OAuthClientInformationFull> {
     if (!client.redirect_uris?.length || !client.redirect_uris.every((u) => isAllowedRedirectUri(String(u)))) {
       throw new InvalidClientMetadataError('redirect_uris must use https (or http on localhost).');
     }
@@ -78,9 +83,9 @@ class ClientsStore implements OAuthRegisteredClientsStore {
       client_id_issued_at: client.client_id_issued_at ?? Math.floor(this.now() / 1000),
       client_name: (client.client_name ?? 'Claude client').slice(0, 100),
     } as OAuthClientInformationFull;
-    this.db
-      .prepare('INSERT INTO oauth_clients (client_id, info_json, created_at) VALUES (?, ?, ?)')
-      .run(info.client_id, this.sealer.sealJSON(info, `client:${info.client_id}`), this.now());
+    await this.db.run('INSERT INTO oauth_clients (client_id, info_json, created_at) VALUES (?, ?, ?)', [
+      info.client_id, this.sealer.sealJSON(info, `client:${info.client_id}`), this.now(),
+    ]);
     return info;
   }
 }
@@ -125,30 +130,33 @@ export class StandardOAuthProvider implements OAuthServerProvider {
       scopes: requested,
       codeChallenge: params.codeChallenge,
     };
-    this.db
-      .prepare('INSERT INTO oauth_pending (id, client_id, params_json, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
-      .run(id, client.client_id, JSON.stringify(pending), this.now(), this.now() + PENDING_TTL_MS);
+    await this.db.run('INSERT INTO oauth_pending (id, client_id, params_json, created_at, expires_at) VALUES (?, ?, ?, ?, ?)', [
+      id, client.client_id, JSON.stringify(pending), this.now(), this.now() + PENDING_TTL_MS,
+    ]);
     res.redirect(302, `${this.consentPath}?request=${encodeURIComponent(id)}`);
   }
 
-  getPending(id: string): PendingAuthorization | null {
-    const row = this.db
-      .prepare('SELECT client_id, params_json, expires_at, failed_attempts FROM oauth_pending WHERE id = ?')
-      .get(id) as { client_id: string; params_json: string; expires_at: number; failed_attempts: number } | undefined;
+  async getPending(id: string): Promise<PendingAuthorization | null> {
+    const row = await this.db.one<{ client_id: string; params_json: string; expires_at: number; failed_attempts: number }>(
+      'SELECT client_id, params_json, expires_at, failed_attempts FROM oauth_pending WHERE id = ?',
+      [id],
+    );
     if (!row || row.expires_at <= this.now() || row.failed_attempts >= MAX_CONSENT_ATTEMPTS) return null;
     const params = JSON.parse(row.params_json) as Omit<PendingAuthorization, 'id' | 'clientId' | 'failedAttempts'>;
     return { id, clientId: row.client_id, failedAttempts: row.failed_attempts, ...params };
   }
 
-  recordFailedAttempt(id: string): number {
-    this.db.prepare('UPDATE oauth_pending SET failed_attempts = failed_attempts + 1 WHERE id = ?').run(id);
-    const row = this.db.prepare('SELECT failed_attempts FROM oauth_pending WHERE id = ?').get(id) as { failed_attempts: number } | undefined;
+  async recordFailedAttempt(id: string): Promise<number> {
+    const row = await this.db.one<{ failed_attempts: number }>(
+      'UPDATE oauth_pending SET failed_attempts = failed_attempts + 1 WHERE id = ? RETURNING failed_attempts',
+      [id],
+    );
     return row?.failed_attempts ?? MAX_CONSENT_ATTEMPTS;
   }
 
   /** Denial: forget the request and return the redirect carrying `access_denied`. */
-  deny(pending: PendingAuthorization): string {
-    this.db.prepare('DELETE FROM oauth_pending WHERE id = ?').run(pending.id);
+  async deny(pending: PendingAuthorization): Promise<string> {
+    await this.db.run('DELETE FROM oauth_pending WHERE id = ?', [pending.id]);
     const url = new URL(pending.redirectUri);
     url.searchParams.set('error', 'access_denied');
     url.searchParams.set('error_description', 'The user declined the connection.');
@@ -157,21 +165,22 @@ export class StandardOAuthProvider implements OAuthServerProvider {
   }
 
   /** Approval: creates the grant and an authorization code; returns the client redirect. */
-  approve(pending: PendingAuthorization, userId: string, grantedScopes: string[]): string {
+  async approve(pending: PendingAuthorization, userId: string, grantedScopes: string[]): Promise<string> {
     const scopes = normalizeScopes(grantedScopes).filter((s) => pending.scopes.includes(s));
     if (scopes.length === 0) throw new InvalidScopeError('Select at least one permission.');
     const code = randomToken();
-    transaction(this.db, () => {
-      this.db.prepare('DELETE FROM oauth_pending WHERE id = ?').run(pending.id);
+    await this.db.transaction(async (tx) => {
+      // The pending request is used once, even if the form is sent twice at the same time.
+      const removed = await tx.run('DELETE FROM oauth_pending WHERE id = ?', [pending.id]);
+      if (removed !== 1) throw new InvalidGrantError('This request was already answered.');
       const grantId = randomUUID();
-      this.db
-        .prepare('INSERT INTO oauth_grants (id, user_id, client_id, client_name, scopes, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(grantId, userId, pending.clientId, pending.clientName, scopes.join(' '), this.now());
-      this.db
-        .prepare(
-          'INSERT INTO oauth_codes (code_hash, grant_id, client_id, code_challenge, redirect_uri, scopes, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        )
-        .run(hashToken(code), grantId, pending.clientId, pending.codeChallenge, pending.redirectUri, scopes.join(' '), this.now() + AUTH_CODE_TTL_MS);
+      await tx.run('INSERT INTO oauth_grants (id, user_id, client_id, client_name, scopes, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+        grantId, userId, pending.clientId, pending.clientName, scopes.join(' '), this.now(),
+      ]);
+      await tx.run(
+        'INSERT INTO oauth_codes (code_hash, grant_id, client_id, code_challenge, redirect_uri, scopes, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [hashToken(code), grantId, pending.clientId, pending.codeChallenge, pending.redirectUri, scopes.join(' '), this.now() + AUTH_CODE_TTL_MS],
+      );
     });
     const url = new URL(pending.redirectUri);
     url.searchParams.set('code', code);
@@ -182,7 +191,7 @@ export class StandardOAuthProvider implements OAuthServerProvider {
   // MARK: Token endpoint
 
   async challengeForAuthorizationCode(client: OAuthClientInformationFull, authorizationCode: string): Promise<string> {
-    const row = this.codeRow(authorizationCode);
+    const row = await this.codeRow(this.db, authorizationCode);
     if (!row || row.client_id !== client.client_id) throw new InvalidGrantError('Invalid authorization code');
     return row.code_challenge;
   }
@@ -190,123 +199,147 @@ export class StandardOAuthProvider implements OAuthServerProvider {
   async exchangeAuthorizationCode(
     client: OAuthClientInformationFull, authorizationCode: string, _codeVerifier?: string, redirectUri?: string, resource?: URL,
   ): Promise<OAuthTokens> {
-    const row = this.codeRow(authorizationCode);
-    if (!row || row.client_id !== client.client_id) throw new InvalidGrantError('Invalid authorization code');
-    if (row.used_at !== null) {
+    // The code row stays locked until the tokens are issued, so a code is redeemed once even
+    // when two requests race; the loser sees it used and ends the connection's tokens.
+    const outcome = await this.db.transaction(async (tx): Promise<Redemption> => {
+      const row = await this.codeRow(tx, authorizationCode, true);
+      if (!row || row.client_id !== client.client_id) throw new InvalidGrantError('Invalid authorization code');
+      if (row.used_at !== null) return { kind: 'spent', grantId: row.grant_id };
+      if (row.expires_at <= this.now()) throw new InvalidGrantError('Authorization code expired');
+      if (redirectUri !== undefined && redirectUri !== row.redirect_uri) throw new InvalidGrantError('redirect_uri does not match');
+      if (resource && !sameResource(resource, this.resource)) throw new InvalidTargetError('Unknown resource');
+      if (!(await this.grantActive(tx, row.grant_id))) throw new InvalidGrantError('The connection was revoked');
+      await tx.run('UPDATE oauth_codes SET used_at = ? WHERE code_hash = ?', [this.now(), hashToken(authorizationCode)]);
+      return { kind: 'issued', tokens: await this.issueTokens(tx, row.grant_id, client.client_id, row.scopes.split(' ')) };
+    });
+    if (outcome.kind === 'spent') {
       // Replay of a code: revoke everything issued from it (RFC 6749 §4.1.2).
-      this.revokeGrantTokens(row.grant_id);
+      await this.revokeGrantTokens(outcome.grantId);
       throw new InvalidGrantError('Authorization code was already used');
     }
-    if (row.expires_at <= this.now()) throw new InvalidGrantError('Authorization code expired');
-    if (redirectUri !== undefined && redirectUri !== row.redirect_uri) throw new InvalidGrantError('redirect_uri does not match');
-    if (resource && !sameResource(resource, this.resource)) throw new InvalidTargetError('Unknown resource');
-    if (!this.grantActive(row.grant_id)) throw new InvalidGrantError('The connection was revoked');
-    this.db.prepare('UPDATE oauth_codes SET used_at = ? WHERE code_hash = ?').run(this.now(), hashToken(authorizationCode));
-    return this.issueTokens(row.grant_id, client.client_id, row.scopes.split(' '));
+    return outcome.tokens;
   }
 
   async exchangeRefreshToken(client: OAuthClientInformationFull, refreshToken: string, scopes?: string[], resource?: URL): Promise<OAuthTokens> {
-    const row = this.tokenRow(refreshToken);
-    if (!row || row.kind !== 'refresh' || row.client_id !== client.client_id) throw new InvalidGrantError('Invalid refresh token');
-    if (row.revoked_at !== null) {
+    const outcome = await this.db.transaction(async (tx): Promise<Redemption> => {
+      const row = await this.tokenRow(tx, refreshToken, true);
+      if (!row || row.kind !== 'refresh' || row.client_id !== client.client_id) throw new InvalidGrantError('Invalid refresh token');
+      if (row.revoked_at !== null) return { kind: 'spent', grantId: row.grant_id };
+      if (row.expires_at <= this.now()) throw new InvalidGrantError('Refresh token expired');
+      if (resource && !sameResource(resource, this.resource)) throw new InvalidTargetError('Unknown resource');
+      if (!(await this.grantActive(tx, row.grant_id))) throw new InvalidGrantError('The connection was revoked');
+      const granted = row.scopes.split(' ');
+      const requested = scopes?.length ? scopes : granted;
+      if (!requested.every((s) => granted.includes(s))) throw new InvalidScopeError('Requested scope exceeds the granted scope');
+      await tx.run('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ?', [this.now(), hashToken(refreshToken)]);
+      return { kind: 'issued', tokens: await this.issueTokens(tx, row.grant_id, client.client_id, requested) };
+    });
+    if (outcome.kind === 'spent') {
       // A rotated refresh token was presented again: assume theft and end the connection's tokens.
-      this.revokeGrantTokens(row.grant_id);
+      await this.revokeGrantTokens(outcome.grantId);
       throw new InvalidGrantError('Refresh token was already used');
     }
-    if (row.expires_at <= this.now()) throw new InvalidGrantError('Refresh token expired');
-    if (resource && !sameResource(resource, this.resource)) throw new InvalidTargetError('Unknown resource');
-    if (!this.grantActive(row.grant_id)) throw new InvalidGrantError('The connection was revoked');
-    const granted = row.scopes.split(' ');
-    const requested = scopes?.length ? scopes : granted;
-    if (!requested.every((s) => granted.includes(s))) throw new InvalidScopeError('Requested scope exceeds the granted scope');
-    this.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ?').run(this.now(), hashToken(refreshToken));
-    return this.issueTokens(row.grant_id, client.client_id, requested);
+    return outcome.tokens;
   }
 
   async verifyAccessToken(token: string): Promise<AuthInfo> {
-    const row = this.tokenRow(token);
-    if (!row || row.kind !== 'access' || row.revoked_at !== null || row.expires_at <= this.now()) {
+    const now = this.now();
+    const row = await this.db.one<{
+      kind: string; client_id: string; scopes: string; expires_at: number; revoked_at: number | null; grant_id: string;
+      user_id: string; client_name: string; grant_revoked_at: number | null; last_used_at: number | null;
+    }>(
+      `SELECT t.kind, t.client_id, t.scopes, t.expires_at, t.revoked_at, t.grant_id,
+              g.user_id, g.client_name, g.revoked_at AS grant_revoked_at, g.last_used_at
+       FROM oauth_tokens t JOIN oauth_grants g ON g.id = t.grant_id WHERE t.token_hash = ?`,
+      [hashToken(token)],
+    );
+    if (!row || row.kind !== 'access' || row.revoked_at !== null || row.expires_at <= now) {
       throw new InvalidTokenError('Invalid or expired access token');
     }
-    const grant = this.db
-      .prepare('SELECT user_id, client_name, revoked_at FROM oauth_grants WHERE id = ?')
-      .get(row.grant_id) as { user_id: string; client_name: string; revoked_at: number | null } | undefined;
-    if (!grant || grant.revoked_at !== null) throw new InvalidTokenError('The connection was revoked');
-    this.db.prepare('UPDATE oauth_grants SET last_used_at = ? WHERE id = ?').run(this.now(), row.grant_id);
+    if (row.grant_revoked_at !== null) throw new InvalidTokenError('The connection was revoked');
+    // Recorded at most once a minute.
+    if (row.last_used_at === null || row.last_used_at < now - 60_000) {
+      await this.db.run('UPDATE oauth_grants SET last_used_at = ? WHERE id = ?', [now, row.grant_id]);
+    }
     return {
       token,
       clientId: row.client_id,
       scopes: row.scopes.split(' ').filter(Boolean),
       expiresAt: Math.floor(row.expires_at / 1000),
       resource: this.resource,
-      extra: { userId: grant.user_id, clientName: grant.client_name, grantId: row.grant_id },
+      extra: { userId: row.user_id, clientName: row.client_name, grantId: row.grant_id },
     };
   }
 
   async revokeToken(client: OAuthClientInformationFull, request: OAuthTokenRevocationRequest): Promise<void> {
-    const row = this.tokenRow(request.token);
+    const row = await this.tokenRow(this.db, request.token);
     if (!row || row.client_id !== client.client_id) return;
-    if (row.kind === 'refresh') this.revokeGrantTokens(row.grant_id);
-    else this.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL').run(this.now(), hashToken(request.token));
+    if (row.kind === 'refresh') await this.revokeGrantTokens(row.grant_id);
+    else await this.db.run('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL', [this.now(), hashToken(request.token)]);
   }
 
   // MARK: Connected clients (shown and revocable in the app)
 
-  listGrants(userId: string): GrantSummary[] {
-    const rows = this.db
-      .prepare('SELECT id, client_id, client_name, scopes, created_at, last_used_at FROM oauth_grants WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC')
-      .all(userId) as Array<{ id: string; client_id: string; client_name: string; scopes: string; created_at: number; last_used_at: number | null }>;
+  async listGrants(userId: string): Promise<GrantSummary[]> {
+    const rows = await this.db.all<{ id: string; client_id: string; client_name: string; scopes: string; created_at: number; last_used_at: number | null }>(
+      'SELECT id, client_id, client_name, scopes, created_at, last_used_at FROM oauth_grants WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC',
+      [userId],
+    );
     return rows.map((r) => ({
       id: r.id, clientId: r.client_id, clientName: r.client_name, scopes: r.scopes.split(' '),
       createdAt: new Date(r.created_at).toISOString(), lastUsedAt: r.last_used_at ? new Date(r.last_used_at).toISOString() : null,
     }));
   }
 
-  revokeGrant(userId: string, grantId: string): boolean {
-    const result = this.db
-      .prepare('UPDATE oauth_grants SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL')
-      .run(this.now(), grantId, userId);
-    this.revokeGrantTokens(grantId);
-    return result.changes === 1;
+  async revokeGrant(userId: string, grantId: string): Promise<boolean> {
+    const changed = await this.db.run('UPDATE oauth_grants SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL', [
+      this.now(), grantId, userId,
+    ]);
+    if (changed === 1) await this.revokeGrantTokens(grantId);
+    return changed === 1;
   }
 
-  revokeAllGrants(userId: string): number {
-    const grants = this.db.prepare('SELECT id FROM oauth_grants WHERE user_id = ? AND revoked_at IS NULL').all(userId) as Array<{ id: string }>;
-    for (const g of grants) this.revokeGrant(userId, g.id);
+  async revokeAllGrants(userId: string): Promise<number> {
+    const grants = await this.db.all<{ id: string }>('SELECT id FROM oauth_grants WHERE user_id = ? AND revoked_at IS NULL', [userId]);
+    for (const g of grants) await this.revokeGrant(userId, g.id);
     return grants.length;
   }
 
   // MARK: Helpers
 
-  private issueTokens(grantId: string, clientId: string, scopes: string[]): OAuthTokens {
+  private async issueTokens(db: Queryable, grantId: string, clientId: string, scopes: string[]): Promise<OAuthTokens> {
     const access = randomToken(), refresh = randomToken();
     const now = this.now();
-    const insert = this.db.prepare(
-      'INSERT INTO oauth_tokens (token_hash, grant_id, kind, client_id, scopes, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+    await db.run(
+      'INSERT INTO oauth_tokens (token_hash, grant_id, kind, client_id, scopes, expires_at) VALUES (?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?)',
+      [
+        hashToken(access), grantId, 'access', clientId, scopes.join(' '), now + ACCESS_TOKEN_TTL_S * 1000,
+        hashToken(refresh), grantId, 'refresh', clientId, scopes.join(' '), now + REFRESH_TOKEN_TTL_S * 1000,
+      ],
     );
-    insert.run(hashToken(access), grantId, 'access', clientId, scopes.join(' '), now + ACCESS_TOKEN_TTL_S * 1000);
-    insert.run(hashToken(refresh), grantId, 'refresh', clientId, scopes.join(' '), now + REFRESH_TOKEN_TTL_S * 1000);
     return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TOKEN_TTL_S, refresh_token: refresh, scope: scopes.join(' ') };
   }
 
-  private revokeGrantTokens(grantId: string): void {
-    this.db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE grant_id = ? AND revoked_at IS NULL').run(this.now(), grantId);
+  private async revokeGrantTokens(grantId: string): Promise<void> {
+    await this.db.run('UPDATE oauth_tokens SET revoked_at = ? WHERE grant_id = ? AND revoked_at IS NULL', [this.now(), grantId]);
   }
 
-  private grantActive(grantId: string): boolean {
-    const row = this.db.prepare('SELECT revoked_at FROM oauth_grants WHERE id = ?').get(grantId) as { revoked_at: number | null } | undefined;
+  private async grantActive(db: Queryable, grantId: string): Promise<boolean> {
+    const row = await db.one<{ revoked_at: number | null }>('SELECT revoked_at FROM oauth_grants WHERE id = ?', [grantId]);
     return !!row && row.revoked_at === null;
   }
 
-  private codeRow(code: string) {
-    return this.db.prepare('SELECT * FROM oauth_codes WHERE code_hash = ?').get(hashToken(code)) as
-      | { grant_id: string; client_id: string; code_challenge: string; redirect_uri: string; scopes: string; expires_at: number; used_at: number | null }
-      | undefined;
+  private codeRow(db: Queryable, code: string, lock = false) {
+    return db.one<{ grant_id: string; client_id: string; code_challenge: string; redirect_uri: string; scopes: string; expires_at: number; used_at: number | null }>(
+      `SELECT * FROM oauth_codes WHERE code_hash = ?${lock ? ' FOR UPDATE' : ''}`,
+      [hashToken(code)],
+    );
   }
 
-  private tokenRow(token: string) {
-    return this.db.prepare('SELECT * FROM oauth_tokens WHERE token_hash = ?').get(hashToken(token)) as
-      | { grant_id: string; kind: 'access' | 'refresh'; client_id: string; scopes: string; expires_at: number; revoked_at: number | null }
-      | undefined;
+  private tokenRow(db: Queryable, token: string, lock = false) {
+    return db.one<{ grant_id: string; kind: 'access' | 'refresh'; client_id: string; scopes: string; expires_at: number; revoked_at: number | null }>(
+      `SELECT * FROM oauth_tokens WHERE token_hash = ?${lock ? ' FOR UPDATE' : ''}`,
+      [hashToken(token)],
+    );
   }
 }
