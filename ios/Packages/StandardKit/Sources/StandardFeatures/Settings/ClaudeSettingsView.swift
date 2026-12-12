@@ -185,10 +185,12 @@ struct ClaudeConnectionsView: View {
     var body: some View {
         @Bindable var preferences = app.preferences
         Form {
-            if !app.backend.isConfigured {
+            if app.account.status == .notConfigured {
                 Section {
-                    Text("This build has no STANDARD server address, so Claude apps cannot connect.")
-                        .foregroundStyle(StandardColor.textSecondary)
+                    NavigationLink("Connect a server") { ServerSettingsView() }
+                } footer: {
+                    Text("Claude apps reach STANDARD through your own server, for example one deployed free on Vercel. Enter its address, then sign in here.")
+                        .sectionText()
                 }
             } else if !app.account.isSignedIn {
                 Section {
@@ -230,7 +232,8 @@ struct ClaudeConnectionsView: View {
         .scrollContentBackground(.hidden)
         .standardScreen()
         .navigationTitle("Claude apps")
-        .task { await load() }
+        .accountKeyReveal(app)
+        .task(id: app.account.status) { await load() }
         .refreshable { await load() }
         .confirmationDialog("Disconnect all Claude apps?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
             Button("Disconnect", role: .destructive) {

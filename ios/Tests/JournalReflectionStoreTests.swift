@@ -71,7 +71,7 @@ final class JournalReflectionStoreTests: XCTestCase {
         let tax = try store.tasks.create(TaskDraft(title: "Tax return", dueHasTime: false, priority: .medium))
         let call = try store.tasks.create(TaskDraft(title: "Call the bank", dueHasTime: false, priority: .medium))
         let read = try store.habits.create(HabitDraft(name: "Read", schedule: .daily, routine: .evening))
-        let stretch = try store.habits.create(HabitDraft(name: "Stretch", schedule: .daily, routine: .evening))
+        _ = try store.habits.create(HabitDraft(name: "Stretch", schedule: .daily, routine: .evening))
         try store.planner.addBlock(PlannedBlock(title: "Tax return", interval: DateInterval(start: try at(7), end: try at(8)),
                                                 kind: .task, taskID: tax.id), on: day)
         try store.planner.addBlock(PlannedBlock(title: "Call the bank", interval: DateInterval(start: try at(12), end: try at(13)),

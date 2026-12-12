@@ -4,15 +4,27 @@ import FoundationNetworking
 #endif
 import StandardCore
 
-/// Where the STANDARD backend runs. Read from Info.plist (`StandardBackendURL`, set from
-/// `ios/Config/Base.xcconfig`). No URL means every Claude feature is shown as unavailable.
+/// Where the STANDARD backend runs: the address entered in Settings → Account, else the one
+/// built into the app (Info.plist `StandardBackendURL`, set from `ios/Config/Base.xcconfig`).
+/// No address means every Claude feature asks for a server first.
 public enum BackendConfiguration {
-    public static var baseURL: URL? {
+    /// UserDefaults key of the address entered in Settings.
+    public static let addressDefaultsKey = "standard.server-address"
+
+    public static var builtInURL: URL? {
         guard let raw = Bundle.main.object(forInfoDictionaryKey: "StandardBackendURL") as? String else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, !trimmed.contains("$("), let url = URL(string: trimmed), url.scheme != nil else { return nil }
         return url
     }
+
+    /// The address entered in Settings; it takes the place of the built-in one.
+    public static var customURL: URL? {
+        get { UserDefaults.standard.string(forKey: addressDefaultsKey).flatMap(ServerAddress.normalize) }
+        set { UserDefaults.standard.set(newValue?.absoluteString, forKey: addressDefaultsKey) }
+    }
+
+    public static var baseURL: URL? { customURL ?? builtInURL }
 }
 
 public enum BackendError: Error, Equatable, LocalizedError {
@@ -25,8 +37,9 @@ public enum BackendError: Error, Equatable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .notConfigured: "No STANDARD server is configured for this build."
+        case .notConfigured: "Connect a STANDARD server first (Settings → Account)."
         case .notSignedIn: "Sign in to use Claude."
+        case .http(401, "invalid_account_key", let message): message ?? "That account key is not valid for this server."
         case .http(401, _, _): "Your session has expired. Please sign in again."
         case .http(429, _, _): "Too many requests. Please wait a moment."
         case .http(_, _, let message?): message
@@ -42,6 +55,14 @@ public enum BackendError: Error, Equatable, LocalizedError {
     }
 }
 
+/// How a device session was started.
+public enum SignInMethod: String, Codable, Hashable, Sendable {
+    case apple
+    /// Personal server: set up on this device, or signed in with the owner's account key.
+    case accountKey
+    case development
+}
+
 /// A device session issued by the backend.
 public struct DeviceSession: Codable, Hashable, Sendable {
     public var token: String
@@ -49,8 +70,31 @@ public struct DeviceSession: Codable, Hashable, Sendable {
     public var expiresAt: Date
     /// App Attest key the server bound to this session at sign-in.
     public var attestKeyID: String?
+    /// nil for sessions stored before STANDARD recorded it.
+    public var method: SignInMethod?
 
     public var isExpired: Bool { expiresAt <= Date() }
+}
+
+/// How a server lets the app sign in (`GET /v1/auth/options`).
+public struct ServerOptions: Codable, Hashable, Sendable {
+    public struct Owner: Codable, Hashable, Sendable {
+        /// Someone has set up the server; signing in then needs the owner's account key.
+        public var claimed: Bool
+    }
+    /// Sign in with Apple is configured (needs an App Store or TestFlight build of the app).
+    public var apple: Bool
+    /// Personal server sign-in; nil when the server does not offer it.
+    public var owner: Owner?
+    /// Development sign-in (local servers only).
+    public var dev: Bool
+    public var appAttest: String
+}
+
+/// The result of setting up a personal server: the session and the account key, shown once.
+public struct OwnerClaim: Sendable {
+    public var session: DeviceSession
+    public var accountKey: String
 }
 
 /// Secret storage (the Keychain on device).
@@ -119,7 +163,7 @@ public struct ServerAuditEntry: Codable, Hashable, Sendable, Identifiable {
 /// HTTP client for the STANDARD backend. The device never holds an Anthropic API key:
 /// it only holds its own session token (Keychain) and talks to this server.
 public final class BackendClient: @unchecked Sendable {
-    private let baseURL: URL?
+    private var configuredURL: URL?
     private let session: URLSession
     private let secrets: SecretStore
     private let sessionKey = "standard.device-session"
@@ -128,13 +172,29 @@ public final class BackendClient: @unchecked Sendable {
 
     public init(baseURL: URL? = BackendConfiguration.baseURL, secrets: SecretStore, session: URLSession = .shared,
                 attester: AppAttesting? = nil) {
-        self.baseURL = baseURL
+        configuredURL = baseURL
         self.secrets = secrets
         self.session = session
         self.attester = attester
     }
 
+    /// The server this client talks to.
+    public var baseURL: URL? {
+        lock.lock()
+        defer { lock.unlock() }
+        return configuredURL
+    }
+
     public var isConfigured: Bool { baseURL != nil }
+
+    /// Talks to another server from now on. The session of the previous one is forgotten on
+    /// this device (sign out first to end it on that server).
+    public func useServer(_ url: URL?) {
+        lock.lock()
+        defer { lock.unlock() }
+        configuredURL = url
+        secrets.set(nil, for: sessionKey)
+    }
 
     /// The remote MCP endpoint the user adds to Claude as a custom connector.
     public var mcpServerURL: URL? { baseURL?.appendingPathComponent("mcp") }
@@ -159,6 +219,63 @@ public final class BackendClient: @unchecked Sendable {
         var userId: String
         var expiresAt: Date
         var attested: Bool?
+        var accountKey: String?
+    }
+
+    /// What a server offers for signing in: the configured one, or `url` (which also checks
+    /// that a STANDARD server answers there before the app switches to it).
+    public func serverOptions(at url: URL? = nil) async throws -> ServerOptions {
+        try await send("GET", "/v1/auth/options", body: Optional<String>.none, authorized: false, base: url)
+    }
+
+    // MARK: Personal server (account key)
+
+    /// Sets up a personal server: this account becomes its owner. The account key is returned
+    /// once and kept in this device's Keychain.
+    public func claimServer() async throws -> OwnerClaim {
+        let response: SignInResponse = try await send("POST", "/v1/auth/claim", body: Optional<String>.none, authorized: false)
+        guard let accountKey = response.accountKey else { throw BackendError.invalidResponse }
+        let session = DeviceSession(token: response.token, userId: response.userId, expiresAt: response.expiresAt,
+                                    attestKeyID: nil, method: .accountKey)
+        store(session)
+        saveAccountKey(accountKey)
+        return OwnerClaim(session: session, accountKey: accountKey)
+    }
+
+    /// Signs the owner of a personal server in on this device.
+    public func signIn(accountKey: String) async throws -> DeviceSession {
+        let key = AccountKey.formatted(accountKey)
+        let response: SignInResponse = try await send("POST", "/v1/auth/account-key", body: ["accountKey": key], authorized: false)
+        let session = DeviceSession(token: response.token, userId: response.userId, expiresAt: response.expiresAt,
+                                    attestKeyID: nil, method: .accountKey)
+        store(session)
+        saveAccountKey(key)
+        return session
+    }
+
+    /// Replaces the owner's account key; the old one stops working. Signed-in devices stay signed in.
+    public func renewAccountKey() async throws -> String {
+        struct Body: Decodable { var accountKey: String }
+        let body: Body = try await send("POST", "/v1/account/key", body: Optional<String>.none)
+        saveAccountKey(body.accountKey)
+        return body.accountKey
+    }
+
+    /// The owner's account key for the current server, if this device has it (Keychain, this device only).
+    public var savedAccountKey: String? {
+        guard let name = accountKeyName(for: baseURL), let data = secrets.data(for: name) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private func saveAccountKey(_ key: String?) {
+        guard let name = accountKeyName(for: baseURL) else { return }
+        secrets.set(key.map { Data($0.utf8) }, for: name)
+    }
+
+    /// One key per server, so switching servers and back keeps both.
+    private func accountKeyName(for url: URL?) -> String? {
+        guard let url, let host = url.host else { return nil }
+        return "standard.account-key.\(host)\(url.port.map { ":\($0)" } ?? "")"
     }
 
     /// Signs in with an Apple identity token. Where the device and server support App Attest,
@@ -173,7 +290,7 @@ public final class BackendClient: @unchecked Sendable {
                                                       body: Body(identityToken: identityToken, attestation: attestation),
                                                       authorized: false)
         let session = DeviceSession(token: response.token, userId: response.userId, expiresAt: response.expiresAt,
-                                    attestKeyID: response.attested == true ? attestation?.keyId : nil)
+                                    attestKeyID: response.attested == true ? attestation?.keyId : nil, method: .apple)
         store(session)
         return session
     }
@@ -181,7 +298,8 @@ public final class BackendClient: @unchecked Sendable {
     /// Development sign-in (`DEV_AUTH=1` on the server). Only compiled into debug builds of the app.
     public func devSignIn(deviceId: String) async throws -> DeviceSession {
         let response: SignInResponse = try await send("POST", "/v1/auth/dev", body: ["deviceId": deviceId], authorized: false)
-        let session = DeviceSession(token: response.token, userId: response.userId, expiresAt: response.expiresAt, attestKeyID: nil)
+        let session = DeviceSession(token: response.token, userId: response.userId, expiresAt: response.expiresAt,
+                                    attestKeyID: nil, method: .development)
         store(session)
         return session
     }
@@ -208,10 +326,12 @@ public final class BackendClient: @unchecked Sendable {
         store(nil)
     }
 
-    /// Deletes the account and everything the server stores for it.
+    /// Deletes the account and everything the server stores for it (a personal server is free
+    /// to be set up again, so its account key is removed from this device too).
     public func deleteAccount() async throws {
         try await sendEmpty("DELETE", "/v1/account", body: Optional<String>.none)
         store(nil)
+        saveAccountKey(nil)
     }
 
     // MARK: Bridge
@@ -287,8 +407,9 @@ public final class BackendClient: @unchecked Sendable {
         component.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? component
     }
 
-    private func makeRequest<Body: Encodable>(_ method: String, _ path: String, body: Body?, authorized: Bool) throws -> URLRequest {
-        guard let baseURL else { throw BackendError.notConfigured }
+    private func makeRequest<Body: Encodable>(_ method: String, _ path: String, body: Body?, authorized: Bool,
+                                              base: URL? = nil) throws -> URLRequest {
+        guard let baseURL = base ?? baseURL else { throw BackendError.notConfigured }
         guard let url = URL(string: path, relativeTo: baseURL) else { throw BackendError.invalidResponse }
         var request = URLRequest(url: url)
         request.httpMethod = method
@@ -331,8 +452,8 @@ public final class BackendClient: @unchecked Sendable {
     }
 
     private func send<Body: Encodable, Response: Decodable>(_ method: String, _ path: String, body: Body?,
-                                                             authorized: Bool = true) async throws -> Response {
-        let data = try await exchange(method, path, body: body, authorized: authorized)
+                                                             authorized: Bool = true, base: URL? = nil) async throws -> Response {
+        let data = try await exchange(method, path, body: body, authorized: authorized, base: base)
         do {
             return try BridgeJSON.decoder().decode(Response.self, from: data)
         } catch {
@@ -344,8 +465,9 @@ public final class BackendClient: @unchecked Sendable {
         _ = try await exchange(method, path, body: body, authorized: true)
     }
 
-    private func exchange<Body: Encodable>(_ method: String, _ path: String, body: Body?, authorized: Bool) async throws -> Data {
-        let request = try makeRequest(method, path, body: body, authorized: authorized)
+    private func exchange<Body: Encodable>(_ method: String, _ path: String, body: Body?, authorized: Bool,
+                                           base: URL? = nil) async throws -> Data {
+        let request = try makeRequest(method, path, body: body, authorized: authorized, base: base)
         let (data, status) = try await perform(request)
         try check(data, status)
         return data

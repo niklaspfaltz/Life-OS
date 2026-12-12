@@ -67,7 +67,10 @@ With a free Apple ID the app runs for 7 days and must then be installed again
 (your data stays). That signature does not include the iCloud, App Group,
 push, Sign in with Apple or App Attest capabilities, so in this build:
 data stays on the iPhone (no iCloud sync), widgets cannot read the app's data,
-and connecting Claude needs a deployed server plus a paid developer account.
+and changes Claude asks for are applied when STANDARD next opens (no push).
+Claude works with your own server (for example on Vercel, see
+`backend/README.md`): Settings → Account → Server, then *Set up this server*;
+it signs in with an account key, so no Apple sign-in is needed.
 Planner, tasks, journal, habits, focus, goals, collector, knowledge, insights,
 your own modules, Apple Calendar, Reminders and notifications work. The `.ipa`
 carries the HealthKit entitlement in an ad-hoc signature so that Sideloadly
@@ -81,10 +84,13 @@ signs it in; Health on iPad needs iPadOS 17 or later.
   release, deploy the CloudKit schema to production in the CloudKit console.
 * **App icon**: `App/Resources/Assets.xcassets/AppIcon.appiconset` has no
   image yet; add a 1024×1024 icon before distributing.
-* **Claude**: run the backend (`backend/README.md`). In the Simulator a
-  debug build offers "Developer sign-in" against a backend started with
-  `DEV_AUTH=1`; real devices use Sign in with Apple, which needs
-  `APPLE_BUNDLE_ID` on the backend set to the app bundle ID.
+* **Claude**: run the backend (`backend/README.md`) and enter its address in
+  Settings → Account → Server (it replaces the address built in via
+  `StandardBackendURL`). The app offers what the server supports: setting up
+  a personal server and signing in with its account key, Sign in with Apple
+  (needs `APPLE_BUNDLE_ID` on the backend and an App Store or TestFlight
+  build), and in debug builds "Developer sign-in" against a backend started
+  with `DEV_AUTH=1`.
 * **Widgets** read a snapshot the app writes after each change. Buttons in
   widgets apply their change in the app the next time it becomes active
   (focus start/stop applies at once).

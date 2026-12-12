@@ -122,7 +122,7 @@ struct SettingsView: View {
 
     private var accountSummary: String {
         switch app.account.status {
-        case .notConfigured: "Not available"
+        case .notConfigured: "No server"
         case .signedOut: "Signed out"
         case .signedIn: "Signed in"
         }
@@ -679,12 +679,30 @@ struct AccountSettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                NavigationLink {
+                    ServerSettingsView()
+                } label: {
+                    if let serverName {
+                        InfoRow("Server", value: serverName)
+                    } else {
+                        Text("Connect a server")
+                    }
+                }
+                .accessibilityIdentifier("account.server")
+            } header: {
+                Text("Server")
+                    .sectionText()
+            } footer: {
+                if app.account.status == .notConfigured {
+                    Text("Claude reaches your data through your own STANDARD server, for example one deployed free on Vercel. Everything except Claude works without one.")
+                        .sectionText()
+                }
+            }
+
             switch app.account.status {
             case .notConfigured:
-                Section {
-                    Text("This build has no STANDARD server address, so there is no account. Everything except Claude works without one.")
-                        .foregroundStyle(StandardColor.textSecondary)
-                }
+                EmptyView()
             case .signedOut:
                 Section {
                     AccountSignInView()
@@ -695,10 +713,13 @@ struct AccountSettingsView: View {
                 }
             case .signedIn(let userID):
                 Section {
-                    InfoRow("Signed in with Apple", value: String(userID.prefix(8)))
+                    InfoRow(signedInTitle, value: String(userID.prefix(8)))
+                    if app.account.signInMethod == .accountKey {
+                        NavigationLink("Account key") { AccountKeyView() }
+                    }
                     Button("Sign out") { confirmSignOut = true }
                 } footer: {
-                    Text("Signing out stops Claude from reaching your data until you sign in again.")
+                    Text(signOutFooter)
                         .sectionText()
                 }
                 Section {
@@ -718,6 +739,7 @@ struct AccountSettingsView: View {
         .scrollContentBackground(.hidden)
         .standardScreen()
         .navigationTitle("Account")
+        .accountKeyReveal(app)
         .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 Task {
@@ -737,16 +759,106 @@ struct AccountSettingsView: View {
             Text("Connected Claude apps lose access immediately. This cannot be undone.")
         }
     }
+
+    /// The server's host (and port, if it has one).
+    private var serverName: String? {
+        guard let url = app.account.serverURL, let host = url.host else { return nil }
+        return url.port.map { "\(host):\($0)" } ?? host
+    }
+
+    private var signedInTitle: String {
+        switch app.account.signInMethod {
+        case .apple: "Signed in with Apple"
+        case .accountKey: "Signed in with account key"
+        case .development: "Developer sign-in"
+        case nil: "Signed in"
+        }
+    }
+
+    private var signOutFooter: String {
+        let base = "Signing out stops this device from syncing with Claude. Connected Claude apps can still read what was shared until you disconnect them in Claude → Claude apps."
+        return app.account.signInMethod == .accountKey ? base + " Signing in again needs the account key." : base
+    }
 }
 
-/// Sign in with Apple (and, in debug builds, a development sign-in for a local server).
+/// Signs in to the current server in the ways it offers: the owner's account key on a personal
+/// server (or setting the server up on this device), Sign in with Apple, and in debug builds a
+/// development sign-in for a local server.
 struct AccountSignInView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var colorScheme
     @State private var message: String?
+    @State private var key = ""
 
     var body: some View {
         VStack(spacing: StandardSpacing.s) {
+            if let options = app.account.options {
+                methods(options)
+            } else if let error = app.account.optionsError {
+                Text(error)
+                    .font(StandardFont.footnote)
+                    .foregroundStyle(StandardColor.warning)
+                    .multilineTextAlignment(.center)
+                Button("Try again") { Task { await app.account.loadOptions() } }
+                    .buttonStyle(SecondaryButtonStyle())
+            } else {
+                ProgressView()
+            }
+
+            if app.account.isWorking {
+                ProgressView()
+            }
+            if let text = message ?? app.account.lastError {
+                Text(text)
+                    .font(StandardFont.footnote)
+                    .foregroundStyle(StandardColor.warning)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .task { await app.account.loadOptions() }
+    }
+
+    @ViewBuilder private func methods(_ options: ServerOptions) -> some View {
+        if let owner = options.owner {
+            if owner.claimed {
+                if let saved = app.account.savedAccountKey {
+                    Button("Sign in with saved account key") {
+                        message = nil
+                        Task { await app.account.signIn(accountKey: saved) }
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(app.account.isWorking)
+                }
+                TextField("Account key", text: $key, prompt: Text("XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"))
+                    .font(.system(.body, design: .monospaced))
+                    .textFieldStyle(.roundedBorder)
+                    .textContentType(.password)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit(signInWithKey)
+                Button("Sign in with account key", action: signInWithKey)
+                    .buttonStyle(SecondaryButtonStyle())
+                    .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || app.account.isWorking)
+                Text("Enter the account key you saved when this server was set up.")
+                    .font(StandardFont.footnote)
+                    .foregroundStyle(StandardColor.textSecondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                Text("This server has no owner yet. Set it up here: this device signs in, and you get an account key to sign in on your other devices.")
+                    .font(StandardFont.footnote)
+                    .foregroundStyle(StandardColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                Button("Set up this server") {
+                    message = nil
+                    Task { await app.account.setUpServer() }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(app.account.isWorking)
+            }
+        }
+
+        if options.apple {
             AppleSignInButton(colorScheme: colorScheme) { result in
                 switch result {
                 case .success(let token):
@@ -760,24 +872,42 @@ struct AccountSignInView: View {
             }
             .frame(height: 48)
             .disabled(app.account.isWorking)
+        }
 
-            #if DEBUG
+        #if DEBUG
+        if options.dev {
             Button("Developer sign-in (local server)") {
                 Task { await app.account.devSignIn(installationID: DevInstallation.id) }
             }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(app.account.isWorking)
-            #endif
+        }
+        #endif
 
-            if app.account.isWorking {
-                ProgressView()
-            }
-            if let text = message ?? app.account.lastError {
-                Text(text)
-                    .font(StandardFont.footnote)
-                    .foregroundStyle(StandardColor.warning)
-                    .multilineTextAlignment(.center)
-            }
+        if options.owner == nil && !options.apple && !Self.offersDevSignIn(options) {
+            Text("This server offers no sign-in that this version of STANDARD supports.")
+                .font(StandardFont.footnote)
+                .foregroundStyle(StandardColor.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    /// The development sign-in exists only in debug builds.
+    private static func offersDevSignIn(_ options: ServerOptions) -> Bool {
+        #if DEBUG
+        return options.dev
+        #else
+        return false
+        #endif
+    }
+
+    private func signInWithKey() {
+        guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        message = nil
+        let entered = key
+        Task {
+            await app.account.signIn(accountKey: entered)
+            if app.account.isSignedIn { key = "" }
         }
     }
 }

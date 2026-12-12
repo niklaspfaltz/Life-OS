@@ -108,6 +108,16 @@ public final class AppModel {
                                    reminders: reminders, stateDirectory: stateDirectory)
         focus = FocusController(store: store, shared: shared, reminders: reminders, activity: liveActivity, widgets: widgets,
                                 preferences: preferences)
+        account.onAccountChange = { [weak self] serverChanged in
+            guard let self else { return }
+            // Data goes to a new server only after the user allows Claude apps there.
+            if serverChanged { self.preferences.claudePermissions.externalAccessEnabled = false }
+            self.bridge.resetForNewAccount()
+            Task {
+                await self.bridge.sync(full: true)
+                await self.bridge.refreshStatus()
+            }
+        }
         subscriptions.onChange = { [weak self] in self?.externalCalendarDidChange() }
         preferences.onLayoutChange = { [weak self] in self?.layoutDidChange() }
         preferences.onPlanningChange = { [weak self] in self?.planningDidChange() }

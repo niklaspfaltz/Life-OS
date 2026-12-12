@@ -165,6 +165,18 @@ public final class BridgeSyncService {
         await sync(full: true)
     }
 
+    /// Signed in to another account or server: forgets what was uploaded, so the next sync
+    /// sends everything Claude may see.
+    public func resetForNewAccount() {
+        debounce?.cancel()
+        state = MirrorState()
+        awaiting = []
+        status = nil
+        lastSync = nil
+        lastError = nil
+        save()
+    }
+
     /// "Disconnect Claude": the server revokes every client, purges the mirror and rejects queued writes.
     public func disconnectAll() async throws {
         try await backend.disconnectExternalClients()
