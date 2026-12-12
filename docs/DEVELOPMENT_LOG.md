@@ -755,3 +755,52 @@
   initialization-order error in `AppModel` (fixed), then passed; syntax,
   duplicate types and Dynamic Type pass. The SwiftUI screens are compiled
   only by the next CI run.
+
+### Fifth CI run (ff959af)
+* StandardCore, backend and the Dynamic Type check passed. The iOS job built
+  the app and the unsigned `.ipa` (uploaded), and the unit tests passed.
+* UI smoke test: the first five tests failed at `app.launch()` with "Timed out
+  while acquiring background assertion". xcodebuild had booted the Simulator
+  itself and started the tests before the system had finished starting up
+  (in the previous, green run the first UI test took almost nine minutes for
+  the same reason). The screenshot tour, which waits for `simctl bootstatus`,
+  launched the app without trouble. The UI smoke step now boots the Simulator
+  and waits for it the same way.
+* `testStandbyOpensAndCloses` raced standby's controls, which hide four
+  seconds after they show: the close button could be about to hide when the
+  test checked it. The test now waits until the controls have hidden, so its
+  tap shows them for a full four seconds.
+
+### Light, dark and system appearance
+* Choosing System after Light or Dark kept the app in the earlier choice:
+  `preferredColorScheme(nil)` does not return to the system setting. The
+  choice now sets `overrideUserInterfaceStyle` on every window of every scene
+  (`.unspecified` for System); standby keeps its own dark window.
+
+### Home you arrange like the iOS Home Screen
+* Touch and hold the header, or a card's menu, to edit Home: a − badge
+  removes a card, a second badge switches between small and wide, cards
+  wiggle (not with Reduce Motion) and move by dragging; VoiceOver offers Move
+  up and Move down. "Add widget" opens a gallery of the cards that are not on
+  Home, with their sizes; a new card goes to the top.
+* Small cards share a row two by two (`HomeRows`, `HomeCardsLayout`); the
+  layout keeps each card's size (`DashboardLayout.sizes`, stored only when it
+  differs from the card's default) and Claude's Home changes keep them.
+* New cards: Screen time (today against the daily limit, and logging it) and
+  a flip clock that opens standby's flip clock. Both start off Home. Small
+  versions of today, habits, sleep, focus and daily progress.
+* Settings → Home & tab bar → Home cards keeps the list to show, hide and
+  reorder cards. The tool catalog generator now lists the travel and screen
+  time modules it had missed; regenerated, the catalog only gains the two
+  new Home cards.
+* Tests: new widgets start off and go on top, sizes only take what a card
+  supports, dragging and VoiceOver moves, small cards pairing in order, and
+  Claude's Home change keeping the sizes. StandardCore: 256 tests pass.
+
+### More map styles
+* Seven original styles, picked to give a city-at-night, heads-up-display,
+  steel-and-gold, radar, painted game-world, bright adventure and frosted
+  look: Streetlight, Hologram, Forge, Radar, Open world, Adventure and Ice.
+  They are colour treatments of Apple's map (no third-party tiles), checked
+  against approximate map colours before choosing them. A test keeps every
+  treatment in range and the night styles dark.

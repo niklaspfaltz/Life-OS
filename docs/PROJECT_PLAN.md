@@ -34,7 +34,7 @@ widgets or Live Activity at runtime.
 ## Phase 2 — Core productivity
 | Item | Status |
 |---|---|
-| Home dashboard (customisable sections) | 🟡 |
+| Home dashboard you arrange like the iOS Home Screen (touch and hold: remove with −, small or wide, drag to move, widget gallery; screen time and flip clock cards) | ✅ layout rules (tested) · 🟡 UI (next CI run) |
 | Planner: day timeline, week strip, event + time-block editors, Plan my day | 🟡 |
 | Time blocking, conflict detection, free time, plan suggestion, reschedule | ✅ logic · 🟡 UI |
 | Tasks: lists, views, subtasks, recurrence, search/filter/sort | ✅ logic · 🟡 UI |
@@ -64,7 +64,7 @@ widgets or Live Activity at runtime.
 | New list / goal templates in one step | 🟡 UI (UI smoke test written) |
 | Standby screens (flip clock, weather, today, next up, day progress, world clock, prayer) | ✅ weather/standby logic (tested) · 🟡 UI on device |
 | Travel: Swiss public transport, live delays, tied to calendar entries | ✅ parsing and planning (tested) · 🟡 live API on device |
-| Map: 12 designs, routes, saved places, offline area images | ✅ themes (tested) · 🟡 rendering on device |
+| Map: 19 designs, routes, saved places, offline area images | ✅ themes (tested) · 🟡 rendering on device |
 | Faith: optional, device only; prayer times (sun-based), reminders, morning card, Home line | ✅ solar times and schedule (tested) · 🟡 UI on device |
 | Journal photo of the day, album, year in review | ✅ album logic (tested) · 🟡 camera and UI on device |
 | Screen time: log + goal + trend, mindful pause (Shortcuts), phone-free times, bedtime, weekly check-in | ✅ logic (tested) · 🟡 Shortcuts flow on device · ❌ app blocking (needs Family Controls entitlement) |
