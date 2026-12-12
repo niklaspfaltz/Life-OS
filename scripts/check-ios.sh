@@ -2,7 +2,9 @@
 # Checks the iOS sources on Linux (no Xcode available):
 #   1. type-checks every StandardKit file that does not import an Apple-only framework,
 #      against stand-ins for SwiftData and ActivityKit (scripts/ios-check/prepare.py);
-#   2. syntax-checks (swiftc -parse) every Swift file under ios/ (app, widgets, intents, UI).
+#   2. syntax-checks (swiftc -parse) every Swift file under ios/ (app, widgets, intents, UI);
+#   3. finds duplicate type names in a module and text that does not follow Dynamic Type
+#      (scripts/check-dynamic-type.py, also a CI job).
 # A clean run does NOT mean the app builds in Xcode; see docs/DEVELOPMENT_LOG.md.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -37,3 +39,6 @@ for module in "$ROOT"/ios/Packages/StandardKit/Sources/*/; do
 done
 if [ -n "$dupes" ]; then echo "duplicate types:$dupes"; exit 1; fi
 echo "duplicate types: none"
+
+echo "== Dynamic Type =="
+python3 "$ROOT/scripts/check-dynamic-type.py" "$ROOT"

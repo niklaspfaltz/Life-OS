@@ -655,3 +655,30 @@
   the others are printed as not reproduced.
 * Focus: the duration chips (15–90) squeezed their numbers onto two lines at
   the largest text size; they now wrap to a second row (FlowLayout).
+
+### Third CI run (99b8aaa)
+* Standby link test passes (35 s): the system's prompt was confirmed and
+  standby opened above an open editor.
+* Largest text size, clipped text: the "Templates" menu label was flagged
+  although the screenshot shows it whole; with its icon it filled the row to
+  within a few points. At accessibility sizes the label is now the word alone.
+* Largest text size, Dynamic Type: the audit flagged seven texts on Collector
+  ("Owned", "0", "Wishlist", "Recorded value", the chips) and the empty state
+  on My modules, both confirmed by the second audit. The screenshot of
+  Collector shows all of them at the largest size. Collector, My modules and
+  their components are unchanged since 2026-12-07, and the audit flagged
+  none of them in the nine runs before; Focus and Settings were flagged in
+  run 2 but not run 1, with the same app and test code; in this run Health,
+  Habits and Focus were flagged and a second audit seconds later did not
+  flag them. No cause in the app's code was found. The audit stays as it is
+  (failing); whether its findings at the largest size should count is open.
+* New deterministic check, `scripts/check-dynamic-type.py` (CI job "Static
+  checks", also in `scripts/check-ios.sh`): it fails on any fixed point size
+  on text in the app's screens unless the size is a `@ScaledMetric` or the
+  line says why (`// fixed size: …`); icons, Standby pages and widgets are
+  exempt. A self-test with good and bad samples caught all five kinds. On
+  the app it found three texts that did not scale, on screens the audit's
+  tour does not open: the year-in-review numbers (88, 52 and 40 pt) and the
+  mindful-pause countdown (44 pt). They now use `@ScaledMetric` (the year and
+  month shrink rather than break). The prayer times Standby page keeps its
+  fixed sizes, marked.

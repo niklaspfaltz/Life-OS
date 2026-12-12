@@ -231,6 +231,7 @@ struct MindfulPauseView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var countdownSize: CGFloat = 44
     let appName: String
     @State private var remaining = 10
     @State private var inhale = false
@@ -250,7 +251,7 @@ struct MindfulPauseView: View {
                 .frame(width: 180, height: 180)
                 .scaleEffect(reduceMotion ? 1 : (inhale ? 1 : 0.6))
                 .animation(reduceMotion ? nil : .easeInOut(duration: 4).repeatForever(autoreverses: true), value: inhale)
-                .overlay(Text(remaining > 0 ? "\(remaining)" : "").font(.system(size: 44, weight: .semibold, design: .rounded)).monospacedDigit())
+                .overlay(Text(remaining > 0 ? "\(remaining)" : "").font(.system(size: countdownSize, weight: .semibold, design: .rounded)).monospacedDigit())
                 .accessibilityLabel(remaining > 0 ? "Breathe. \(remaining) seconds" : "Pause over")
             Text(remaining > 0 ? "Breathe in, breathe out." : "Do you still want to open \(appName)?")
                 .font(StandardFont.title).multilineTextAlignment(.center)

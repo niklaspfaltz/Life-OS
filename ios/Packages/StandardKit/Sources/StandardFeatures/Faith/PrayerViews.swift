@@ -154,6 +154,7 @@ struct PrayerStandbyPage: View {
                             Spacer()
                             Text(item.time.formatted(date: .omitted, time: .shortened)).monospacedDigit()
                         }
+                        // fixed size: a Standby page, sized to be read across the room like the other Standby pages
                         .font(.system(size: isNext ? 40 : 28, weight: isNext ? .semibold : .regular, design: .rounded))
                         .opacity(item.time < now ? 0.35 : 1)
                         .foregroundStyle(isNext ? StandardColor.accent : StandardColor.textPrimary)

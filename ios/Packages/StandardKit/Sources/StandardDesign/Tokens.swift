@@ -85,9 +85,9 @@ public enum StandardFont {
     public static let footnote = Font.system(.footnote)
     public static let caption = Font.system(.caption, design: .default).weight(.medium)
     public static let metric = Font.system(.title, design: .rounded).weight(.semibold).monospacedDigit()
-    /// `metric` for narrow places, such as a value that does not fit on one line.
     /// The focus timer's numerals. Pass a `@ScaledMetric(relativeTo: .largeTitle)` size so it follows Dynamic Type.
     public static func metricLarge(size: CGFloat) -> Font {
+        // fixed size: callers pass a @ScaledMetric size (scripts/check-dynamic-type.py checks each call)
         Font.system(size: size, weight: .light, design: .rounded).monospacedDigit()
     }
     public static func journal(serif: Bool) -> Font { Font.system(.body, design: serif ? .serif : .default) }

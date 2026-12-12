@@ -180,9 +180,14 @@ struct QuickGoalSection: View {
                     }
                 }
             } label: {
-                // Short enough for one line at the largest text size (a menu label is cut after two).
-                Label("Templates", systemImage: "rectangle.stack")
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                // A menu label is cut rather than wrapped: at accessibility sizes the word alone fits.
+                HStack(spacing: StandardSpacing.xs) {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: "rectangle.stack").accessibilityHidden(true)
+                    }
+                    Text("Templates")
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .accessibilityIdentifier("goals.templates")

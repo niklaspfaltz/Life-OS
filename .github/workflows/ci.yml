@@ -39,6 +39,13 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  checks:
+    name: Static checks (Dynamic Type)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/check-dynamic-type.py
+
   ios:
     # macOS runner minutes count 10x against the quota of a private repository.
     name: iOS app build (Simulator, unsigned)

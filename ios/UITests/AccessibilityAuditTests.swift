@@ -18,7 +18,9 @@ import XCTest
 /// on screen, while the app run at the largest size showed them whole and scaled (screenshots
 /// in the log). So those two audits run where they can observe instead of predict: on every
 /// screen at the largest accessibility text size (`testLargestTextSize…`), failing the same way
-/// when a second audit of the screen confirms the finding (see `audit`).
+/// when a second audit of the screen confirms the finding (see `audit`). Text with a fixed point
+/// size is also caught without the app running, by scripts/check-dynamic-type.py (CI job
+/// "Static checks"), including on screens this tour does not open.
 final class AccessibilityAuditTests: XCTestCase {
     /// Everything except the two text-size audits, which run at the largest size.
     private static let defaultSizeTypes = XCUIAccessibilityAuditType.all.subtracting([.textClipped, .dynamicType])

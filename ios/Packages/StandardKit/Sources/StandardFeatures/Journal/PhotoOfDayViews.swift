@@ -325,6 +325,10 @@ struct YearReviewBanner: View {
 struct YearInReviewView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    // The big numbers follow the text size too; a year or month shrinks rather than breaks.
+    @ScaledMetric(relativeTo: .largeTitle) private var yearSize: CGFloat = 88
+    @ScaledMetric(relativeTo: .largeTitle) private var statSize: CGFloat = 52
+    @ScaledMetric(relativeTo: .largeTitle) private var closingSize: CGFloat = 40
     let review: PhotoYearReview
     @State private var index = 0
     @State private var playing = true
@@ -385,7 +389,8 @@ struct YearInReviewView: View {
     private func page(_ i: Int) -> some View {
         if i == 0 {
             VStack(spacing: 12) {
-                Text(String(review.year)).font(.system(size: 88, weight: .bold, design: .rounded))
+                Text(String(review.year)).font(.system(size: yearSize, weight: .bold, design: .rounded))
+                    .lineLimit(1).minimumScaleFactor(0.4)
                 Text("A year in photos").font(.title2).opacity(0.7)
             }
         } else if i == 1 {
@@ -408,7 +413,8 @@ struct YearInReviewView: View {
             .padding(.horizontal, 16).padding(.top, 40)
         } else {
             VStack(spacing: 12) {
-                Text("That was \(String(review.year)).").font(.system(size: 40, weight: .bold, design: .rounded))
+                Text("That was \(String(review.year)).").font(.system(size: closingSize, weight: .bold, design: .rounded))
+                    .multilineTextAlignment(.center)
                 Text("Keep going: one photo a day.").font(.title3).opacity(0.7)
                 Button("Close") { dismiss() }.buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black).padding(.top)
             }
@@ -417,7 +423,8 @@ struct YearInReviewView: View {
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.system(size: 52, weight: .bold, design: .rounded))
+            Text(value).font(.system(size: statSize, weight: .bold, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(0.4)
             Text(label).font(.title3).opacity(0.7)
         }
         .accessibilityElement(children: .combine)
