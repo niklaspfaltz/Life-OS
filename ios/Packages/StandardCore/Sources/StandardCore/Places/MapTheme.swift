@@ -61,6 +61,19 @@ public struct MapTheme: Hashable, Sendable, Identifiable {
         MapTheme("thermal", "Thermal", "Heat-camera colours.", base: .standard, hue: 160, saturation: 2.2, contrast: 1.3,
                  inverted: true),
         MapTheme("forest", "Forest", "Deep greens, for the outdoors.", base: .muted, hue: 70, saturation: 1.4, tint: "#B9E3A0"),
+        MapTheme("streetlight", "Streetlight", "A dark city under amber street lights.", base: .standard, dark: true,
+                 contrast: 1.1, brightness: 0.05, grayscale: 1, tint: "#FFB54F"),
+        MapTheme("hologram", "Hologram", "Glowing cyan lines, like a heads-up display.", base: .standard, dark: true,
+                 contrast: 1.15, brightness: 0.04, grayscale: 1, tint: "#62E4FF"),
+        MapTheme("forge", "Forge", "Black steel, red-hot highways and gold lettering.", base: .standard, dark: true,
+                 hue: 330, saturation: 2.0, contrast: 1.4, tint: "#FFC05A"),
+        MapTheme("radar", "Radar", "Green on black, like a radar screen.", base: .standard, dark: true,
+                 contrast: 1.2, brightness: 0.05, grayscale: 1, tint: "#5CFF8F"),
+        MapTheme("openWorld", "Open world", "A painted aerial view, like the map of a game world.", base: .imagery,
+                 saturation: 1.35, contrast: 1.15, tint: "#FFF0D2"),
+        MapTheme("adventure", "Adventure", "Bold, bright colours for exploring.", base: .standard,
+                 saturation: 1.7, contrast: 1.25, brightness: -0.02),
+        MapTheme("ice", "Ice", "Frosted blue on white.", base: .muted, contrast: 1.1, brightness: 0.02, grayscale: 1, tint: "#CDEBFF"),
     ]
 
     public static func theme(id: String) -> MapTheme { all.first { $0.id == id } ?? all[0] }
