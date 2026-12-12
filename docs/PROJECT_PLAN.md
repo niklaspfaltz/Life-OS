@@ -105,6 +105,8 @@ Anthropic API proxy were removed.
 | Claude proposes look and layout changes (accent, appearance, density, Home cards, tab bar; approval, history, undo part by part) | ✅ policy, tools and history (tested on both sides) · 🟡 device flow test and UI (next CI run) |
 | Claude reads 14 days of free and busy time, day kinds and suggestions (`get_day_context`); sets rules for what entries mean and adds ideas (never over the user's rules) | ✅ policy, tools and read parity (tested on both sides) · 🟡 device flow test (next CI run) |
 | Sign in with Apple; debug-only developer sign-in | 🟡 |
+| Personal server: set up on the first device, sign in with an account key (no Apple account needed) | ✅ backend (tested, deployed) · 🟡 app (next CI run, then on the device) |
+| Server address in Settings (replaces the built-in one; switching signs out and pauses sharing with Claude apps) | ✅ rules (tested) · 🟡 app (next CI run, then on the device) |
 
 ## Phase 7 — External MCP
 | Item | Status |
@@ -117,11 +119,13 @@ Anthropic API proxy were removed.
 | Claude apps screen (pairing code, connected apps, revoke, disconnect all) | 🟡 |
 | Background push so commands are applied without opening the app (APNs, debounced, token only for the answering device) | ✅ backend (tested) · 🟡 app |
 | Backend Docker image | ✅ runtime stage verified · build stage not run here (no npm access inside docker build) |
+| Postgres data layer (Neon/`pg`, embedded PGlite locally), rate limits in the database | ✅ (94 tests on PGlite and Postgres 17) |
+| Free hosting on Vercel with Neon (function, daily housekeeping cron, `backend/README.md`) | ✅ deployed and checked (health, options, OAuth metadata, MCP auth) · 🟡 first cron run, app against it |
 
 ## Phase 8 — Quality
-CI has not run since 5cc477c: GitHub does not start the jobs because the account's
-Actions billing is exhausted (private repository, macOS minutes count 10x). Rows marked
-"next CI run" wait for it.
+CI runs on GitHub-hosted runners, which are free while the repository is public. While
+it is private, the macOS minutes count 10x against the account's plan. Rows marked
+"next CI run" wait for it (the last run, 7047d0c, passed every job).
 
 | Item | Status |
 |---|---|

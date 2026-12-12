@@ -22,11 +22,12 @@ responsibility lives. It is the reference for every implementation decision.
              │ HTTPS (session token in Keychain)
              ▼
 ┌──────────────────────────── STANDARD backend (TypeScript / Node) ───────────────────────────┐
-│  /v1/auth       Sign in with Apple → session tokens                                          │
+│  /v1/auth       Account key (personal server) or Sign in with Apple → session tokens         │
 │  /v1/bridge     Authorised mirror upload, command queue, pending deletions, audit log        │
 │  /mcp           Remote MCP server (Streamable HTTP) protected by OAuth 2.1 + PKCE            │
 │  /authorize, /token, /register, /.well-known/*   OAuth authorization server                  │
-│  SQLite (node:sqlite) — users, tokens, permissions, encrypted mirror, commands, audit        │
+│  Postgres (Neon on Vercel, or embedded PGlite) — users, tokens, permissions, encrypted       │
+│  mirror, commands, audit, rate limits                                                        │
 └──────────────────────────────────────────────────────────────────────────────────────────────┘
              │                                              ▲
                                                             │ OAuth 2.1 + MCP
@@ -263,18 +264,22 @@ Claude apps.
 ## 7. Backend
 
 TypeScript on Node ≥ 22.13, Express 5, `@modelcontextprotocol/sdk`,
-`zod`, `jose`, built-in `node:sqlite`. Single process,
-single SQLite file on a persistent volume — intentionally small. All secrets
-come from environment variables (`backend/.env.example`). See
-`backend/README.md` for configuration and deployment (`backend/Dockerfile`,
-built from the repository root so `shared/tool-catalog.json` is included).
+`zod`, `jose`, Postgres through `pg`, or an embedded Postgres (PGlite) when no
+server is configured. It runs as a Vercel function with a free Neon database
+(`backend/vercel.json`, `src/vercel.ts`) or as a long-lived server
+(`backend/Dockerfile`, built from the repository root so
+`shared/tool-catalog.json` is included). Everything that must outlast a
+request, rate limits included, is in the database. All secrets come from
+environment variables (`backend/.env.example`); `backend/README.md` covers
+configuration and deployment.
 
 ```
 backend/src
-├── index.ts, app.ts, config.ts, db.ts, store.ts
+├── index.ts (server), vercel.ts (Vercel function), app.ts, config.ts, db.ts, store.ts
 ├── lib/        permissions, catalog, validator, authorizer (ports of StandardCore),
 │               scopes, time (Intl-based, DST-safe), text, crypto, rateLimit
-├── auth/       Sign in with Apple → device sessions; dev sign-in (non-production)
+├── auth/       account key (personal server) or Sign in with Apple → device sessions;
+│               dev sign-in (non-production)
 ├── bridge/     mirror + command queue, /v1/bridge routes
 ├── mcp/        reads (17 read tools over the mirror), writes (queued), executor, server
 ├── attest/     App Attest verification (attested sign-in)

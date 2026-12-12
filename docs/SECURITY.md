@@ -69,9 +69,23 @@ Settings → Claude → Activity.
   `nosniff` and `no-referrer` are always sent.
 * STANDARD runs no model and holds no Anthropic API key. Claude runs in the
   user's own Claude account and reaches STANDARD only through the MCP server.
-* App authentication: Sign in with Apple identity token verified against
-  Apple's JWKS (issuer, audience, expiry), then opaque random session tokens
-  (32 bytes). Only SHA-256 hashes of tokens are stored.
+* App authentication, then opaque random session tokens (32 bytes). Only
+  SHA-256 hashes of tokens are stored.
+  * Personal server (`OWNER_SIGN_IN`, the default without `APPLE_BUNDLE_ID`):
+    the first device to call `POST /v1/auth/claim` becomes the owner and
+    receives an account key (25 characters from a 32-character alphabet,
+    125 random bits). The server keeps only its SHA-256 hash; the app keeps
+    the key in the Keychain (this device only) and copies it to the clipboard
+    only locally and for 2 minutes. Claiming is atomic (one owner, also under
+    concurrent claims), sign-in attempts are limited to 10 per minute per
+    address, and a new key invalidates the old one. Until the server is
+    claimed, anyone who reaches it can claim it: claim it right after
+    deploying (the Vercel address is random). A server someone else claimed
+    shows up in the app as already set up; the fix is a new, empty database.
+    Owner sign-in has no attestation step, so it cannot be combined with
+    `APP_ATTEST=required`.
+  * Sign in with Apple identity tokens are verified against Apple's JWKS
+    (issuer, audience, expiry).
 * OAuth 2.1 for MCP clients: authorization code + PKCE S256 mandatory,
   dynamic client registration (https or loopback redirect URIs only), exact
   redirect URI match, tokens bound to the `/mcp` resource (RFC 8707),
@@ -89,6 +103,12 @@ Settings → Claude → Activity.
   purges the mirror and rejects open commands. `DELETE /v1/account` removes
   everything stored for the user.
 * Every query is scoped by `user_id` derived from the token — never from input.
+* Rate limits for sign-in, the consent page, the bridge and MCP are kept in
+  the database, so they hold across server instances (Vercel functions). The
+  OAuth endpoints keep the MCP SDK's own limits, which count per instance. The daily housekeeping
+  call `GET /internal/prune` needs `CRON_SECRET` as a bearer token and is a
+  404 otherwise. Switching the app to another server turns sharing with
+  Claude apps off until the user allows it for the new server.
 * Request bodies validated with zod. Tool arguments are validated against the
   catalog JSON schema with a port of the app's `ToolArgumentValidator`
   (unknown fields rejected), then by semantic checks (date formats, ranges,

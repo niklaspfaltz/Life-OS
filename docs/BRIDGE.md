@@ -17,9 +17,13 @@ Code: `backend/src/bridge/*` (server) and `StandardCore/Bridge/BridgeModels.swif
 
 ## Authentication
 
-Every route needs a device session: `Authorization: Bearer <token>`. The app gets the
-token from `POST /v1/auth/apple {"identityToken": "<Sign in with Apple JWT>"}`. In
-development it can use `POST /v1/auth/dev {"deviceId": "..."}` instead.
+Every route needs a device session: `Authorization: Bearer <token>`. The app asks
+`GET /v1/auth/options` which ways the server offers and gets the token from one of:
+
+* `POST /v1/auth/claim` (personal server, first device only; the answer also carries
+  the account key) or `POST /v1/auth/account-key {"accountKey": "XXXXX-…"}`;
+* `POST /v1/auth/apple {"identityToken": "<Sign in with Apple JWT>"}`;
+* in development, `POST /v1/auth/dev {"deviceId": "..."}`.
 
 ## Permissions — `GET/PUT /v1/bridge/permissions`
 

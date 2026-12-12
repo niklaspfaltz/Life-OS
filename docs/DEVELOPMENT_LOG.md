@@ -682,3 +682,76 @@
   mindful-pause countdown (44 pt). They now use `@ScaledMetric` (the year and
   month shrink rather than break). The prayer times Standby page keeps its
   fixed sizes, marked.
+
+### Fourth CI run (7047d0c)
+* All four jobs passed: StandardCore, backend, the new static Dynamic Type
+  check, and the iOS job (build, unsigned `.ipa`, unit tests, UI smoke test
+  with the accessibility audit at the default and the largest text size,
+  screenshot tour in light and dark).
+* Largest text size: nothing counted. The audit's findings were either under
+  the system bars (Travel, Screen time, Planner, Insights, Day planner) or not
+  reported again by the second audit of the settled screen (Insights, Goals,
+  Travel).
+* One compiler warning, in the unit tests (an unused value in
+  `JournalReflectionStoreTests`), fixed.
+
+### A free server: Vercel and Neon
+* Goal: Claude can reach the user's data without a paid Apple developer
+  account (Sign in with Apple needs an App Store or TestFlight build) and
+  without paying for hosting.
+* Backend data layer: Postgres instead of `node:sqlite`. With `DATABASE_URL`
+  it uses a `pg` pool, otherwise an embedded Postgres (PGlite) in
+  `DATABASE_PATH` (local development, Docker) or in memory (tests). One
+  schema migration with a version table under an advisory lock, so parallel
+  cold starts do not race. Transactions retry on serialization failures and
+  deadlocks, and a connection whose rollback failed is discarded. Rate limits
+  moved from memory into the database so they hold across instances. Empty
+  environment values now count as not set (a copied `.env.example` no longer
+  fails on `APPLE_BUNDLE_ID=`).
+* Vercel: `src/vercel.ts` builds the app once per instance; `api/index.js` and
+  `vercel.json` send every path to it (region fra1, 30 s limit). Idle
+  database connections are closed before Vercel suspends an instance
+  (`@vercel/functions`). A daily cron calls `GET /internal/prune`, which
+  needs `CRON_SECRET` and is a 404 without it. PGlite stays out of the
+  function bundle (7.6 MB instead of 24 MB).
+* Personal server sign-in (`OWNER_SIGN_IN`, on by default without
+  `APPLE_BUNDLE_ID`): `GET /v1/auth/options`, `POST /v1/auth/claim` (the first
+  device becomes the owner and gets an account key), `POST
+  /v1/auth/account-key`, `POST /v1/account/key` (new key, the old one stops
+  working). The key has 25 characters (125 random bits); the server stores
+  its SHA-256 hash. Sign-in attempts, the claim included, are limited to 10 a
+  minute per address. Deleting the account frees the server.
+* Tests: `test/owner.test.ts` (16): claim and its refusal, key sign-in in any
+  notation, wrong and short keys, renewal, six concurrent claims (one wins),
+  the guessing limit, configuration, the database rate limiter (refill,
+  namespaces, a clock that goes back, exactly 5 of 20 concurrent requests
+  allowed, pruning), and races on OAuth codes, refresh tokens and pairing
+  codes. Backend: 94 tests pass on PGlite and on Postgres 17 (also on Node
+  26). CI now runs them against a Postgres service as well and builds the
+  bundle.
+* Deployed to a new Vercel project (Hobby) with a Neon database (free, fra1).
+  Secrets were generated and piped into Vercel without being shown. Checked
+  on the production address: health (`database: postgres`), sign-in options
+  (personal server, not yet set up), OAuth metadata, `/mcp` answers 401 with
+  the resource metadata, prune and dev sign-in are 404s, `robots.txt`. The
+  address is not in the repository, which is public. Not yet checked: the
+  first cron run and the app against the server.
+* App: Settings → Account → Server takes the server's address (https; http
+  only for localhost; a trailing `/mcp` is accepted) after checking that a
+  STANDARD server answers there; it replaces the built-in address. The
+  sign-in offers what the server supports: *Set up this server*, the saved
+  account key, typing the key, Sign in with Apple, and the developer sign-in
+  in debug builds. After setting up, a sheet shows the account key until the
+  user confirms it is saved; Settings → Account → Account key shows, copies
+  (this device only, cleared after 2 minutes) and replaces it. The key is in
+  the Keychain, per server, this device only. Switching servers signs out,
+  turns sharing with Claude apps off until the user allows it for the new
+  server, and restarts the Claude mirror. Claude apps without a server now
+  link to the server screen. The sign-out note no longer claims that signing
+  out stops Claude: connected apps keep reading what was shared until they
+  are disconnected.
+* Checks: StandardCore 250 tests (new: server address and account key
+  rules). `scripts/check-ios.sh`: the type-check mirror found an
+  initialization-order error in `AppModel` (fixed), then passed; syntax,
+  duplicate types and Dynamic Type pass. The SwiftUI screens are compiled
+  only by the next CI run.
