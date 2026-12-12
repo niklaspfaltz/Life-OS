@@ -124,7 +124,7 @@ jobs:
             -destination "id=$SIMULATOR_ID" -resultBundlePath TestResults.xcresult \
             -skip-testing:STANDARDUITests/ScreenshotTourTests \
             CODE_SIGNING_ALLOWED=NO test-without-building > test.log 2>&1 || status=$?
-          grep -E "Test (Case|Suite)|error:|XCTAssert|failed|passed|ACCESSIBILITY|SCREENSHOT" test.log | head -2000
+          grep -E "Test (Case|Suite)|error:|XCTAssert|failed|passed|ACCESSIBILITY|SCREENSHOT|DIAGNOSTIC" test.log | head -2500
           xcrun xcresulttool get test-results summary --path TestResults.xcresult || true
           exit $status
       - name: Screenshot tour with sample data (light and dark; light run recorded)

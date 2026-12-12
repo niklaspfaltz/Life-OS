@@ -141,9 +141,14 @@ struct GoalTemplate: Identifiable, Hashable {
     ]
 }
 
-/// Inline goal creation: type a title and press return, or start from a template.
+/// Inline goal creation: type a title and press Done, or start from a template.
+///
+/// Every control stays whole on screen at every text size: the title field gets its own line at
+/// accessibility sizes, and the templates are a menu rather than a row of chips running off the
+/// edge (a half-visible chip fails the contrast audit and cannot be read).
 struct QuickGoalSection: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var error: String?
     var onTemplate: (GoalTemplate) -> Void
 
@@ -153,43 +158,61 @@ struct QuickGoalSection: View {
 
     var body: some View {
         Section {
-            HStack {
-                Image(systemName: "plus.circle.fill").foregroundStyle(StandardColor.accent).accessibilityHidden(true)
-                TextField("Quick goal – type and press return", text: $title)
-                    .focused($focused)
-                    .submitLabel(.done)
-                    .onSubmit(create)
-                    .accessibilityIdentifier("goals.quickAdd")
-                Menu {
-                    Picker("Horizon", selection: $horizon) {
-                        Text("Short term").tag(GoalHorizon.short)
-                        Text("Long term").tag(GoalHorizon.long)
-                    }
-                } label: {
-                    Text(horizon == .short ? "Short" : "Long")
-                        .font(StandardFont.caption)
-                        .foregroundStyle(StandardColor.textSecondary)
+            let row = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: StandardSpacing.xxs))
+                : AnyLayout(HStackLayout(spacing: StandardSpacing.xs))
+            row {
+                HStack(spacing: StandardSpacing.xs) {
+                    Image(systemName: "plus.circle.fill").foregroundStyle(StandardColor.accent).accessibilityHidden(true)
+                    TextField("New goal", text: $title)
+                        .focused($focused)
+                        .submitLabel(.done)
+                        .onSubmit(create)
+                        .accessibilityIdentifier("goals.quickAdd")
+                        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 }
-                .accessibilityLabel("Horizon")
+                horizonMenu
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(GoalTemplate.all) { template in
-                        Button { onTemplate(template) } label: {
-                            Label(template.title, systemImage: template.symbol).font(StandardFont.caption)
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(StandardColor.accent)
+            Menu {
+                ForEach(GoalTemplate.all) { template in
+                    Button { onTemplate(template) } label: {
+                        Label(template.title, systemImage: template.symbol)
                     }
                 }
+            } label: {
+                Label("Start from a template", systemImage: "rectangle.stack")
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            .accessibilityIdentifier("goals.templates")
         } header: {
             Text("Start a goal").sectionText()
         } footer: {
-            Text("A quick goal is tracked by hand; add milestones later in its detail. Templates open the editor prefilled.")
+            Text("Type a title and press Done. A quick goal is tracked by hand; add milestones later in its detail. A template opens the editor prefilled.")
                 .sectionText()
         }
+    }
+
+    /// Short or long term for the quick goal, with a full-size tap target.
+    private var horizonMenu: some View {
+        Menu {
+            Picker("Horizon", selection: $horizon) {
+                Text("Short term").tag(GoalHorizon.short)
+                Text("Long term").tag(GoalHorizon.long)
+            }
+        } label: {
+            HStack(spacing: StandardSpacing.xxs) {
+                Text(horizon == .short ? "Short term" : "Long term")
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            }
+            .font(StandardFont.caption)
+            .foregroundStyle(StandardColor.textSecondary)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .fixedSize()
+        .accessibilityLabel("Horizon")
+        .accessibilityValue(horizon == .short ? "Short term" : "Long term")
     }
 
     private func create() {

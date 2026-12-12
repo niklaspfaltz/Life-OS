@@ -614,3 +614,27 @@
 * Health on the sideloaded app: still the "development" HealthKit error. Most
   likely Sideloadly signing with a free Apple ID drops or mismatches the
   HealthKit entitlement; the app now explains this, but it is not fixed.
+
+## Session 4 — 2026-12-12
+
+### First CI run since the billing block
+* The repository was made public, so GitHub-hosted runners are free again;
+  the blocked run for 21c2d13 was re-run. The Xcode build of everything from
+  sessions 2 and 3 passed (Simulator build, unsigned device build, `.ipa`
+  artifact), as did StandardCore and the backend. The screenshot tour passed
+  in light and dark.
+* Three UI tests failed, fixed here:
+  * Accessibility audit, Goals: the quick goal's horizon menu was a 32×14 pt
+    tap target, and the template chips ran off the edge in a horizontal row (a
+    half-visible chip failed the contrast audit). At the largest text size the
+    title field was squeezed to 155 pt and clipped. Now the horizon menu has a
+    44 pt target and reads "Short term" / "Long term", the title field
+    ("New goal") gets its own line at accessibility sizes, and the templates
+    are a "Start from a template" menu.
+  * `testStandbyLinkOpensAboveAnEditorAndKeepsIt`: standby did not appear.
+    The result bundle cannot be downloaded from this environment (its storage
+    host is blocked), so the cause is not known yet. The test now hands the
+    link to STANDARD with `XCUIApplication.open(_:)` (as Shortcuts does,
+    without the system's "Open in …?" prompt that `XCUIDevice.system.open`
+    can raise) and, if standby still does not open, prints a screenshot and
+    the app and SpringBoard element trees (`DIAGNOSTIC` lines) to the log.
