@@ -638,3 +638,20 @@
     without the system's "Open in …?" prompt that `XCUIDevice.system.open`
     can raise) and, if standby still does not open, prints a screenshot and
     the app and SpringBoard element trees (`DIAGNOSTIC` lines) to the log.
+
+### Second CI run (2107474)
+* The default-size accessibility audit passed with the Goals changes.
+* Standby link test: `XCUIApplication.open(_:)` relaunched STANDARD (the
+  diagnostics showed a fresh onboarding screen), so standby rightly stayed
+  closed. Back to `XCUIDevice.system.open(_:)`; the test now confirms the
+  system's "Open in …?" prompt whenever it shows within 25 s (the first run
+  only waited 3 s for it) and prints SpringBoard's element tree first if
+  standby still does not open.
+* Largest text size: the template menu label was cut after two lines; it now
+  reads "Templates". The Dynamic Type audit also reported text styles that do
+  scale (Focus, Settings, a section header) as "partially unsupported" in
+  this run but not in the one before, with the same code. Text-size findings
+  now count when a second audit of the settled screen reports them again;
+  the others are printed as not reproduced.
+* Focus: the duration chips (15–90) squeezed their numbers onto two lines at
+  the largest text size; they now wrap to a second row (FlowLayout).

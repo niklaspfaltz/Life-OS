@@ -88,7 +88,8 @@ struct FocusView: View {
             }
             .pickerStyle(.segmented)
             Text("\(preferences.focus.focusMinutes)").font(StandardFont.metricLarge(size: timerSize)) + Text(" min").font(StandardFont.title).foregroundStyle(StandardColor.textSecondary)
-            HStack(spacing: StandardSpacing.s) {
+            // Wraps to a second row at large text sizes instead of squeezing the numbers.
+            FlowLayout(spacing: StandardSpacing.s) {
                 ForEach([15, 25, 45, 60, 90], id: \.self) { minutes in
                     FilterChip("\(minutes)", selected: preferences.focus.focusMinutes == minutes) {
                         preferences.focus.focusMinutes = minutes

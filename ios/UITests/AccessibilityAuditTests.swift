@@ -17,7 +17,8 @@ import XCTest
 /// happens at larger sizes. In CI these predictions flagged the same texts wherever they sat
 /// on screen, while the app run at the largest size showed them whole and scaled (screenshots
 /// in the log). So those two audits run where they can observe instead of predict: on every
-/// screen at the largest accessibility text size (`testLargestTextSize…`), failing the same way.
+/// screen at the largest accessibility text size (`testLargestTextSize…`), failing the same way
+/// when a second audit of the screen confirms the finding (see `audit`).
 final class AccessibilityAuditTests: XCTestCase {
     /// Everything except the two text-size audits, which run at the largest size.
     private static let defaultSizeTypes = XCUIAccessibilityAuditType.all.subtracting([.textClipped, .dynamicType])
@@ -103,6 +104,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
         for finding in findings.failures { print("ACCESSIBILITY (largest text): \(finding)") }
         for finding in findings.underSystemBars { print("ACCESSIBILITY (largest text, under system bars, not failing): \(finding)") }
+        for finding in findings.notReproduced { print("ACCESSIBILITY (largest text, not reproduced, not failing): \(finding)") }
         XCTAssertTrue(findings.failures.isEmpty, "\(findings.failures.count) issue(s) at the largest text size:\n\(findings.report)")
     }
 
@@ -128,9 +130,34 @@ final class AccessibilityAuditTests: XCTestCase {
         // An audit taken during a push or tab transition sees text and backgrounds out of step.
         waitForSettledScreen(app)
         let bars = systemBarFrames(app)
+        let first = auditOnce(app, screen: screen, bars: bars, types: types)
+        var failures = first.failures
+        // The text-size audits watch the app re-render while they change the text size. On a busy
+        // CI machine they sometimes look before the text has scaled and report text styles that do
+        // scale as "partially unsupported": one run flagged Focus, Settings and a section header,
+        // the run before did not, with the same code. So their findings count when a second audit
+        // of the settled screen reports them again; the others are listed, not failing.
+        if types.isSubset(of: Self.largestSizeTypes), !failures.isEmpty {
+            waitForSettledScreen(app)
+            let again = Set(auditOnce(app, screen: screen, bars: bars, types: types).failures)
+            findings.notReproduced += failures.filter { !again.contains($0) }
+            failures = failures.filter { again.contains($0) }
+        }
+        findings.failures += failures
+        findings.underSystemBars += first.underBars
+        if !failures.isEmpty { printScreenshot(app, "audit \(screen)") }
+        if !bars.isEmpty {
+            findings.notes.append("[\(screen)] system zones: " + bars.map(Self.describe).joined(separator: ", "))
+        }
+    }
+
+    /// One audit of the screen. It occasionally times out on a busy CI machine; one retry, then
+    /// that counts as a failure.
+    @MainActor
+    private func auditOnce(_ app: XCUIApplication, screen: String, bars: [CGRect],
+                           types: XCUIAccessibilityAuditType) -> (failures: [String], underBars: [String]) {
         var failures: [String] = []
         var underBars: [String] = []
-        // The audit occasionally times out on a busy CI machine; one retry, then it counts as a failure.
         for attempt in 1...2 {
             failures = []
             underBars = []
@@ -141,12 +168,7 @@ final class AccessibilityAuditTests: XCTestCase {
                 if attempt == 2 { failures.append("[\(screen)] audit could not run: \(error.localizedDescription)") }
             }
         }
-        findings.failures += failures
-        findings.underSystemBars += underBars
-        if !failures.isEmpty { printScreenshot(app, "audit \(screen)") }
-        if !bars.isEmpty {
-            findings.notes.append("[\(screen)] system zones: " + bars.map(Self.describe).joined(separator: ", "))
-        }
+        return (failures, underBars)
     }
 
     @MainActor
@@ -202,12 +224,17 @@ final class AccessibilityAuditTests: XCTestCase {
 private struct AuditFindings {
     var failures: [String] = []
     var underSystemBars: [String] = []
+    /// Text-size findings a second audit of the same screen did not report again.
+    var notReproduced: [String] = []
     var notes: [String] = []
 
     var report: String {
         var sections = [failures.isEmpty ? "No accessibility issues." : failures.joined(separator: "\n")]
         if !underSystemBars.isEmpty {
             sections.append("Under system bars (not failing):\n" + underSystemBars.joined(separator: "\n"))
+        }
+        if !notReproduced.isEmpty {
+            sections.append("Not reproduced by a second audit (not failing):\n" + notReproduced.joined(separator: "\n"))
         }
         if !notes.isEmpty { sections.append(notes.joined(separator: "\n")) }
         return sections.joined(separator: "\n\n")

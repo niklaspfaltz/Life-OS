@@ -95,9 +95,10 @@ extension XCTestCase {
     /// Prints what was on screen when a step failed: a screenshot, then each app's element tree
     /// as "DIAGNOSTIC [name] …" lines, for CI runs whose result bundle cannot be downloaded.
     @MainActor
-    func printDiagnostics(_ apps: [XCUIApplication], _ name: String, maxLines: Int = 150) {
+    func printDiagnostics(_ apps: [XCUIApplication], _ name: String, maxLines: Int = 200) {
         if let first = apps.first { printScreenshot(first, "\(name), failure") }
         for app in apps {
+            print("DIAGNOSTIC [\(name)] state \(app.state.rawValue) (4 = running in the foreground)")
             let lines = app.debugDescription.split(separator: "\n")
             for line in lines.prefix(maxLines) { print("DIAGNOSTIC [\(name)] \(line)") }
             if lines.count > maxLines { print("DIAGNOSTIC [\(name)] … \(lines.count - maxLines) more lines") }

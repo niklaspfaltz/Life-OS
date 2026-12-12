@@ -149,16 +149,20 @@ final class SmokeTests: XCTestCase {
         field.tap()
         field.typeText("Unsaved title")
 
-        // Handed to STANDARD itself, as the Shortcuts "Open URLs" action does. If iOS still asks
-        // before it follows the link, confirm.
-        app.open(try XCTUnwrap(URL(string: "standard://standby/weather")))
+        // Opened by the system, as the Shortcuts "Open URLs" action does. (`XCUIApplication.open`
+        // would relaunch the app and lose the editor.) iOS may first ask "Open in STANDARD?", and
+        // on a busy CI machine that prompt can take a while: confirm it whenever it shows.
+        XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "standard://standby/weather")))
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let confirm = springboard.buttons["Open"]
-        if confirm.waitForExistence(timeout: 3) { confirm.tap() }
-
         let close = app.buttons["standby.close"].firstMatch
-        guard close.waitForExistence(timeout: 10) else {
-            printDiagnostics([app, springboard], "Standby link")
+        let deadline = Date().addingTimeInterval(25)
+        while !close.exists, Date() < deadline {
+            if confirm.exists { confirm.tap() }
+            _ = close.waitForExistence(timeout: 1)
+        }
+        guard close.exists else {
+            printDiagnostics([springboard, app], "Standby link")
             XCTFail("Standby did not open from the link")
             return
         }

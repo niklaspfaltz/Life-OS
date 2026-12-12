@@ -180,7 +180,8 @@ struct QuickGoalSection: View {
                     }
                 }
             } label: {
-                Label("Start from a template", systemImage: "rectangle.stack")
+                // Short enough for one line at the largest text size (a menu label is cut after two).
+                Label("Templates", systemImage: "rectangle.stack")
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
