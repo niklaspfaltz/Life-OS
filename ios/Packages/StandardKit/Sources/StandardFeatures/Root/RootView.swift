@@ -72,7 +72,9 @@ public struct RootView: View {
             .tag(RootTab.more)
         }
         .tint(StandardColor.textPrimary)
-        .preferredColorScheme(app.preferences.appearance.colorScheme)
+        // Light, Dark or System for every window. `preferredColorScheme(nil)` does not go back to
+        // the system setting once Light or Dark was chosen, so the windows carry the choice.
+        .onChange(of: app.preferences.appearance, initial: true) { _, appearance in appearance.applyToWindows() }
         .environment(\.standardDensity, app.preferences.density)
         .onChange(of: app.preferences.accent, initial: true) { _, accent in StandardTheme.shared.accent = accent }
         .sheet(item: $sheet, onDismiss: {
@@ -206,11 +208,19 @@ public struct RootView: View {
 }
 
 extension AppearancePreference {
-    var colorScheme: ColorScheme? {
+    var userInterfaceStyle: UIUserInterfaceStyle {
         switch self {
-        case .system: nil
+        case .system: .unspecified
         case .light: .light
         case .dark: .dark
+        }
+    }
+
+    /// Sets the style on every window of the app, sheets and covers included; `.unspecified`
+    /// follows the system again. Standby stays dark on its own (`StandbyHostingController`).
+    @MainActor func applyToWindows() {
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for window in scene.windows { window.overrideUserInterfaceStyle = userInterfaceStyle }
         }
     }
 }

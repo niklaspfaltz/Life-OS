@@ -122,6 +122,12 @@ final class StandbyRoute {
 final class StandbyHostingController: UIHostingController<AnyView> {
     var onGone: (() -> Void)?
 
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        // Dark whatever the app's appearance, which is set on the window.
+        overrideUserInterfaceStyle = .dark
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         guard isBeingDismissed || presentingViewController == nil || presentingViewController?.isBeingDismissed == true
