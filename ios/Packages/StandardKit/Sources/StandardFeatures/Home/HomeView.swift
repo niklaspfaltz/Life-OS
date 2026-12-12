@@ -128,7 +128,7 @@ struct HomeView: View {
                     Image(systemName: "sparkles").foregroundStyle(StandardColor.accent).accessibilityHidden(true)
                     Text("New in Life OS").font(StandardFont.headline)
                 }
-                Text("Journal designs, a morning page and an evening reflection, plus a guide to everything Life OS can do.")
+                Text("Directions that show which bus or train to take and guide you step by step, Home widgets you arrange, new map designs and eight app icons.")
                     .font(StandardFont.callout)
                     .foregroundStyle(StandardColor.textSecondary)
                 HStack(spacing: StandardSpacing.s) {

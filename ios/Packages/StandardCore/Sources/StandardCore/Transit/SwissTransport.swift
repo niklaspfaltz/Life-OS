@@ -98,6 +98,7 @@ public enum SwissTransport {
         let category: String?
         let number: String?
         let to: String?
+        let passList: [Checkpoint]?
     }
 
     private struct Section: Decodable {
@@ -142,8 +143,10 @@ public enum SwissTransport {
                     return TransitLeg(line: nil, category: nil, direction: nil, from: a, to: b, departure: dep, arrival: arr,
                                       platform: nil, isWalk: true)
                 }
+                var seen = Set<String>()
+                let stops = (journey.passList ?? []).compactMap { $0.station?.stop }.filter { seen.insert($0.id).inserted }
                 return TransitLeg(line: lineName(journey), category: journey.category, direction: journey.to, from: a, to: b,
-                                  departure: dep, arrival: arr, platform: start.livePlatform)
+                                  departure: dep, arrival: arr, platform: start.livePlatform, stops: stops)
             }
             return TransitConnection(from: fromStop, to: toStop, departure: departure, arrival: arrival,
                                      platform: connection.from?.livePlatform, transfers: connection.transfers ?? max(0, legs.filter { !$0.isWalk }.count - 1),

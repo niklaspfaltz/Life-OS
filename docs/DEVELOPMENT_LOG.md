@@ -804,3 +804,50 @@
   They are colour treatments of Apple's map (no third-party tiles), checked
   against approximate map colours before choosing them. A test keeps every
   treatment in range and the night styles dark.
+
+### Life OS and eight app icons
+* People see the name Life OS: display name, permission texts, screens,
+  Claude's tool texts, the server's approval page and the CI artifact
+  (`LifeOS-ipa`). Code names, the bundle identifier, the data store and the
+  Keychain service keep their names, so an update keeps everyone's data.
+* Settings → Look → App icon offers eight icons, each with dark and tinted
+  images, rendered by `design/app-icon/alternates.mjs`. A test keeps the
+  choices and the asset catalog in step.
+
+### Map: which connection to take, and directions to follow
+* Directions start from the place card. Walk and Drive come from Apple Maps;
+  Transit plans from the Swiss timetable: the two nearest stops within
+  1.5 km of the start and of the destination (`/locations`, coordinates
+  rounded to about 100 m), up to four connection queries at once, each asked
+  for when you can be at that stop. Trips that leave earlier without arriving
+  earlier are dropped; the rest are listed by when to set off.
+* Each trip shows departure → arrival at the door, live delay, the walk, the
+  lines and the time in all; tapping one shows the steps (walk to the stop,
+  line and direction, platform, number of stops, get off at, arrival) and
+  draws them: rides in the line's colour with a dot at every stop (from the
+  connection's pass list), drives solid, walks dotted.
+* Go opens step-by-step directions in full screen: the map follows you and
+  your heading, the banner says what to do next and how far, "Then: …" shows
+  the step after, and the bar below shows arrival, time left and distance.
+  Steps move on as you reach them (the radius grows with the GPS accuracy).
+  Apple's instructions describe the start of each stretch, so each step
+  announces the turn at its end. On foot or by car, three fixes off the route
+  (with a good fix) find a new way to the end of that stretch. On a bus or
+  train the banner counts down to departure, then counts the stops and warns
+  one stop before you get off. Walks to and from the stops get street
+  directions before you start.
+* The screen stays on while directions are open; location updates run only
+  then (when in use, no background mode). Spoken directions are optional and
+  off by default (on the device, other audio is lowered while it speaks);
+  VoiceOver users hear each new step.
+* The location permission text and the Travel footer say what is sent to the
+  timetable for directions. The app guide's Get around chapter explains the
+  map and directions; the guide version is 4, so Home shows "New in Life OS"
+  once, now naming directions, Home widgets, map designs and app icons.
+* Tests (StandardCore, 274 pass): distances, nearest stops, the trips worth
+  taking, pairing stops into questions, steps for a public transport trip,
+  street steps announcing each turn, moving on and measuring what is left,
+  leaving the way only with a good fix, rerouting the stretch under way, the
+  stops still to come, the pass list. The iOS check passes (type check of the
+  Linux mirror, syntax of every file, Dynamic Type); the SwiftUI and MapKit
+  files compile only in CI, which waits for the account's billing.

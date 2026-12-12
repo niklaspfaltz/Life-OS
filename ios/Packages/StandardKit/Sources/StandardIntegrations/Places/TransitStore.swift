@@ -3,6 +3,17 @@ import Observation
 import StandardCore
 import StandardData
 
+/// Trips found for the map, with where their stops are.
+public struct TransitPlan: Equatable, Sendable {
+    public var itineraries: [TransitItinerary]
+    public var stopPoints: [String: GeoPoint]
+
+    public init(itineraries: [TransitItinerary], stopPoints: [String: GeoPoint]) {
+        self.itineraries = itineraries
+        self.stopPoints = stopPoints
+    }
+}
+
 /// Live connections for the saved routes, from transport.opendata.ch. Fetched only while a
 /// screen shows them; nothing runs in the background.
 @MainActor
@@ -82,6 +93,38 @@ public final class TransitStore {
     public func nearbyStops(latitude: Double, longitude: Double) async throws -> [TransitStop] {
         guard let url = SwissTransport.nearbyStopsURL(latitude: latitude, longitude: longitude) else { return [] }
         return try SwissTransport.parseStops(try await fetcher.data(from: url))
+    }
+
+    /// Door-to-door trips for the map: the stops near both ends (each point rounded to about
+    /// 100 m), then up to four connection queries at once. Fails with a `TransitPlanProblem`
+    /// when there is nothing to show, or with the first network error when every query failed.
+    public func plan(from origin: GeoPoint, to destination: GeoPoint, now: Date = Date()) async throws -> TransitPlan {
+        async let startStops = nearbyStops(latitude: origin.latitude, longitude: origin.longitude)
+        async let endStops = nearbyStops(latitude: destination.latitude, longitude: destination.longitude)
+        let (starts, ends) = try await (startStops, endStops)
+        let requests = try TransitItineraryPlanner.requests(from: origin, to: destination, startStops: starts, endStops: ends, now: now)
+        let urls = requests.compactMap { SwissTransport.connectionsURL(from: $0.from, to: $0.to, query: $0.query, limit: 4) }
+        let fetcher = self.fetcher
+        let answers = await withTaskGroup(of: Result<[TransitConnection], Error>.self) { group in
+            for url in urls {
+                group.addTask {
+                    do { return .success(try SwissTransport.parseConnections(try await fetcher.data(from: url))) } catch { return .failure(error) }
+                }
+            }
+            var answers: [Result<[TransitConnection], Error>] = []
+            for await answer in group { answers.append(answer) }
+            return answers
+        }
+        let connections = answers.flatMap { (try? $0.get()) ?? [] }
+        let failures = answers.compactMap { answer -> Error? in
+            if case .failure(let error) = answer { return error }
+            return nil
+        }
+        if failures.count == answers.count, let first = failures.first { throw first }
+        let stopPoints = TransitItineraryPlanner.stopPoints(starts + ends)
+        let trips = TransitItineraryPlanner.itineraries(connections, from: origin, to: destination, stopPoints: stopPoints, now: now)
+        guard !trips.isEmpty else { throw TransitPlanProblem.noConnections }
+        return TransitPlan(itineraries: trips, stopPoints: stopPoints)
     }
 
     // MARK: Routes

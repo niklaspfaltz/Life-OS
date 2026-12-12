@@ -48,9 +48,13 @@ public struct TransitLeg: Codable, Hashable, Sendable {
     public var arrival: TransitTime
     public var platform: String?
     public var isWalk: Bool
+    /// The stops the vehicle calls at, from `from` to `to` (both included) when the operator
+    /// lists them: for the line on the map and the number of stops.
+    public var stops: [TransitStop]
 
     public init(line: String?, category: String?, direction: String?, from: TransitStop, to: TransitStop,
-                departure: TransitTime, arrival: TransitTime, platform: String?, isWalk: Bool = false) {
+                departure: TransitTime, arrival: TransitTime, platform: String?, isWalk: Bool = false,
+                stops: [TransitStop] = []) {
         self.line = line
         self.category = category
         self.direction = direction
@@ -60,9 +64,34 @@ public struct TransitLeg: Codable, Hashable, Sendable {
         self.arrival = arrival
         self.platform = platform
         self.isWalk = isWalk
+        self.stops = stops
     }
 
-    public var symbol: String {
+    private enum CodingKeys: String, CodingKey {
+        case line, category, direction, from, to, departure, arrival, platform, isWalk, stops
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        line = try c.decodeIfPresent(String.self, forKey: .line)
+        category = try c.decodeIfPresent(String.self, forKey: .category)
+        direction = try c.decodeIfPresent(String.self, forKey: .direction)
+        from = try c.decode(TransitStop.self, forKey: .from)
+        to = try c.decode(TransitStop.self, forKey: .to)
+        departure = try c.decode(TransitTime.self, forKey: .departure)
+        arrival = try c.decode(TransitTime.self, forKey: .arrival)
+        platform = try c.decodeIfPresent(String.self, forKey: .platform)
+        isWalk = try c.decodeIfPresent(Bool.self, forKey: .isWalk) ?? false
+        stops = try c.decodeIfPresent([TransitStop].self, forKey: .stops) ?? []
+    }
+
+    /// Stops ridden: 3 when the vehicle calls at two stops in between. nil without the list.
+    public var stopCount: Int? { stops.count >= 2 ? stops.count - 1 : nil }
+
+    public var symbol: String { Self.symbol(category: category, isWalk: isWalk) }
+
+    /// An SF Symbol for a vehicle of this category (or for walking).
+    public static func symbol(category: String?, isWalk: Bool = false) -> String {
         if isWalk { return "figure.walk" }
         switch (category ?? "").uppercased() {
         case "B", "BUS", "NFB", "KB", "EXB", "NB": return "bus.fill"

@@ -6,7 +6,7 @@ import Foundation
 public enum AppGuide {
     /// Raised when the guide gains something worth showing to people who already saw it:
     /// Home then offers "What's new" once.
-    public static let version = 3
+    public static let version = 4
 
     public struct Feature: Hashable, Sendable {
         public let title: String
@@ -99,9 +99,10 @@ public enum AppGuide {
                 ],
                 choice: .connections, settingsPath: "Settings → Apple Health"),
         Chapter(id: "travel", title: "Get around", symbol: AppModule.travel.symbol,
-                summary: "Save trips and see the next bus or train with live delays, right when your training or class ends.",
+                summary: "Find a place, see which bus or train to take with live delays, and follow the way step by step on foot, by car or by public transport.",
                 modules: [.travel],
                 features: [
+                    Feature(title: "Map and directions", detail: "Search a place, compare walking, driving and public transport, pick a connection and tap Go: the screen stays on, says when to turn or get off, and finds a new way if you leave it. Map designs from Calm to Arcade neon."),
                     Feature(title: "Trips", detail: "From one stop to another, any time, or tied to calendar entries like “Fussball”: after it ends, or to get there in time."),
                     Feature(title: "Live delays", detail: "Departures, platforms and delays for all Swiss operators, refreshed while you look. Your next ride also shows on Home."),
                     Feature(title: "Standby", detail: "Flip clock, weather, today's calendar and more as fullscreen pages to leave open on a stand. A Shortcuts automation opens it when you plug in."),

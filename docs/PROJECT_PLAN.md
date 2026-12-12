@@ -54,7 +54,7 @@ widgets or Live Activity at runtime.
 | Insights (week / month) | ✅ logic · 🟡 UI |
 | My modules: user-defined trackers (typed fields, day summary, chart, goal, Home card, history with undo) | ✅ logic, SwiftData tests and UI smoke test (CI) · 🟡 on a device |
 | Look: accent presets, density, appearance (Settings → Look; widgets and Live Activity follow the accent) | ✅ presets and contrast (tested) · 🟡 UI |
-| App guide (every feature, choices for look, journal, day planner, connections; reopen in Settings → Help; "New in STANDARD" on Home) and Settings grouped by topic | ✅ guide content (tested) · 🟡 UI (next CI run) |
+| App guide (every feature, choices for look, journal, day planner, connections; reopen in Settings → Help; "New in Life OS" on Home) and Settings grouped by topic | ✅ guide content (tested) · 🟡 UI (next CI run) |
 
 ## Phase 3b — Session 3 additions
 | Item | Status |
@@ -65,6 +65,9 @@ widgets or Live Activity at runtime.
 | Standby screens (flip clock, weather, today, next up, day progress, world clock, prayer) | ✅ weather/standby logic (tested) · 🟡 UI on device |
 | Travel: Swiss public transport, live delays, tied to calendar entries | ✅ parsing and planning (tested) · 🟡 live API on device |
 | Map: 19 designs, routes, saved places, offline area images | ✅ themes (tested) · 🟡 rendering on device |
+| Map directions: which bus or train (nearest stops, trips worth taking, platform, stops, live delays), walk and drive from Apple Maps, drawn by line | ✅ planning and steps (tested) · 🟡 compile (next CI run) · 🟡 live API on device |
+| Step-by-step navigation on foot, by car and by public transport (screen on, optional voice, VoiceOver, new route when you leave it, get-off warning) | ✅ progress, rerouting and stop counting (tested) · 🟡 compile (next CI run) · 🟡 on device |
+| Life OS name, eight app icons with dark and tinted images | ✅ choices and assets in step (tested) · 🟡 compile (next CI run) |
 | Faith: optional, device only; prayer times (sun-based), reminders, morning card, Home line | ✅ solar times and schedule (tested) · 🟡 UI on device |
 | Journal photo of the day, album, year in review | ✅ album logic (tested) · 🟡 camera and UI on device |
 | Screen time: log + goal + trend, mindful pause (Shortcuts), phone-free times, bedtime, weekly check-in | ✅ logic (tested) · 🟡 Shortcuts flow on device · ❌ app blocking (needs Family Controls entitlement) |

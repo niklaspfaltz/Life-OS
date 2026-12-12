@@ -75,7 +75,7 @@ targets:
             CFBundleURLSchemes: [standard]
         NSCalendarsFullAccessUsageDescription: Life OS shows your Apple Calendar events next to your plan. It changes an event only when you save a change or approve one.
         NSRemindersFullAccessUsageDescription: Life OS can show your Apple Reminders in the planner, read only. It never changes or deletes them.
-        NSLocationWhenInUseUsageDescription: Life OS shows where you are on the map and starts routes there, only when you tap a location or route button. Your location is not stored or sent to the Life OS server.
+        NSLocationWhenInUseUsageDescription: Life OS shows where you are on the map, starts directions there and guides you on the way, only after you tap a location, Directions or Go button. For public transport, the start and destination, rounded to about 100 m, are sent to the Swiss timetable (transport.opendata.ch) to find stops nearby. Your location is not stored or sent to the Life OS server.
         NSFaceIDUsageDescription: Life OS uses Face ID to unlock your journal when you turn on the journal lock.
         NSCameraUsageDescription: Life OS opens the camera when you take today's photo for your journal. Photos stay in your journal and iCloud.
         NSHealthShareUsageDescription: Life OS reads sleep, activity, heart rate and workouts to show them in Health, Home and Insights. Health data is never written or stored by Life OS.

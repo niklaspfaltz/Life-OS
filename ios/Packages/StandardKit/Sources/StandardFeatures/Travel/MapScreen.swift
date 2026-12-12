@@ -5,7 +5,9 @@ import StandardData
 import StandardDesign
 import StandardIntegrations
 
-/// The map: designs, search, saved destinations, routes and offline areas.
+/// The map: designs, search, saved destinations, directions on foot, by car and by public
+/// transport (which bus or train, from which platform, with live delays), step-by-step
+/// navigation and offline areas.
 struct MapScreen: View {
     @Environment(AppModel.self) private var app
 
@@ -15,12 +17,22 @@ struct MapScreen: View {
     @State private var query = ""
     @State private var results: [MKMapItem] = []
     @State private var searching = false
-    @State private var route: MKRoute?
-    @State private var transitETA: MKDirections.ETAResponse?
     @State private var travelMode: TravelMode = .walking
-    @State private var routing = false
     @State private var sheet: Sheet?
     @State private var error: String?
+    // Directions to the selected place, once asked for.
+    @State private var showsDirections = false
+    @State private var origin: GeoPoint?
+    @State private var routes: [TravelMode: MKRoute] = [:]
+    @State private var routeSteps: [TravelMode: [NavStep]] = [:]
+    @State private var loading: Set<TravelMode> = []
+    @State private var plan: TransitPlan?
+    @State private var planProblem: String?
+    @State private var chosenTrip: String?
+    @State private var showsTripSteps = false
+    @State private var preparing = false
+    @State private var navigation: NavigationSession?
+    @State private var now = Date()
 
     enum TravelMode: String, CaseIterable, Identifiable {
         case walking, driving, transit
@@ -36,44 +48,57 @@ struct MapScreen: View {
         let theme = MapTheme.theme(id: app.preferences.mapThemeID)
         let places = app.preferences.savedPlaces
         let stops = transitStops
-            Map(position: $position, selection: $selection) {
-                UserAnnotation()
-                ForEach(places) { place in
-                    Marker(place.name, systemImage: "star.fill", coordinate: place.coordinate)
-                        .tint(.yellow)
-                        .tag("place:\(place.id)")
-                }
-                ForEach(Array(results.enumerated()), id: \.offset) { index, item in
-                    Marker(item: item).tag("result:\(index)")
-                }
-                ForEach(stops) { stop in
-                    if let coordinate = stop.coordinate {
-                        Annotation(stop.name, coordinate: coordinate) {
-                            Image(systemName: "tram.circle.fill").font(.title3).foregroundStyle(.white, .blue)
-                        }
-                        .tag("stop:\(stop.id)")
+        Map(position: $position, selection: $selection) {
+            UserAnnotation()
+            ForEach(places) { place in
+                Marker(place.name, systemImage: "star.fill", coordinate: place.coordinate)
+                    .tint(.yellow)
+                    .tag("place:\(place.id)")
+            }
+            ForEach(Array(results.enumerated()), id: \.offset) { index, item in
+                Marker(item: item).tag("result:\(index)")
+            }
+            ForEach(stops) { stop in
+                if let coordinate = stop.coordinate {
+                    Annotation(stop.name, coordinate: coordinate) {
+                        Image(systemName: "tram.circle.fill").font(.title3).foregroundStyle(.white, .blue)
                     }
-                }
-                if let route {
-                    MapPolyline(route.polyline).stroke(StandardColor.accent, lineWidth: 6)
+                    .tag("stop:\(stop.id)")
                 }
             }
-            .mapStyle(mapStyle(theme))
-            .mapControls {
-                MapUserLocationButton()
-                MapCompass()
-                MapPitchToggle()
-                MapScaleView()
+            if showsDirections {
+                if travelMode == .transit {
+                    RouteOverlay(steps: tripSteps)
+                } else if let steps = routeSteps[travelMode] {
+                    RouteOverlay(steps: steps)
+                }
             }
-            .environment(\.colorScheme, theme.dark ? .dark : .light)
-            .mapTreatment(theme)
-            .onMapCameraChange(frequency: .onEnd) { context in visibleRegion = context.region }
+        }
+        .mapStyle(theme.mapStyle)
+        .mapControls {
+            MapUserLocationButton()
+            MapCompass()
+            MapPitchToggle()
+            MapScaleView()
+        }
+        .environment(\.colorScheme, theme.dark ? .dark : .light)
+        .mapTreatment(theme)
+        .onMapCameraChange(frequency: .onEnd) { context in visibleRegion = context.region }
         .ignoresSafeArea(edges: .bottom)
         .safeAreaInset(edge: .bottom) { bottomPanel(services: services) }
         .searchable(text: $query, prompt: "Search places")
         .onSubmit(of: .search) { Task { await search() } }
-        .onChange(of: query) { _, text in if text.isEmpty { results = []; clearRoute() } }
-        .onChange(of: selection) { _, _ in clearRoute() }
+        .onChange(of: query) { _, text in
+            if text.isEmpty {
+                results = []
+                resetDirections()
+            }
+        }
+        .onChange(of: selection) { _, _ in resetDirections() }
+        .onChange(of: travelMode) { _, mode in
+            guard showsDirections, let target = selectedTarget else { return }
+            Task { await load(mode, to: target) }
+        }
         .navigationTitle("Map")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -102,6 +127,9 @@ struct MapScreen: View {
                                                    theme: theme)
             }
         }
+        .fullScreenCover(item: $navigation) { session in
+            NavigationScreen(session: session, location: services.location, theme: theme)
+        }
         .errorAlert($error)
     }
 
@@ -110,48 +138,7 @@ struct MapScreen: View {
     @ViewBuilder
     private func bottomPanel(services: PlaceServices) -> some View {
         if let target = selectedTarget {
-            VStack(alignment: .leading, spacing: StandardSpacing.s) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(target.name).font(StandardFont.headline)
-                        if let detail = target.detail { Text(detail).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary).lineLimit(2) }
-                        if let here = services.location.location {
-                            Text(Self.distance(here.coordinate, target.coordinate)).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
-                        }
-                    }
-                    Spacer()
-                    Button { selection = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(StandardColor.textTertiary) }
-                        .accessibilityLabel("Close")
-                }
-                Picker("Travel by", selection: $travelMode) {
-                    ForEach(TravelMode.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: travelMode) { _, _ in clearRoute() }
-                if let route {
-                    Text("\(DurationText.hoursMinutes(route.expectedTravelTime)) · \(Self.meters(route.distance))")
-                        .font(StandardFont.headline)
-                } else if let eta = transitETA {
-                    Text("About \(DurationText.hoursMinutes(eta.expectedTravelTime)) by public transport, arriving \(eta.expectedArrivalDate.formatted(date: .omitted, time: .shortened))")
-                        .font(StandardFont.callout)
-                }
-                HStack {
-                    Button(routing ? "Finding route…" : "Route", systemImage: "arrow.triangle.turn.up.right.diamond") {
-                        Task { await findRoute(to: target, services: services) }
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(routing)
-                    if !target.isSaved {
-                        Button("Save", systemImage: "star") { savePlace(target) }.buttonStyle(SecondaryButtonStyle())
-                    }
-                    Button("Maps", systemImage: "map") { openInMaps(target) }.buttonStyle(SecondaryButtonStyle())
-                        .accessibilityLabel("Open in Apple Maps")
-                }
-            }
-            .padding(StandardSpacing.m)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
-            .padding(.horizontal, StandardSpacing.s)
-            .padding(.bottom, StandardSpacing.s)
+            placeCard(target, services: services)
         } else if !results.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: StandardSpacing.s) {
@@ -173,6 +160,183 @@ struct MapScreen: View {
             .padding(.bottom, StandardSpacing.s)
         } else if searching {
             ProgressView().padding().background(.regularMaterial, in: Capsule()).padding(.bottom, StandardSpacing.s)
+        }
+    }
+
+    private func placeCard(_ target: Target, services: PlaceServices) -> some View {
+        VStack(alignment: .leading, spacing: StandardSpacing.s) {
+            HStack(alignment: .top, spacing: StandardSpacing.s) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(target.name).font(StandardFont.title).lineLimit(2)
+                    if let detail = target.detail {
+                        Text(detail).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary).lineLimit(2)
+                    }
+                    if let here = services.location.location {
+                        Text(Self.distance(here.coordinate, target.coordinate)).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                Button { selection = nil } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(StandardFont.title)
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(StandardColor.textTertiary)
+                }
+                .accessibilityLabel("Close")
+                .accessibilityIdentifier("map.place.close")
+            }
+            if showsDirections {
+                modePicker
+                directionsContent
+            }
+            actions(target, services: services)
+        }
+        .padding(StandardSpacing.m)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: StandardRadius.sheet, style: .continuous))
+        .shadow(color: Color.black.opacity(0.15), radius: 18, y: 6)
+        .padding(.horizontal, StandardSpacing.s)
+        .padding(.bottom, StandardSpacing.s)
+    }
+
+    private func actions(_ target: Target, services: PlaceServices) -> some View {
+        HStack(spacing: StandardSpacing.xs) {
+            if showsDirections {
+                Button(preparing ? "Starting…" : "Go", systemImage: "location.north.fill") { Task { await go(to: target) } }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(!canGo || preparing)
+                    .accessibilityHint("Starts step-by-step directions")
+                    .accessibilityIdentifier("map.go")
+            } else {
+                Button("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill") {
+                    Task { await showDirections(to: target, services: services) }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("map.directions")
+            }
+            if !target.isSaved {
+                Button("Save", systemImage: "star") { savePlace(target) }.buttonStyle(SecondaryButtonStyle())
+            }
+            Button("Maps", systemImage: "map") { openInMaps(target) }.buttonStyle(SecondaryButtonStyle())
+                .accessibilityLabel("Open in Apple Maps")
+        }
+    }
+
+    private var modePicker: some View {
+        HStack(spacing: StandardSpacing.xs) {
+            ForEach(TravelMode.allCases) { mode in
+                let selected = travelMode == mode
+                Button { travelMode = mode } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: mode.symbol).font(StandardFont.headline)
+                        Text(modeTime(mode)).font(StandardFont.caption.monospacedDigit()).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .padding(.vertical, StandardSpacing.xxs)
+                    .foregroundStyle(selected ? StandardColor.background : StandardColor.textPrimary)
+                    .background(selected ? StandardColor.charcoal : StandardColor.surface,
+                                in: RoundedRectangle(cornerRadius: StandardRadius.medium, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(mode.title), \(modeTime(mode))")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("map.mode.\(mode.rawValue)")
+            }
+        }
+    }
+
+    private func modeTime(_ mode: TravelMode) -> String {
+        if loading.contains(mode) { return "…" }
+        switch mode {
+        case .walking, .driving:
+            return routes[mode].map { DurationText.hoursMinutes($0.expectedTravelTime) } ?? mode.title
+        case .transit:
+            if let trip = chosenItinerary { return DurationText.hoursMinutes(trip.duration) }
+            return planProblem == nil ? mode.title : "–"
+        }
+    }
+
+    @ViewBuilder
+    private var directionsContent: some View {
+        switch travelMode {
+        case .walking, .driving:
+            if let route = routes[travelMode] {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: StandardSpacing.xs) {
+                        Text(DurationText.hoursMinutes(route.expectedTravelTime)).font(StandardFont.metric)
+                        Text(Self.meters(route.distance)).font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
+                        Spacer(minLength: 0)
+                        Text("Arrive \(now.addingTimeInterval(route.expectedTravelTime).formatted(date: .omitted, time: .shortened))")
+                            .font(StandardFont.callout)
+                            .foregroundStyle(StandardColor.textSecondary)
+                    }
+                    if !route.name.isEmpty {
+                        Text("Via \(route.name)").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary).lineLimit(1)
+                    }
+                    ForEach(route.advisoryNotices, id: \.self) { notice in
+                        Label(notice, systemImage: "exclamationmark.triangle").font(StandardFont.caption).foregroundStyle(StandardColor.warning)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            } else if loading.contains(travelMode) {
+                loadingRow("Finding the route…")
+            }
+        case .transit:
+            transitContent
+        }
+    }
+
+    @ViewBuilder
+    private var transitContent: some View {
+        if loading.contains(.transit) {
+            loadingRow("Finding connections…")
+        } else if let plan {
+            if showsTripSteps {
+                VStack(alignment: .leading, spacing: StandardSpacing.xs) {
+                    Button { showsTripSteps = false } label: {
+                        Label("All connections", systemImage: "chevron.left").font(StandardFont.callout.weight(.medium))
+                    }
+                    .accessibilityIdentifier("map.trip.back")
+                    ViewThatFits(in: .vertical) {
+                        TripTimeline(steps: tripSteps)
+                        ScrollView { TripTimeline(steps: tripSteps) }
+                    }
+                    .frame(maxHeight: 300)
+                }
+            } else {
+                ViewThatFits(in: .vertical) {
+                    tripList(plan)
+                    ScrollView { tripList(plan) }
+                }
+                .frame(maxHeight: 280)
+            }
+            Text("Swiss timetable with live delays (transport.opendata.ch). Start and destination are sent rounded to about 100 m.")
+                .font(StandardFont.caption)
+                .foregroundStyle(StandardColor.textSecondary)
+        } else if let planProblem {
+            Text(planProblem).font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
+        }
+    }
+
+    private func tripList(_ plan: TransitPlan) -> some View {
+        VStack(spacing: StandardSpacing.xs) {
+            ForEach(plan.itineraries) { trip in
+                Button {
+                    chosenTrip = trip.id
+                    showsTripSteps = true
+                    fit(tripSteps.flatMap(\.path))
+                } label: {
+                    TripRow(trip: trip, now: now, selected: trip.id == chosenItinerary?.id)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows the steps and the way on the map")
+            }
+        }
+    }
+
+    private func loadingRow(_ text: String) -> some View {
+        HStack(spacing: StandardSpacing.xs) {
+            ProgressView()
+            Text(text).font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
         }
     }
 
@@ -209,6 +373,22 @@ struct MapScreen: View {
         return app.transit.routes.flatMap { [$0.from, $0.to] }.filter { $0.coordinate != nil && seen.insert($0.id).inserted }
     }
 
+    /// The trip chosen in the list (the next one to leave until another is picked).
+    private var chosenItinerary: TransitItinerary? {
+        plan?.itineraries.first { $0.id == chosenTrip } ?? plan?.itineraries.first
+    }
+
+    /// The chosen trip step by step, also drawn on the map.
+    private var tripSteps: [NavStep] {
+        guard let plan, let trip = chosenItinerary, let origin, let target = selectedTarget else { return [] }
+        return TransitSteps.steps(for: trip, from: origin, to: GeoPoint(target.coordinate), destinationName: target.name,
+                                  stopPoints: plan.stopPoints)
+    }
+
+    private var canGo: Bool {
+        travelMode == .transit ? chosenItinerary != nil : routeSteps[travelMode] != nil
+    }
+
     // MARK: Actions
 
     private func search() async {
@@ -239,39 +419,99 @@ struct MapScreen: View {
         }
     }
 
-    private func findRoute(to target: Target, services: PlaceServices) async {
-        routing = true
-        defer { routing = false }
-        clearRoute()
-        guard await services.location.currentLocation() != nil else {
-            error = services.location.isDenied ? "Routes start where you are. Turn on location for Life OS in the Settings app."
+    /// Asks for the location once, then finds the way for the chosen mode, and the other way
+    /// along the streets for its time. Public transport is only asked when it is chosen.
+    private func showDirections(to target: Target, services: PlaceServices) async {
+        guard let here = await services.location.currentLocation() else {
+            error = services.location.isDenied ? "Directions start where you are. Turn on location for Life OS in the Settings app."
                                                : "Your location is not available right now."
             return
         }
-        let request = MKDirections.Request()
-        request.source = MKMapItem.forCurrentLocation()
-        request.destination = target.mapItem
-        do {
-            switch travelMode {
-            case .walking, .driving:
-                request.transportType = travelMode == .walking ? .walking : .automobile
-                let response = try await MKDirections(request: request).calculate()
-                route = response.routes.first
-                if let route { position = .rect(route.polyline.boundingMapRect.insetBy(dx: -800, dy: -800)) }
-            case .transit:
-                request.transportType = .transit
-                transitETA = try await MKDirections(request: request).calculateETA()
-            }
-        } catch {
-            self.error = travelMode == .transit
-                ? "No public transport estimate here. Try Apple Maps, or save a trip in Travel for live departures."
-                : "No route found."
+        origin = GeoPoint(here.coordinate)
+        now = Date()
+        showsDirections = true
+        await load(travelMode, to: target)
+        for mode in [TravelMode.walking, .driving] where mode != travelMode {
+            await load(mode, to: target, fit: false)
         }
     }
 
-    private func clearRoute() {
-        route = nil
-        transitETA = nil
+    private func load(_ mode: TravelMode, to target: Target, fit: Bool = true) async {
+        guard let origin, !loading.contains(mode) else { return }
+        let asked = selection
+        switch mode {
+        case .walking, .driving:
+            if let steps = routeSteps[mode] {
+                if fit { self.fit(steps.flatMap(\.path)) }
+                return
+            }
+            loading.insert(mode)
+            defer { loading.remove(mode) }
+            do {
+                let route = try await Directions.route(from: origin.coordinate, to: target.coordinate, driving: mode == .driving)
+                guard selection == asked else { return }
+                let steps = Directions.steps(route, driving: mode == .driving, destinationName: target.name)
+                routes[mode] = route
+                routeSteps[mode] = steps
+                if fit, travelMode == mode { self.fit(steps.flatMap(\.path)) }
+            } catch {
+                if travelMode == mode, selection == asked { self.error = mode == .driving ? "No route by car found." : "No walking route found." }
+            }
+        case .transit:
+            if plan != nil {
+                if fit { self.fit(tripSteps.flatMap(\.path)) }
+                return
+            }
+            loading.insert(mode)
+            defer { loading.remove(mode) }
+            planProblem = nil
+            do {
+                let found = try await app.transit.plan(from: origin, to: GeoPoint(target.coordinate))
+                guard selection == asked else { return }
+                plan = found
+                chosenTrip = found.itineraries.first?.id
+                now = Date()
+                if fit { self.fit(tripSteps.flatMap(\.path)) }
+            } catch {
+                guard selection == asked else { return }
+                planProblem = (error as? LocalizedError)?.errorDescription ?? (error as? ToolWriteError)?.message
+                    ?? "Connections could not be loaded. Check the connection and try again."
+            }
+        }
+    }
+
+    /// Starts step-by-step directions; for public transport the walks to and from the stops
+    /// get street directions first.
+    private func go(to target: Target) async {
+        switch travelMode {
+        case .walking, .driving:
+            guard let steps = routeSteps[travelMode] else { return }
+            navigation = NavigationSession(mode: travelMode == .driving ? .driving : .walking, steps: steps,
+                                           destinationName: target.name, arrival: nil)
+        case .transit:
+            guard let trip = chosenItinerary else { return }
+            preparing = true
+            let steps = await Directions.withStreetWalks(tripSteps)
+            preparing = false
+            guard !steps.isEmpty else { return }
+            navigation = NavigationSession(mode: .transit, steps: steps, destinationName: target.name, arrival: trip.arriveAt)
+        }
+    }
+
+    private func fit(_ points: [GeoPoint]) {
+        guard let area = Directions.area(points) else { return }
+        withAnimation(.easeInOut(duration: 0.35)) { position = .rect(area) }
+    }
+
+    private func resetDirections() {
+        showsDirections = false
+        origin = nil
+        routes = [:]
+        routeSteps = [:]
+        plan = nil
+        planProblem = nil
+        chosenTrip = nil
+        showsTripSteps = false
     }
 
     private func savePlace(_ target: Target) {
@@ -291,17 +531,7 @@ struct MapScreen: View {
         target.mapItem.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: mode])
     }
 
-    // MARK: Style
-
-    private func mapStyle(_ theme: MapTheme) -> MapStyle {
-        let elevation: MapStyle.Elevation = theme.realisticElevation ? .realistic : .automatic
-        switch theme.base {
-        case .standard: return .standard(elevation: elevation, pointsOfInterest: .all)
-        case .muted: return .standard(elevation: elevation, emphasis: .muted)
-        case .imagery: return .imagery(elevation: elevation)
-        case .hybrid: return .hybrid(elevation: elevation)
-        }
-    }
+    // MARK: Formatting
 
     static func distance(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> String {
         meters(CLLocation(latitude: a.latitude, longitude: a.longitude).distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude))) + " away"

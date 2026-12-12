@@ -36,7 +36,7 @@ struct TravelView: View {
             }
             Section {
             } footer: {
-                Text("Timetable and live delays from transport.opendata.ch (all Swiss operators). Only the stops and the time of a trip are sent.")
+                Text("Timetable and live delays from transport.opendata.ch (all Swiss operators). For saved trips only the stops and the time are sent; for directions on the map, the start and destination rounded to about 100 m.")
                     .sectionText()
             }
         }
