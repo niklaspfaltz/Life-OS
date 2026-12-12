@@ -140,8 +140,13 @@ jobs:
           path: STANDARD-unsigned.ipa
           retention-days: 30
       - name: UI smoke test (launches the app, opens every screen)
+        # Boot the Simulator and wait until it has finished booting: when xcodebuild boots it
+        # itself, the first app launches can time out while the system is still starting up
+        # ("Timed out while acquiring background assertion").
         run: |
           status=0
+          xcrun simctl boot "$SIMULATOR_ID" || true
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
           xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD \
             -destination "id=$SIMULATOR_ID" -resultBundlePath TestResults.xcresult \
             -skip-testing:STANDARDUITests/ScreenshotTourTests \

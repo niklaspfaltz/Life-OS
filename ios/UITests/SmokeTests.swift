@@ -126,8 +126,12 @@ final class SmokeTests: XCTestCase {
         capture(app, "50 Standby flip clock")
         app.swipeLeft()
         capture(app, "51 Standby next page")
-        if !close.isHittable { app.tap() }
-        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        // The controls hide four seconds after they show, and a tap shows them again. Wait
+        // until they have hidden, so the tap below shows them for a full four seconds.
+        let hidden = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: close)
+        wait(for: [hidden], timeout: 10)
+        app.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Standby controls did not come back")
         close.tap()
         XCTAssertTrue(standby.waitForExistence(timeout: 5), "Standby did not close")
     }
