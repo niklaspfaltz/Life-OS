@@ -17,6 +17,10 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
     case dailyProgress
     case quickActions
     case journalPrompt
+    /// The screen time logged today against the daily goal.
+    case screenTime
+    /// The time on flip cards; opens standby.
+    case flipClock
 
     public var id: String { rawValue }
 
@@ -35,34 +39,183 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
         case .dailyProgress: "Daily Progress"
         case .quickActions: "Quick Actions"
         case .journalPrompt: "Journal"
+        case .screenTime: "Screen time"
+        case .flipClock: "Flip clock"
+        }
+    }
+
+    /// One line for the widget gallery.
+    public var summary: String {
+        switch self {
+        case .todayOverview: "Open tasks and what is next."
+        case .agenda: "Today's appointments and time blocks."
+        case .dayIdeas: "Ideas for the free time in your day."
+        case .tasks: "What is due today."
+        case .replies: "Mail that waits for your reply."
+        case .habits: "Tick off today's habits."
+        case .myModules: "Your own trackers."
+        case .sleep: "Last night and the weekly average."
+        case .goals: "Progress on your active goals."
+        case .focus: "Start a focus timer."
+        case .dailyProgress: "Tasks and habits done today."
+        case .quickActions: "Add a task, write, focus or plan."
+        case .journalPrompt: "Today's journal prompt."
+        case .screenTime: "Today's screen time against your goal."
+        case .flipClock: "The time on flip cards. Tap for full screen."
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .todayOverview: "sun.max"
+        case .agenda: "calendar"
+        case .dayIdeas: "lightbulb"
+        case .tasks: "checklist"
+        case .replies: "envelope"
+        case .habits: "circle.dashed"
+        case .myModules: "square.grid.2x2"
+        case .sleep: "bed.double"
+        case .goals: "target"
+        case .focus: "timer"
+        case .dailyProgress: "chart.pie"
+        case .quickActions: "bolt"
+        case .journalPrompt: "book"
+        case .screenTime: "hourglass"
+        case .flipClock: "clock"
+        }
+    }
+
+    /// The sizes the card comes in on Home.
+    public var sizes: [HomeCardSize] {
+        switch self {
+        case .todayOverview, .habits, .sleep, .focus, .dailyProgress, .screenTime, .flipClock: [.small, .wide]
+        case .agenda, .dayIdeas, .tasks, .replies, .myModules, .goals, .quickActions, .journalPrompt: [.wide]
+        }
+    }
+
+    public var defaultSize: HomeCardSize {
+        switch self {
+        case .screenTime, .flipClock: .small
+        default: .wide
+        }
+    }
+
+    /// Cards that are only on Home once the user adds them; the others are there from the start.
+    public static let offByDefault: Set<DashboardSection> = [.screenTime, .flipClock]
+}
+
+/// How Home puts cards in rows: a wide card has a row to itself, small cards share one two by
+/// two, in the user's order; a small card without a neighbour keeps the left half. With
+/// `pairingSmall` false (the largest text sizes) every card gets a row of its own.
+public enum HomeRows {
+    /// The indices of `sizes`, row by row.
+    public static func group(_ sizes: [HomeCardSize], pairingSmall: Bool) -> [[Int]] {
+        var rows: [[Int]] = []
+        var waiting: Int?
+        for (index, size) in sizes.enumerated() {
+            if pairingSmall, size == .small {
+                if let first = waiting {
+                    rows.append([first, index])
+                    waiting = nil
+                } else {
+                    waiting = index
+                }
+            } else {
+                if let first = waiting { rows.append([first]) }
+                waiting = nil
+                rows.append([index])
+            }
+        }
+        if let first = waiting { rows.append([first]) }
+        return rows
+    }
+}
+
+/// How much room a card takes on Home: half the width, like a small widget, or all of it.
+public enum HomeCardSize: String, Codable, CaseIterable, Sendable {
+    case small, wide
+
+    public var title: String {
+        switch self {
+        case .small: "Small"
+        case .wide: "Wide"
         }
     }
 }
 
-/// User-customisable order and visibility of dashboard sections.
+/// User-customisable order, visibility and size of dashboard sections.
 public struct DashboardLayout: Codable, Hashable, Sendable {
     public private(set) var order: [DashboardSection]
     public private(set) var hidden: Set<DashboardSection>
+    /// Sizes the user chose; a card that is not listed has its default size.
+    public private(set) var sizes: [DashboardSection: HomeCardSize]
 
     static let defaultOrder: [DashboardSection] = [
         .todayOverview, .quickActions, .agenda, .dayIdeas, .tasks, .replies, .habits, .myModules, .dailyProgress, .sleep, .focus, .goals,
-        .journalPrompt,
+        .journalPrompt, .screenTime, .flipClock,
     ]
 
-    public static let `default` = DashboardLayout(order: defaultOrder, hidden: [])
+    public static let `default` = DashboardLayout(order: defaultOrder, hidden: DashboardSection.offByDefault)
 
-    public init(order: [DashboardSection], hidden: Set<DashboardSection>) {
+    public init(order: [DashboardSection], hidden: Set<DashboardSection>, sizes: [DashboardSection: HomeCardSize] = [:]) {
         self.order = order
         self.hidden = hidden
+        self.sizes = sizes
         normalize()
     }
 
     public var visibleSections: [DashboardSection] { order.filter { !hidden.contains($0) } }
 
+    /// The cards that are not on Home, in the order the widget gallery lists them.
+    public var hiddenSections: [DashboardSection] { DashboardSection.allCases.filter { hidden.contains($0) } }
+
     public func isVisible(_ section: DashboardSection) -> Bool { !hidden.contains(section) }
 
     public mutating func setVisible(_ section: DashboardSection, _ visible: Bool) {
         if visible { hidden.remove(section) } else { hidden.insert(section) }
+    }
+
+    public func size(of section: DashboardSection) -> HomeCardSize {
+        if let size = sizes[section], section.sizes.contains(size) { return size }
+        return section.defaultSize
+    }
+
+    /// Sets a size the card comes in; any other size is ignored.
+    public mutating func setSize(_ size: HomeCardSize, for section: DashboardSection) {
+        guard section.sizes.contains(size) else { return }
+        sizes[section] = size == section.defaultSize ? nil : size
+    }
+
+    /// Puts a card on Home in `size`, above the cards already there, as iOS does with a new widget.
+    public mutating func add(_ section: DashboardSection, size: HomeCardSize? = nil) {
+        if let size { setSize(size, for: section) }
+        guard !isVisible(section) else { return }
+        hidden.remove(section)
+        order.removeAll { $0 == section }
+        let top = order.firstIndex { !hidden.contains($0) } ?? order.count
+        order.insert(section, at: top)
+    }
+
+    /// The visible cards in Home's rows (see `HomeRows`).
+    public func rows(pairingSmall: Bool = true) -> [[DashboardSection]] {
+        let visible = visibleSections
+        return HomeRows.group(visible.map { size(of: $0) }, pairingSmall: pairingSmall).map { $0.map { visible[$0] } }
+    }
+
+    /// Moves `section` to where `target` is (dragging a card over another one on Home).
+    public mutating func move(_ section: DashboardSection, to target: DashboardSection) {
+        guard section != target, let from = order.firstIndex(of: section), let to = order.firstIndex(of: target) else { return }
+        order.remove(at: from)
+        order.insert(section, at: to)
+    }
+
+    /// Moves a visible card one place up or down among the visible cards (VoiceOver's actions).
+    public mutating func shift(_ section: DashboardSection, by offset: Int) {
+        let visible = visibleSections
+        guard let index = visible.firstIndex(of: section) else { return }
+        let target = index + offset
+        guard visible.indices.contains(target) else { return }
+        move(section, to: visible[target])
     }
 
     public mutating func move(fromOffsets source: IndexSet, toOffset destination: Int) {
@@ -77,7 +230,8 @@ public struct DashboardLayout: Codable, Hashable, Sendable {
     public mutating func reset() { self = .default }
 
     /// Ensures every known section appears exactly once (duplicates removed). Sections added by
-    /// an app update go right after the card they follow by default, or last.
+    /// an app update go right after the card they follow by default, or last; the ones that are
+    /// off by default stay hidden until the user adds them.
     mutating func normalize() {
         var seen = Set<DashboardSection>()
         order = order.filter { seen.insert($0).inserted }
@@ -90,25 +244,35 @@ public struct DashboardLayout: Codable, Hashable, Sendable {
             } else {
                 order.append(section)
             }
+            if DashboardSection.offByDefault.contains(section) { hidden.insert(section) }
             seen.insert(section)
         }
+        sizes = sizes.filter { section, size in section.sizes.contains(size) && size != section.defaultSize }
     }
 
     // Tolerant decoding: unknown section names (from a newer app version) are ignored.
-    private enum CodingKeys: String, CodingKey { case order, hidden }
+    private enum CodingKeys: String, CodingKey { case order, hidden, sizes }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let rawOrder = try container.decodeIfPresent([String].self, forKey: .order) ?? []
         let rawHidden = try container.decodeIfPresent([String].self, forKey: .hidden) ?? []
+        let rawSizes = (try? container.decodeIfPresent([String: String].self, forKey: .sizes)) ?? [:]
+        var sizes: [DashboardSection: HomeCardSize] = [:]
+        for (section, size) in rawSizes {
+            if let section = DashboardSection(rawValue: section), let size = HomeCardSize(rawValue: size) { sizes[section] = size }
+        }
         self.init(order: rawOrder.compactMap(DashboardSection.init(rawValue:)),
-                  hidden: Set(rawHidden.compactMap(DashboardSection.init(rawValue:))))
+                  hidden: Set(rawHidden.compactMap(DashboardSection.init(rawValue:))), sizes: sizes)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(order.map(\.rawValue), forKey: .order)
         try container.encode(hidden.map(\.rawValue).sorted(), forKey: .hidden)
+        if !sizes.isEmpty {
+            try container.encode(Dictionary(uniqueKeysWithValues: sizes.map { ($0.key.rawValue, $0.value.rawValue) }), forKey: .sizes)
+        }
     }
 }
 

@@ -56,7 +56,8 @@ import Testing
         #expect(layout.order.first == .tasks)
         #expect(layout.order.firstIndex(of: .tasks)! < layout.order.firstIndex(of: .agenda)!)
         #expect(layout.order.count == DashboardSection.allCases.count)
-        #expect(layout.hidden == [.sleep])
+        // Cards that are off by default stay off until the user adds them.
+        #expect(layout.hidden == [.sleep, .screenTime, .flipClock])
         #expect(!layout.visibleSections.contains(.sleep))
     }
 
@@ -65,8 +66,94 @@ import Testing
         let saved = #"{"order":["tasks","agenda","todayOverview","quickActions","habits","myModules","dailyProgress","sleep","focus","goals","journalPrompt"],"hidden":["sleep"]}"#
         let layout = try JSONDecoder().decode(DashboardLayout.self, from: Data(saved.utf8))
         #expect(layout.order == [.tasks, .replies, .agenda, .dayIdeas, .todayOverview, .quickActions, .habits, .myModules, .dailyProgress,
-                                 .sleep, .focus, .goals, .journalPrompt])
+                                 .sleep, .focus, .goals, .journalPrompt, .screenTime, .flipClock])
         #expect(layout.isVisible(.dayIdeas) && !layout.isVisible(.sleep))
+        #expect(!layout.isVisible(.screenTime) && !layout.isVisible(.flipClock))
+    }
+
+    @Test func newWidgetsAreOffUntilAddedAndGoOnTop() {
+        var layout = DashboardLayout.default
+        #expect(layout.hiddenSections == [.screenTime, .flipClock])
+        #expect(layout.visibleSections.first == .todayOverview)
+        layout.add(.flipClock)
+        #expect(layout.visibleSections.first == .flipClock)
+        #expect(layout.size(of: .flipClock) == .small)
+        layout.add(.screenTime, size: .wide)
+        #expect(Array(layout.visibleSections.prefix(2)) == [.screenTime, .flipClock])
+        #expect(layout.size(of: .screenTime) == .wide)
+        #expect(layout.hiddenSections.isEmpty)
+        // Adding a card that is already on Home only changes its size.
+        layout.add(.screenTime, size: .small)
+        #expect(layout.visibleSections.first == .screenTime)
+        #expect(layout.size(of: .screenTime) == .small)
+    }
+
+    @Test func sizesOnlyTakeWhatACardComesIn() throws {
+        var layout = DashboardLayout.default
+        layout.setSize(.small, for: .agenda)
+        #expect(layout.size(of: .agenda) == .wide)
+        layout.setSize(.small, for: .sleep)
+        #expect(layout.size(of: .sleep) == .small)
+        #expect(layout.sizes == [.sleep: .small])
+        // The default size is not stored.
+        layout.setSize(.wide, for: .sleep)
+        #expect(layout.sizes.isEmpty)
+
+        layout.setSize(.small, for: .focus)
+        let data = try JSONEncoder().encode(layout)
+        let decoded = try JSONDecoder().decode(DashboardLayout.self, from: data)
+        #expect(decoded == layout)
+        #expect(decoded.size(of: .focus) == .small)
+        // A size a card does not come in, or an unknown one, is dropped when read.
+        let saved = #"{"order":["agenda","focus"],"hidden":[],"sizes":{"agenda":"small","focus":"huge","sleep":"small","nope":"wide"}}"#
+        let tolerant = try JSONDecoder().decode(DashboardLayout.self, from: Data(saved.utf8))
+        #expect(tolerant.sizes == [.sleep: .small])
+        // Layouts saved before sizes existed read fine.
+        let old = try JSONDecoder().decode(DashboardLayout.self, from: Data(#"{"order":["agenda"],"hidden":[]}"#.utf8))
+        #expect(old.sizes.isEmpty)
+    }
+
+    @Test func draggingAndVoiceOverMoves() {
+        var layout = DashboardLayout(order: [.agenda, .tasks, .habits, .sleep] + DashboardSection.allCases, hidden: [.tasks])
+        // Dragging down puts the card after the one it is over, dragging up before it.
+        layout.move(.agenda, to: .habits)
+        #expect(Array(layout.order.prefix(4)) == [.tasks, .habits, .agenda, .sleep])
+        layout.move(.sleep, to: .habits)
+        #expect(Array(layout.order.prefix(4)) == [.tasks, .sleep, .habits, .agenda])
+        layout.move(.sleep, to: .sleep)
+        #expect(Array(layout.order.prefix(4)) == [.tasks, .sleep, .habits, .agenda])
+        // VoiceOver moves skip hidden cards and stop at the ends.
+        layout.shift(.habits, by: -1)
+        #expect(Array(layout.visibleSections.prefix(3)) == [.habits, .sleep, .agenda])
+        layout.shift(.habits, by: -1)
+        #expect(Array(layout.visibleSections.prefix(3)) == [.habits, .sleep, .agenda])
+        layout.shift(.agenda, by: 1)
+        #expect(Array(layout.visibleSections.prefix(4)) == [.habits, .sleep, .todayOverview, .agenda])
+        layout.shift(.tasks, by: 1)
+        #expect(layout.order.first == .tasks)
+    }
+
+    @Test func smallCardsShareRowsInOrder() {
+        #expect(HomeRows.group([.small, .small, .wide, .small, .wide, .small, .small, .small], pairingSmall: true)
+                == [[0, 1], [2], [3], [4], [5, 6], [7]])
+        #expect(HomeRows.group([.wide, .small], pairingSmall: true) == [[0], [1]])
+        #expect(HomeRows.group([.small, .small], pairingSmall: false) == [[0], [1]])
+        #expect(HomeRows.group([], pairingSmall: true).isEmpty)
+
+        var layout = DashboardLayout(order: [.sleep, .focus, .agenda] + DashboardSection.allCases, hidden: [])
+        for section in DashboardSection.allCases where ![.sleep, .focus, .agenda].contains(section) { layout.setVisible(section, false) }
+        layout.setSize(.small, for: .sleep)
+        layout.setSize(.small, for: .focus)
+        #expect(layout.rows() == [[.sleep, .focus], [.agenda]])
+        #expect(layout.rows(pairingSmall: false) == [[.sleep], [.focus], [.agenda]])
+    }
+
+    @Test func claudesHomeChangeKeepsTheSizes() throws {
+        var layout = AppLayout.default
+        layout.home.setSize(.small, for: .sleep)
+        let changed = try AppLayoutPatch(homeSections: [.sleep, .agenda]).applied(to: layout)
+        #expect(changed.home.visibleSections == [.sleep, .agenda])
+        #expect(changed.home.size(of: .sleep) == .small)
     }
 
     @Test func moveAndVisibility() {

@@ -245,7 +245,7 @@ public struct AppLayoutPatch: Equatable, Sendable {
         if let density { result.density = density }
         if let homeSections, homeSections != layout.home.visibleSections {
             let rest = layout.home.order.filter { !homeSections.contains($0) }
-            result.home = DashboardLayout(order: homeSections + rest, hidden: Set(rest))
+            result.home = DashboardLayout(order: homeSections + rest, hidden: Set(rest), sizes: layout.home.sizes)
         }
         if let tabs { result.tabs = TabConfiguration(primary: tabs) }
         return result

@@ -218,14 +218,13 @@ struct LookSettingsPage: View {
 /// Settings → Home & tab bar: the three tab-bar modules, Home cards and Claude's changes.
 struct LayoutSettingsView: View {
     @Environment(AppModel.self) private var app
-    @State private var showDashboard = false
 
     var body: some View {
         let preferences = app.preferences
         Form {
             Section {
                 NavigationLink("Tab bar") { TabBarSettingsView() }
-                Button("Customize Home") { showDashboard = true }
+                NavigationLink("Home cards") { DashboardArrangeList() }
                 if !preferences.layoutHistory.isEmpty {
                     NavigationLink {
                         LayoutHistoryView()
@@ -234,14 +233,13 @@ struct LayoutSettingsView: View {
                     }
                 }
             } footer: {
-                Text("With “Look and layout” allowed, Claude can suggest a new look, Home cards or tab bar. Nothing changes until you approve it, and each change can be undone.")
+                Text("On Home, touch and hold a card to move, resize or remove it, and add widgets with +. With “Look and layout” allowed, Claude can suggest a new look, Home cards or tab bar. Nothing changes until you approve it, and each change can be undone.")
                     .sectionText()
             }
         }
         .scrollContentBackground(.hidden)
         .standardScreen()
         .navigationTitle("Home & tab bar")
-        .sheet(isPresented: $showDashboard) { DashboardCustomizeView() }
     }
 }
 

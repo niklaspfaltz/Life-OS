@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import StandardCore
 import StandardData
 import StandardDesign
@@ -9,7 +10,11 @@ struct HomeView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.standardDensity) private var density
-    @State private var showingCustomize = false
+    /// Home is being arranged: cards wobble, show − and can be dragged (touch and hold a card).
+    @State private var editing = false
+    @State private var showingGallery = false
+    @State private var dragging: DashboardSection?
+    @State private var loggingScreenTime = false
     @State private var showingNewTask = false
     @State private var showingJournal = false
     @State private var showingGuide = false
@@ -23,17 +28,37 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: density.sectionSpacing) {
                 header(now: now, calendar: calendar)
-                if app.claudeRequestCount > 0 { claudeBanner }
-                NextPrayerLine(now: now)
-                if !app.transit.routes.isEmpty { TransitHomeCard(now: now) }
-                if AppGuide.offersWhatsNew(seenVersion: app.preferences.guideVersionSeen,
-                                           onboardingCompleted: app.preferences.onboardingCompleted) { whatsNew }
-                ForEach(app.preferences.dashboardLayout.visibleSections) { section in
-                    sectionView(section, now: now, calendar: calendar)
+                    .contentShape(Rectangle())
+                    .onLongPressGesture { beginEditing() }
+                    .accessibilityAction(named: "Edit Home") { beginEditing() }
+                if editing {
+                    Text("Drag cards to move them. Tap − to remove one, + to add widgets.")
+                        .font(StandardFont.footnote)
+                        .foregroundStyle(StandardColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    if app.claudeRequestCount > 0 { claudeBanner }
+                    NextPrayerLine(now: now)
+                    if !app.transit.routes.isEmpty { TransitHomeCard(now: now) }
+                    if AppGuide.offersWhatsNew(seenVersion: app.preferences.guideVersionSeen,
+                                               onboardingCompleted: app.preferences.onboardingCompleted) { whatsNew }
                 }
-                Button("Customize Home") { showingCustomize = true }
-                    .buttonStyle(SecondaryButtonStyle())
+                cards(now: now, calendar: calendar)
+                if editing {
+                    HStack(spacing: StandardSpacing.s) {
+                        Button("Add widget") { showingGallery = true }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .accessibilityIdentifier("home.addWidget")
+                        Button("Done") { endEditing() }
+                            .buttonStyle(SecondaryButtonStyle())
+                    }
                     .frame(maxWidth: .infinity)
+                } else {
+                    Button("Edit Home") { beginEditing() }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("home.edit")
+                }
             }
             .padding(.horizontal, StandardSpacing.screenMargin)
             .padding(.vertical, StandardSpacing.m)
@@ -44,16 +69,29 @@ struct HomeView: View {
         .navigationDestination(for: AppModule.self) { ModuleScreen(module: $0) }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                NavigationLink(value: AppModule.settings) { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Settings")
+                if editing {
+                    Button { showingGallery = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("Add widget")
+                } else {
+                    NavigationLink(value: AppModule.settings) { Image(systemName: "gearshape") }
+                        .accessibilityLabel("Settings")
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { StandbyPresenter.shared.show(page: nil, app: app) } label: { Image(systemName: "display") }
-                    .accessibilityLabel("Standby")
-                    .accessibilityIdentifier("home.standby")
+                if editing {
+                    Button("Done") { endEditing() }
+                        .fontWeight(.semibold)
+                        .accessibilityIdentifier("home.doneEditing")
+                } else {
+                    Button { StandbyPresenter.shared.show(page: nil, app: app) } label: { Image(systemName: "display") }
+                        .accessibilityLabel("Standby")
+                        .accessibilityIdentifier("home.standby")
+                }
             }
         }
-        .sheet(isPresented: $showingCustomize) { DashboardCustomizeView() }
+        .onDisappear { if editing { endEditing() } }
+        .sheet(isPresented: $showingGallery) { HomeWidgetGallery() }
+        .sheet(isPresented: $loggingScreenTime) { ScreenTimeLogSheet() }
         .fullScreenCover(isPresented: $showingGuide) { AppGuideView(mode: .tour) }
         .sheet(isPresented: $showingNewTask) { TaskEditor(task: nil) }
         .sheet(isPresented: $showingJournal) { JournalEditor(entry: nil, day: Date()) }
@@ -123,6 +161,81 @@ struct HomeView: View {
         .buttonStyle(.plain)
     }
 
+    // MARK: Cards and editing
+
+    /// The cards the user put on Home, small ones two to a row (one per row at the largest
+    /// text sizes, so their words stay whole).
+    private func cards(now: Date, calendar: Calendar) -> some View {
+        let layout = app.preferences.dashboardLayout
+        return HomeCardsLayout(spacing: density.sectionSpacing, pairsSmallCards: !dynamicTypeSize.isAccessibilitySize) {
+            ForEach(layout.visibleSections) { section in
+                let size = layout.size(of: section)
+                card(section, size: size, now: now, calendar: calendar)
+                    .modifier(HomeCardChrome(section: section, size: size, editing: editing,
+                                             onEdit: beginEditing,
+                                             onRemove: { remove(section) },
+                                             onResize: { resize(section, to: $0) },
+                                             onDragStart: {
+                                                 dragging = section
+                                                 if !editing { beginEditing() }
+                                             },
+                                             onShift: { offset in
+                                                 withAnimation(.snappy) { app.preferences.dashboardLayout.shift(section, by: offset) }
+                                             }))
+                    .onDrop(of: [UTType.text], delegate: HomeCardDropDelegate(target: section, dragging: $dragging) { moving, target in
+                        withAnimation(.snappy) { app.preferences.dashboardLayout.move(moving, to: target) }
+                    })
+                    .accessibilityIdentifier("home.card.\(section.rawValue)")
+                    .layoutValue(key: HomeCardSizeKey.self, value: size)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func card(_ section: DashboardSection, size: HomeCardSize, now: Date, calendar: Calendar) -> some View {
+        if size == .small {
+            smallCard(section, now: now, calendar: calendar)
+        } else if editing, let text = emptyCardText(section) {
+            // A card that shows nothing right now still needs a place to be moved or removed.
+            VStack(alignment: .leading, spacing: StandardSpacing.s) {
+                SectionHeader(section.title)
+                StandardCard {
+                    Text(text).font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
+                }
+            }
+        } else {
+            sectionView(section, now: now, calendar: calendar)
+        }
+    }
+
+    /// What a card that is empty right now is for (only cards that can be empty).
+    private func emptyCardText(_ section: DashboardSection) -> String? {
+        switch section {
+        case .myModules where app.store.custom.homeModules().isEmpty: "Shows the modules you put on Home."
+        case .replies where !app.mail.hasAccounts: "Shows mail that waits for your reply, once a mailbox is connected in Settings."
+        default: nil
+        }
+    }
+
+    private func beginEditing() {
+        guard !editing else { return }
+        Haptics.selection()
+        withAnimation(.snappy) { editing = true }
+    }
+
+    private func endEditing() {
+        dragging = nil
+        withAnimation(.snappy) { editing = false }
+    }
+
+    private func remove(_ section: DashboardSection) {
+        withAnimation(.snappy) { app.preferences.dashboardLayout.setVisible(section, false) }
+    }
+
+    private func resize(_ section: DashboardSection, to size: HomeCardSize) {
+        withAnimation(.snappy) { app.preferences.dashboardLayout.setSize(size, for: section) }
+    }
+
     // MARK: Sections
 
     @ViewBuilder
@@ -141,7 +254,214 @@ struct HomeView: View {
         case .journalPrompt: journalPrompt(now: now, calendar: calendar)
         case .dayIdeas: dayIdeas(now: now, calendar: calendar)
         case .replies: MailWaitingCard(now: now)
+        case .screenTime: screenTime(now: now, calendar: calendar)
+        case .flipClock: FlipClockWidget(size: .wide)
         }
+    }
+
+    // MARK: Small widgets
+
+    @ViewBuilder
+    private func smallCard(_ section: DashboardSection, now: Date, calendar: Calendar) -> some View {
+        switch section {
+        case .todayOverview: smallToday(now: now, calendar: calendar)
+        case .habits: smallHabits(now: now, calendar: calendar)
+        case .sleep: smallSleep
+        case .focus: smallFocus(now: now, calendar: calendar)
+        case .dailyProgress: smallProgress(now: now, calendar: calendar)
+        case .screenTime: smallScreenTime(now: now, calendar: calendar)
+        case .flipClock: FlipClockWidget(size: .small)
+        default: sectionView(section, now: now, calendar: calendar)
+        }
+    }
+
+    /// A small widget that opens a module when tapped.
+    private func linkedWidget<Content: View>(_ title: String, symbol: String, opens module: AppModule,
+                                             @ViewBuilder content: () -> Content) -> some View {
+        let inside = content()
+        return Button { app.pendingDeepLink = .module(module) } label: {
+            SmallWidgetCard(title, symbol: symbol) { inside }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens \(module.title)")
+    }
+
+    private func smallToday(now: Date, calendar: Calendar) -> some View {
+        let open = app.store.tasks.tasks(matching: TaskQuery(view: .today), now: now).filter { !$0.isCompleted }.count
+        let next = todayEvents(now: now, calendar: calendar).first { !$0.isAllDay && $0.end > now }
+        return linkedWidget("Today", symbol: "sun.max", opens: .tasks) {
+            Text("\(open)").font(StandardFont.metric)
+            Text(open == 1 ? "task open" : "tasks open").font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+            Spacer(minLength: 0)
+            if let next {
+                Text("\(next.start.formatted(date: .omitted, time: .shortened)) \(next.title)")
+                    .font(StandardFont.footnote).lineLimit(2)
+            } else {
+                Text("Nothing scheduled").font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+            }
+        }
+    }
+
+    private func smallHabits(now: Date, calendar: Calendar) -> some View {
+        let due = app.store.habits.habits(scheduledOn: now)
+        let done = due.filter { $0.isDone(on: now, calendar: calendar) }.count
+        return linkedWidget("Habits", symbol: "circle.dashed", opens: .habits) {
+            Spacer(minLength: 0)
+            if due.isEmpty {
+                Text("No habits for today.").font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+            } else {
+                HStack(spacing: StandardSpacing.s) {
+                    ProgressRing(progress: Double(done) / Double(due.count), lineWidth: 5).frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(done) of \(due.count)").font(StandardFont.headline.monospacedDigit())
+                        Text("done today").font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private var smallSleep: some View {
+        linkedWidget("Sleep", symbol: "bed.double", opens: .health) {
+            if !app.preferences.healthConnected {
+                Text("Connect Apple Health in Settings.").font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+            } else if let nights = app.recentSleep, let last = nights.last {
+                let summary = SleepAnalyzer.summary(of: nights, calendar: app.store.tasks.calendar)
+                Spacer(minLength: 0)
+                Text(DurationText.hoursMinutes(last.asleep)).font(StandardFont.metric).minimumScaleFactor(0.7).lineLimit(1)
+                Text("last night").font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+                if let average = summary.averageAsleep {
+                    Text("Average \(DurationText.hoursMinutes(average))").font(StandardFont.footnote)
+                        .foregroundStyle(StandardColor.textSecondary)
+                }
+            } else {
+                Text("No sleep recorded recently.").font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+            }
+        }
+    }
+
+    private func smallFocus(now: Date, calendar: Calendar) -> some View {
+        let today = DayMath.dayInterval(containing: now, calendar: calendar)
+        let minutes = Int(app.store.focus.sessions(in: today).reduce(0) { $0 + $1.focusedSeconds } / 60)
+        return SmallWidgetCard("Focus", symbol: "timer") {
+            if let state = app.focus.state, app.focus.isActive {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(state.phase == .focus ? "Focusing" : "Break").font(StandardFont.footnote)
+                            .foregroundStyle(StandardColor.textSecondary)
+                        Text(DurationText.clock(state.remaining(now: context.date))).font(StandardFont.metric)
+                    }
+                }
+                Spacer(minLength: 0)
+                Button(state.status == .paused ? "Resume" : "Pause") {
+                    if state.status == .paused { app.focus.resume() } else { app.focus.pause() }
+                }
+                .buttonStyle(SecondaryButtonStyle())
+            } else {
+                Text("\(minutes) min").font(StandardFont.metric)
+                Text("today").font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+                Spacer(minLength: 0)
+                Button("Start \(app.preferences.focus.focusMinutes) min") {
+                    app.focus.start(configuration: app.preferences.focus, label: nil, category: nil, taskID: nil)
+                }
+                .buttonStyle(PrimaryButtonStyle())
+            }
+        }
+    }
+
+    private func smallProgress(now: Date, calendar: Calendar) -> some View {
+        let tasks = DailyTaskProgress.compute(tasks: app.store.tasks.snapshots(of: app.store.tasks.allTasks()), now: now, calendar: calendar)
+        let habits = HabitDayProgress.compute(habits: app.store.habits.habits().map(\.snapshot), day: now, calendar: calendar)
+        return linkedWidget("Daily progress", symbol: "chart.pie", opens: .insights) {
+            Spacer(minLength: 0)
+            HStack(spacing: StandardSpacing.m) {
+                smallRing("Tasks", fraction: tasks.fraction, detail: "\(tasks.completed)/\(tasks.total)")
+                smallRing("Habits", fraction: habits.fraction, detail: "\(habits.done)/\(habits.due)")
+            }
+        }
+    }
+
+    private func smallRing(_ title: String, fraction: Double, detail: String) -> some View {
+        VStack(spacing: StandardSpacing.xxs) {
+            ZStack {
+                ProgressRing(progress: fraction, lineWidth: 4)
+                Text(detail).font(StandardFont.caption.monospacedDigit()).minimumScaleFactor(0.6).lineLimit(1).padding(6)
+            }
+            .frame(width: 52, height: 52)
+            Text(title).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Screen time
+
+    /// What was logged from iOS Screen Time today against the daily goal; iOS does not let apps
+    /// read Screen Time, so the number is the one the user copied in.
+    private func screenTime(now: Date, calendar: Calendar) -> some View {
+        let settings = app.preferences.screenTime
+        let today = settings.minutes(on: now, calendar: calendar)
+        return VStack(alignment: .leading, spacing: StandardSpacing.s) {
+            SectionHeader("Screen time", actionTitle: "Log") { loggingScreenTime = true }
+            Button { app.pendingDeepLink = .module(.screenTime) } label: {
+                StandardCard {
+                    VStack(alignment: .leading, spacing: StandardSpacing.s) {
+                        HStack(spacing: StandardSpacing.m) {
+                            screenTimeRing(settings, today: today)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(today.map(ScreenTimeSettings.duration) ?? "Not logged today").font(StandardFont.headline)
+                                Text(screenTimeDetail(settings, now: now, calendar: calendar))
+                                    .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        if let window = settings.activeWindow(at: now, calendar: calendar) {
+                            Label("Phone-free now: \(window.name) until \(ScreenTimeSettings.clock(window.endMinutes))", systemImage: "iphone.slash")
+                                .font(StandardFont.footnote).foregroundStyle(StandardColor.accent)
+                        }
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens Screen time")
+        }
+    }
+
+    private func smallScreenTime(now: Date, calendar: Calendar) -> some View {
+        let settings = app.preferences.screenTime
+        let today = settings.minutes(on: now, calendar: calendar)
+        return SmallWidgetCard("Screen time", symbol: "hourglass") {
+            HStack(spacing: StandardSpacing.s) {
+                screenTimeRing(settings, today: today)
+                Text(today.map(ScreenTimeSettings.duration) ?? "Not logged").font(StandardFont.headline)
+                    .minimumScaleFactor(0.8)
+            }
+            Text(screenTimeDetail(settings, now: now, calendar: calendar))
+                .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary).lineLimit(2)
+            Spacer(minLength: 0)
+            Button("Log") { loggingScreenTime = true }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityLabel("Log screen time")
+        }
+    }
+
+    @ViewBuilder
+    private func screenTimeRing(_ settings: ScreenTimeSettings, today: Int?) -> some View {
+        if settings.uses(.dailyLimit) {
+            let over = (today ?? 0) > settings.dailyGoalMinutes
+            ProgressRing(progress: Double(today ?? 0) / Double(max(settings.dailyGoalMinutes, 1)), lineWidth: 5,
+                         tint: over ? StandardColor.warning : StandardColor.accent)
+                .frame(width: 36, height: 36)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func screenTimeDetail(_ settings: ScreenTimeSettings, now: Date, calendar: Calendar) -> String {
+        if settings.uses(.dailyLimit) { return "Goal \(ScreenTimeSettings.duration(settings.dailyGoalMinutes))" }
+        if let average = settings.average(weekEndingOn: now, calendar: calendar) {
+            return "Average \(ScreenTimeSettings.duration(average)) a day"
+        }
+        return "Copy it from iOS Screen Time."
     }
 
     /// What could fill today's free time, with the kind of day; the day planner shows more.
@@ -464,35 +784,5 @@ struct AgendaRow: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// Reorder and hide dashboard sections.
-struct DashboardCustomizeView: View {
-    @Environment(AppModel.self) private var app
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(app.preferences.dashboardLayout.order) { section in
-                        Toggle(section.title, isOn: Binding(get: { app.preferences.dashboardLayout.isVisible(section) },
-                                                            set: { app.preferences.dashboardLayout.setVisible(section, $0) }))
-                    }
-                    .onMove { app.preferences.dashboardLayout.move(fromOffsets: $0, toOffset: $1) }
-                } footer: {
-                    Text("Drag to reorder. Hidden sections stay available in their modules.")
-                        .sectionText()
-                }
-                Section {
-                    Button("Restore default layout") { app.preferences.dashboardLayout.reset() }
-                }
-            }
-            .environment(\.editMode, .constant(.active))
-            .navigationTitle("Customize Home")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
     }
 }

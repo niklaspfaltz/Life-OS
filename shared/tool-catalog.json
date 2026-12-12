@@ -1950,11 +1950,13 @@
                 "focus",
                 "dailyProgress",
                 "quickActions",
-                "journalPrompt"
+                "journalPrompt",
+                "screenTime",
+                "flipClock"
               ]
             },
             "minItems": 1,
-            "maxItems": 13,
+            "maxItems": 15,
             "description": "Cards Home shows, in order; cards not listed are hidden. Each card once."
           },
           "tabs": {

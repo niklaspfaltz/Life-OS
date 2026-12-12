@@ -44,7 +44,7 @@ public enum AppGuide {
                 summary: "Your day at a glance: what's next, open tasks, habits, ideas for free time and your journal prompt.",
                 modules: [.home],
                 features: [
-                    Feature(title: "Cards you choose", detail: "Show, hide and reorder the cards in Customize Home."),
+                    Feature(title: "Widgets you arrange", detail: "Touch and hold a card to edit Home: drag cards, remove them with −, add widgets like sleep, screen time, a focus timer or a flip clock with +, small or wide."),
                     Feature(title: "Tab bar", detail: "Pick the three modules next to Home; the rest live under More."),
                     Feature(title: "Widgets and Siri", detail: "Today, tasks, habits, focus and journal on the Home Screen, plus shortcuts like “Add a task”."),
                 ],

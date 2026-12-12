@@ -36,8 +36,9 @@ MODES = ["system", "light", "dark"]
 ACCENTS = ["champagne", "sage", "ocean", "plum", "rose", "graphite"]
 DENSITIES = ["comfortable", "compact"]
 HOME_SECTIONS = ["todayOverview", "agenda", "dayIdeas", "tasks", "replies", "habits", "myModules", "sleep", "goals", "focus", "dailyProgress",
-                 "quickActions", "journalPrompt"]
-TAB_MODULES = ["planner", "tasks", "journal", "health", "habits", "collector", "knowledge", "goals", "focus", "insights", "modules"]
+                 "quickActions", "journalPrompt", "screenTime", "flipClock"]
+TAB_MODULES = ["planner", "tasks", "journal", "health", "habits", "collector", "knowledge", "goals", "focus", "insights", "modules", "travel",
+               "screenTime"]
 
 # Day planning (keep in sync with TimeCategory, ActivityIdea.Category and ActivityIdea.TimeOfDay in StandardCore).
 TIME_CATEGORIES = ["work", "school", "vacation", "holiday", "appointment", "flexible"]
