@@ -24,7 +24,7 @@ struct DayPlannerSettingsView: View {
             } header: {
                 Text("Morning").sectionText()
             } footer: {
-                Text("The day planner opens the first time you use STANDARD in the morning, once a day on one of your devices.")
+                Text("The day planner opens the first time you use Life OS in the morning, once a day on one of your devices.")
                     .sectionText()
             }
 
@@ -63,7 +63,7 @@ struct DayPlannerSettingsView: View {
             } header: {
                 Text("Calendar entries").sectionText()
             } footer: {
-                Text("STANDARD guesses what entries mean from their titles and calendars: work and school take time, holidays and time off free the day. Rules say it for certain.")
+                Text("Life OS guesses what entries mean from their titles and calendars: work and school take time, holidays and time off free the day. Rules say it for certain.")
                     .sectionText()
             }
 

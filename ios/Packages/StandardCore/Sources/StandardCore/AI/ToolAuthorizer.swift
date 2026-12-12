@@ -47,7 +47,7 @@ public struct ToolAuthorizer: Sendable {
             return .denied(reason: "The item type is not recognised.")
         }
         if !permissions.externalAccessEnabled {
-            return .denied(reason: "External Claude access is turned off in STANDARD.")
+            return .denied(reason: "External Claude access is turned off in Life OS.")
         }
         if module == .health && !permissions.healthDataAuthorized {
             return .denied(reason: "Health data has not been authorised for Claude.")

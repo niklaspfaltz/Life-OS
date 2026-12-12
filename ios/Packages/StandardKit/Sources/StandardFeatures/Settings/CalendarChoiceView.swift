@@ -72,7 +72,7 @@ struct CalendarChoiceView: View {
     var body: some View {
         Form {
             Section {
-                Text("Choose the calendars that are about you, for example your own and School. Calendars you turn off stay in the Calendar app; STANDARD and Claude simply don't use them.")
+                Text("Choose the calendars that are about you, for example your own and School. Calendars you turn off stay in the Calendar app; Life OS and Claude simply don't use them.")
                     .font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
             }
             if calendars.isEmpty {

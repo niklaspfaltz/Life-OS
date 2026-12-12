@@ -62,7 +62,7 @@ public final class ToolWriteApplier {
                 throw ToolWriteError("Event not found.")
             }
             if parts.count > 1, patch.start != nil || patch.end != nil {
-                throw ToolWriteError("This is one occurrence of a repeating event. Its time can only be changed in STANDARD.")
+                throw ToolWriteError("This is one occurrence of a repeating event. Its time can only be changed in Life OS.")
             }
             try store.planner.apply(patch, to: event)
             return updated("event", event.id.uuidString, "Updated event “\(event.title)”")
@@ -178,7 +178,7 @@ public final class ToolWriteApplier {
             let entries = rule.match == .title ? "Entries with “\(rule.value)” in the title" : "Entries in the calendar “\(rule.value)”"
             return Outcome(entityRef: Self.planningRef, summary: write.summary(calendar: calendar),
                            result: ["status": "applied", "kind": "availability_rule", "id": .string(rule.id.uuidString),
-                                    "message": .string("\(entries) now count as “\(rule.category.title)”. get_day_context shows it after STANDARD's next sync; the user can remove the rule in Settings → Planner.")])
+                                    "message": .string("\(entries) now count as “\(rule.category.title)”. get_day_context shows it after the app's next sync; the user can remove the rule in Settings → Planner.")])
 
         case .addActivityIdea(let draft):
             let idea = try changePlanning {
@@ -187,13 +187,13 @@ public final class ToolWriteApplier {
             }
             return Outcome(entityRef: Self.planningRef, summary: write.summary(calendar: calendar),
                            result: ["status": "applied", "kind": "activity_idea", "id": .string(idea.id),
-                                    "message": .string("STANDARD now suggests “\(idea.title)” when there is time for it. The user can turn it down or remove it.")])
+                                    "message": .string("Life OS now suggests “\(idea.title)” when there is time for it. The user can turn it down or remove it.")])
 
         case .requestDeletion(let request):
             let pending = try store.claude.requestDeletion(request, source: source, clientName: clientName, remoteCommandID: remoteCommandID)
             return Outcome(entityRef: pending.entityRef, summary: "Asked to delete “\(pending.entityTitle)”",
                            result: ["status": "pending_user_approval",
-                                    "message": "The user must approve this deletion in STANDARD. Nothing has been deleted."])
+                                    "message": "The user must approve this deletion in Life OS. Nothing has been deleted."])
         }
     }
 

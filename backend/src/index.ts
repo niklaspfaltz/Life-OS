@@ -25,7 +25,7 @@ const housekeeping = setInterval(() => {
 housekeeping.unref();
 
 const server = app.listen(config.PORT, () => {
-  console.log(`STANDARD backend listening on :${config.PORT} (${config.publicBaseUrl.origin}), database: ${db.kind}`);
+  console.log(`Life OS backend listening on :${config.PORT} (${config.publicBaseUrl.origin}), database: ${db.kind}`);
   if (config.ownerSignIn) console.log('Owner sign-in is on: the first device to connect claims this server.');
   if (!config.apns) console.warn('APNs is not configured: Claude requests reach the app when it next opens.');
   if (!config.appAttest) console.warn('APP_ATTEST is off: any client that can sign in can open a session.');

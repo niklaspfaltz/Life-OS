@@ -57,7 +57,7 @@ struct StandbySettingsView: View {
                     Label("Close when unplugged", systemImage: "powerplug")
                 }
             } header: { Text("Charger").sectionText() } footer: {
-                Text("iOS tells an app about the charger only while the app is open. To open standby every time you plug in, also when STANDARD is closed, add the automation below once.")
+                Text("iOS tells an app about the charger only while the app is open. To open standby every time you plug in, also when Life OS is closed, add the automation below once.")
                     .sectionText()
             }
 
@@ -68,11 +68,11 @@ struct StandbySettingsView: View {
                 VStack(alignment: .leading, spacing: StandardSpacing.s) {
                     step(1, "In Shortcuts, open Automation and tap +.")
                     step(2, "Choose Charger, then Is Connected and Run Immediately.")
-                    step(3, "Tap New Blank Automation, add STANDARD's Open Standby action and pick a screen.")
+                    step(3, "Tap New Blank Automation, add the Open Standby action from Life OS and pick a screen.")
                 }
                 .padding(.vertical, StandardSpacing.xs)
             } header: { Text("Open with the charger").sectionText() } footer: {
-                Text("The button opens STANDARD's actions in Shortcuts: Open Standby is there for every screen, ready for automations, the home screen or Siri (“Start standby in STANDARD”). If iPhone is locked when you plug it in, unlock it and standby is there. Apple's own StandBy, shown while locked on its side, is separate.")
+                Text("The button opens the Life OS actions in Shortcuts: Open Standby is there for every screen, ready for automations, the home screen or Siri (“Start standby in Life OS”). If iPhone is locked when you plug it in, unlock it and standby is there. Apple's own StandBy, shown while locked on its side, is separate.")
                     .sectionText()
             }
 

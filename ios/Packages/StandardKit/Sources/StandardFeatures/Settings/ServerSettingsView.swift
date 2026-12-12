@@ -36,7 +36,7 @@ struct ServerSettingsView: View {
                 Text("Server address")
                     .sectionText()
             } footer: {
-                Text("The address of your own STANDARD server. Claude connects to it, and it keeps the encrypted copy of what you share with Claude. You can also paste the address that ends in /mcp.")
+                Text("The address of your own Life OS server. Claude connects to it, and it keeps the encrypted copy of what you share with Claude. You can also paste the address that ends in /mcp.")
                     .sectionText()
             }
 
@@ -57,7 +57,7 @@ struct ServerSettingsView: View {
                         }
                     }
                 } footer: {
-                    Text("Goes back to the server this version of STANDARD was built with.")
+                    Text("Goes back to the server this version of Life OS was built with.")
                         .sectionText()
                 }
             }

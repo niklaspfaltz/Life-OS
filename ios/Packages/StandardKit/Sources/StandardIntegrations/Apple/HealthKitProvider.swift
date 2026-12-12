@@ -158,7 +158,7 @@ public struct HealthAccessError: LocalizedError {
 
     public var errorDescription: String? {
         guard missingEntitlement else { return "Apple Health could not be connected. \(underlying)" }
-        return "This copy of STANDARD was signed without Apple Health access, so iOS refuses Health "
+        return "This copy of Life OS was signed without Apple Health access, so iOS refuses Health "
             + "before it can ask you. The signing tool (for example Sideloadly with a free Apple ID) "
             + "removed the permission. Everything else works. Health needs a copy signed with Health "
             + "access, for example with a paid Apple developer account or the TestFlight build. "

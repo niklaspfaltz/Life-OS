@@ -19,7 +19,7 @@ public enum ScreenTimeMethod: String, Codable, CaseIterable, Sendable, Identifia
 
     public var detail: String {
         switch self {
-        case .dailyLimit: "Set a goal and log your daily total from iOS Screen Time; STANDARD shows the trend."
+        case .dailyLimit: "Set a goal and log your daily total from iOS Screen Time; Life OS shows the trend."
         case .mindfulPause: "A Shortcuts automation opens a short breathing pause before apps you choose."
         case .phoneFree: "Reminders when a phone-free time starts, e.g. dinner or homework."
         case .bedtime: "A reminder to put the phone away before you sleep."

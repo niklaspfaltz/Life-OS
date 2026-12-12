@@ -32,7 +32,7 @@
       "name": "get_calendar_events",
       "module": "calendar",
       "access": "read",
-      "description": "List calendar events (STANDARD events and connected Apple calendars) that overlap a time range. External events are marked with source 'apple'.",
+      "description": "List calendar events (Life OS events and connected Apple calendars) that overlap a time range. External events are marked with source 'apple'.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -90,7 +90,7 @@
       "name": "create_calendar_event",
       "module": "calendar",
       "access": "create",
-      "description": "Create an appointment. destination 'standard' (default) stores it in STANDARD; 'apple' proposes it for the user's default Apple calendar and needs confirmation in the app.",
+      "description": "Create an appointment. destination 'standard' (default) stores it in Life OS; 'apple' proposes it for the user's default Apple calendar and needs confirmation in the app.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -138,13 +138,13 @@
       "name": "update_calendar_event",
       "module": "calendar",
       "access": "update",
-      "description": "Update a STANDARD event. Changes to Apple Calendar events are proposals the user must confirm.",
+      "description": "Update a Life OS event. Changes to Apple Calendar events are proposals the user must confirm.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "title": {
             "type": "string",
@@ -276,7 +276,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "title": {
             "type": "string",
@@ -333,7 +333,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           }
         },
         "required": [
@@ -368,7 +368,7 @@
         "properties": {
           "habitId": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "days": {
             "type": "integer",
@@ -457,7 +457,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "name": {
             "type": "string",
@@ -596,7 +596,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           }
         },
         "required": [
@@ -664,7 +664,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "title": {
             "type": "string",
@@ -739,7 +739,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           }
         },
         "required": [
@@ -812,7 +812,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "name": {
             "type": "string",
@@ -934,7 +934,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "title": {
             "type": "string",
@@ -1033,7 +1033,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "title": {
             "type": "string",
@@ -1055,7 +1055,7 @@
           },
           "completeMilestoneId": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           }
         },
         "required": [
@@ -1087,7 +1087,7 @@
       "name": "create_daily_plan",
       "module": "planner",
       "access": "create",
-      "description": "Propose a time-blocked plan for a day. The user reviews and approves it in STANDARD before it is applied.",
+      "description": "Propose a time-blocked plan for a day. The user reviews and approves it in Life OS before it is applied.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1124,7 +1124,7 @@
                 },
                 "taskId": {
                   "type": "string",
-                  "description": "Stable STANDARD identifier (UUID)."
+                  "description": "Stable Life OS identifier (UUID)."
                 }
               },
               "required": [
@@ -1190,7 +1190,7 @@
                 },
                 "taskId": {
                   "type": "string",
-                  "description": "Stable STANDARD identifier (UUID)."
+                  "description": "Stable Life OS identifier (UUID)."
                 }
               },
               "required": [
@@ -1218,7 +1218,7 @@
       "name": "get_day_context",
       "module": "planner",
       "access": "read",
-      "description": "What the user's days look like, refreshed whenever the app opens: for each day what is on, what kind of day it is (workday, school day, time off, public holiday, weekend or open), what each calendar entry means (work, school, time off, appointment or not blocking) and how that was decided (classifiedBy: the user's or Claude's rule, the calendar's name, a keyword, marked free, or standard), busy and free time within the user's active hours, and for today and tomorrow STANDARD's own suggestions. Also the user's planning preferences: rules, own ideas, ideas they are not interested in and ideas they plan often. Titles are included when Calendar is allowed. Shared for today and the next 13 days.",
+      "description": "What the user's days look like, refreshed whenever the app opens: for each day what is on, what kind of day it is (workday, school day, time off, public holiday, weekend or open), what each calendar entry means (work, school, time off, appointment or not blocking) and how that was decided (classifiedBy: the user's or Claude's rule, the calendar's name, a keyword, marked free, or standard), busy and free time within the user's active hours, and for today and tomorrow the app's own suggestions. Also the user's planning preferences: rules, own ideas, ideas they are not interested in and ideas they plan often. Titles are included when Calendar is allowed. Shared for today and the next 13 days.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1241,7 +1241,7 @@
       "name": "set_availability_rule",
       "module": "planner",
       "access": "update",
-      "description": "Say what certain calendar entries mean for the user's free time, e.g. that titles containing \"Schicht\" are work or that everything in the calendar \"Schulferien\" is time off. It applies to every matching entry, now and later, and replaces an earlier rule for the same title or calendar. Use it when get_day_context shows an entry whose meaning is wrong or only guessed (classifiedBy standard or keyword). The user sees the rule in STANDARD and can remove it; rules the user made cannot be changed.",
+      "description": "Say what certain calendar entries mean for the user's free time, e.g. that titles containing \"Schicht\" are work or that everything in the calendar \"Schulferien\" is time off. It applies to every matching entry, now and later, and replaces an earlier rule for the same title or calendar. Use it when get_day_context shows an entry whose meaning is wrong or only guessed (classifiedBy standard or keyword). The user sees the rule in Life OS and can remove it; rules the user made cannot be changed.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1283,7 +1283,7 @@
       "name": "add_activity_idea",
       "module": "planner",
       "access": "create",
-      "description": "Add an idea STANDARD's day planner can suggest for free time, e.g. a sport the user does or something they want to do more often. It is suggested when it fits the free time, the time of day and the kind of day; the user can plan it, skip it for a day or mark it as not interesting.",
+      "description": "Add an idea the day planner can suggest for free time, e.g. a sport the user does or something they want to do more often. It is suggested when it fits the free time, the time of day and the kind of day; the user can plan it, skip it for a day or mark it as not interesting.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1413,7 +1413,7 @@
         "properties": {
           "moduleId": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "days": {
             "type": "integer",
@@ -1438,7 +1438,7 @@
       "name": "create_custom_module",
       "module": "custom",
       "access": "create",
-      "description": "Propose a new module, e.g. a water or mood tracker, with typed fields. The user reviews and approves it in STANDARD before it exists; read get_custom_modules afterwards for its id.",
+      "description": "Propose a new module, e.g. a water or mood tracker, with typed fields. The user reviews and approves it in Life OS before it exists; read get_custom_modules afterwards for its id.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1610,7 +1610,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "name": {
             "type": "string",
@@ -1833,7 +1833,7 @@
         "properties": {
           "moduleId": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "values": {
             "type": "object",
@@ -1865,7 +1865,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "values": {
             "type": "object",
@@ -1902,7 +1902,7 @@
       "name": "update_app_layout",
       "module": "appearance",
       "access": "update",
-      "description": "Propose a change to the app's look or layout; set only what should change. The user reviews it in STANDARD before it applies and can undo it later. Only the presets get_app_layout lists exist: no custom colours, fonts, screens or code.",
+      "description": "Propose a change to the app's look or layout; set only what should change. The user reviews it in Life OS before it applies and can undo it later. Only the presets get_app_layout lists exist: no custom colours, fonts, screens or code.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1992,7 +1992,7 @@
       "name": "request_deletion",
       "module": null,
       "access": "delete",
-      "description": "Ask the user to delete an item. Nothing is deleted immediately: STANDARD shows a pending deletion the user must approve.",
+      "description": "Ask the user to delete an item. Nothing is deleted immediately: Life OS shows a pending deletion the user must approve.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2013,7 +2013,7 @@
           },
           "id": {
             "type": "string",
-            "description": "Stable STANDARD identifier (UUID)."
+            "description": "Stable Life OS identifier (UUID)."
           },
           "reason": {
             "type": "string",

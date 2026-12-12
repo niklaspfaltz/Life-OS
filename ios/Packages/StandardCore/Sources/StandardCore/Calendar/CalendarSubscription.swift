@@ -161,7 +161,7 @@ public struct CalendarProviderGuide: Identifiable, Hashable, Sendable {
         CalendarProviderGuide(id: "proton", name: "Proton Calendar", methods: [.subscription],
                               steps: ["In Proton Calendar, open Settings → Calendars → Share → Share with anyone, create a link and copy it.",
                                       "Add the link as a subscription."],
-                              note: "Proton has no CalDAV, so its calendar is read only in STANDARD."),
+                              note: "Proton has no CalDAV, so its calendar is read only in Life OS."),
         CalendarProviderGuide(id: "other", name: "School, sports, holidays and other links", methods: [.subscription],
                               steps: ["Copy the calendar's link (it usually ends in .ics or starts with webcal://).",
                                       "Add it as a subscription. Turn off “Blocks time” for calendars that are only for information."],

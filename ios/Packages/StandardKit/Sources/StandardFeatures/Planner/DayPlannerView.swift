@@ -133,7 +133,7 @@ struct DayPlannerView: View {
                 }
             }
             if !day.entries.isEmpty {
-                Text("Tap a label to say what an entry means. STANDARD remembers it for every entry with that title or calendar. Long-press an entry that doesn't concern you to leave it out.")
+                Text("Tap a label to say what an entry means. Life OS remembers it for every entry with that title or calendar. Long-press an entry that doesn't concern you to leave it out.")
                     .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
             }
         }

@@ -37,7 +37,7 @@ export function authorize(
   const module = moduleFor(catalog, tool, args);
   if (!module) return { kind: 'denied', reason: 'The item type is not recognised.' };
   if (!permissions.externalAccessEnabled) {
-    return { kind: 'denied', reason: 'External Claude access is turned off in STANDARD.' };
+    return { kind: 'denied', reason: 'External Claude access is turned off in Life OS.' };
   }
   if (module === 'health' && !permissions.healthDataAuthorized) {
     return { kind: 'denied', reason: 'Health data has not been authorised for Claude.' };

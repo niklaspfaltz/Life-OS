@@ -132,7 +132,7 @@ import StandardCore
             let isFirst = occurrence == start
             return AgendaEvent(id: isFirst ? id.uuidString : "\(id.uuidString)@\(Int(occurrence.timeIntervalSince1970))",
                                title: title, start: occurrence, end: occurrenceEnd, isAllDay: isAllDay, location: location,
-                               notes: notes, calendarName: "STANDARD", colorHex: colorHex, source: .standard,
+                               notes: notes, calendarName: "Life OS", colorHex: colorHex, source: .standard,
                                isEditable: true, isRecurring: recurrence != nil)
         }
     }

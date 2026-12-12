@@ -18,7 +18,7 @@ import { executeExternalTool } from './executor.js';
  * only the tools this connection may use right now: OAuth scopes ∩ in-app permissions.
  */
 
-const INSTRUCTIONS = `STANDARD is the user's personal life operating system (calendar, tasks, habits, journal, health, collections, notes, goals, focus).
+const INSTRUCTIONS = `Life OS is the user's personal life operating system (calendar, tasks, habits, journal, health, collections, notes, goals, focus).
 - Data comes from what the STANDARD app has synced; mention when something may be out of date.
 - Write tools queue a change that the app applies on the user's device. Daily plans and Apple Calendar changes wait for the user's confirmation.
 - Nothing can be deleted directly: request_deletion asks the user to approve the deletion inside STANDARD.
@@ -55,7 +55,7 @@ async function toolsFor(deps: McpDeps, userId: string, scopes: readonly string[]
 
 export function buildMcpServer(deps: McpDeps, userId: string, clientName: string, scopes: readonly string[]): Server {
   const server = new Server(
-    { name: 'standard', title: 'STANDARD', version: deps.version },
+    { name: 'standard', title: 'Life OS', version: deps.version },
     { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
   );
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: await toolsFor(deps, userId, scopes) }));

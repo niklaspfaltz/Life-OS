@@ -97,7 +97,7 @@ struct AppGuideView: View {
     private var welcome: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: StandardSpacing.l) {
-                Text("STANDARD")
+                Text("Life OS")
                     .font(StandardFont.display)
                     .tracking(4)
                     .foregroundStyle(StandardColor.textPrimary)
@@ -116,7 +116,7 @@ struct AppGuideView: View {
                         .submitLabel(.continue)
                         .onSubmit { advance(last: pages.count - 1) }
                 }
-                Text("The next pages show what STANDARD can do. Pick a look and how you like to journal on the way, or skip and do it later in Settings.")
+                Text("The next pages show what Life OS can do. Pick a look and how you like to journal on the way, or skip and do it later in Settings.")
                     .font(StandardFont.footnote)
                     .foregroundStyle(StandardColor.textSecondary)
             }
@@ -191,7 +191,7 @@ struct AppGuideView: View {
         case .dayPlanner:
             VStack(alignment: .leading, spacing: StandardSpacing.s) {
                 ConnectionRow(symbol: "calendar", title: "Apple Calendar",
-                              detail: "Google, Outlook, Exchange and other accounts you added in iOS Settings come along. STANDARD changes events only when you save a change.",
+                              detail: "Google, Outlook, Exchange and other accounts you added in iOS Settings come along. Life OS changes events only when you save a change.",
                               state: calendarState) {
                     Task {
                         let access = await app.calendarProvider.requestAccess()
@@ -253,7 +253,7 @@ struct AppGuideView: View {
                     .font(StandardFont.title)
                     .foregroundStyle(StandardColor.textPrimary)
                 PrivacyPoint(symbol: "icloud", text: cloudText)
-                PrivacyPoint(symbol: "sparkle", text: "STANDARD has no AI of its own. You can connect your own Claude later in Settings → Claude, and it only sees the modules you allow. Journal and Health stay private unless you turn them on.")
+                PrivacyPoint(symbol: "sparkle", text: "Life OS has no AI of its own. You can connect your own Claude later in Settings → Claude, and it only sees the modules you allow. Journal and Health stay private unless you turn them on.")
                 PrivacyPoint(symbol: "hand.raised", text: "Claude never deletes anything without your approval, and every action is logged in Settings → Claude.")
                 PrivacyPoint(symbol: "questionmark.circle", text: "You can open this guide again any time in Settings → Help.")
             }

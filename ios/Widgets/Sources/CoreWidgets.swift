@@ -32,7 +32,7 @@ struct WidgetHeader: View {
 struct OpenAppHint: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("STANDARD").font(.system(size: 13, weight: .semibold)).tracking(2)
+            Text("Life OS").font(.system(size: 13, weight: .semibold)).tracking(2)
             Text("Open the app to see your day here.")
                 .font(StandardFont.footnote)
                 .foregroundStyle(StandardColor.textSecondary)

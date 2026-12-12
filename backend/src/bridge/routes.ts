@@ -31,7 +31,7 @@ export function bridgeRouter(store: Store, db: DB, mirror: Mirror, oauth: Standa
     await store.setPermissions(userId, permissions);
     const purgedRecords = await mirror.purgeUnauthorised(userId, permissions);
     const rejectedCommands = await mirror.rejectUnauthorisedCommands(userId, permissions);
-    await store.audit({ userId, channel: 'system', clientName: 'STANDARD', toolName: 'permissions', outcome: 'updated' });
+    await store.audit({ userId, channel: 'system', clientName: 'Life OS', toolName: 'permissions', outcome: 'updated' });
     res.json({ permissions, purgedRecords, rejectedCommands });
   });
 
@@ -94,7 +94,7 @@ export function bridgeRouter(store: Store, db: DB, mirror: Mirror, oauth: Standa
 
   router.delete('/clients/:grantId', async (req: Request, res: Response) => {
     const revoked = await oauth.revokeGrant(req.userId!, String(req.params.grantId));
-    if (revoked) await store.audit({ userId: req.userId!, channel: 'system', clientName: 'STANDARD', toolName: 'disconnect', outcome: 'revoked' });
+    if (revoked) await store.audit({ userId: req.userId!, channel: 'system', clientName: 'Life OS', toolName: 'disconnect', outcome: 'revoked' });
     res.status(revoked ? 204 : 404).end();
   });
 
@@ -112,7 +112,7 @@ export function bridgeRouter(store: Store, db: DB, mirror: Mirror, oauth: Standa
     const revokedClients = await oauth.revokeAllGrants(userId);
     await mirror.purgeAll(userId);
     const rejectedCommands = await mirror.rejectUnauthorisedCommands(userId, permissions);
-    await store.audit({ userId, channel: 'system', clientName: 'STANDARD', toolName: 'disconnect_all', outcome: 'revoked' });
+    await store.audit({ userId, channel: 'system', clientName: 'Life OS', toolName: 'disconnect_all', outcome: 'revoked' });
     res.json({ revokedClients, rejectedCommands });
   });
 

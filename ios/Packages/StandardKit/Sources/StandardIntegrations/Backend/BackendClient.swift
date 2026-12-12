@@ -37,7 +37,7 @@ public enum BackendError: Error, Equatable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .notConfigured: "Connect a STANDARD server first (Settings → Account)."
+        case .notConfigured: "Connect a Life OS server first (Settings → Account)."
         case .notSignedIn: "Sign in to use Claude."
         case .http(401, "invalid_account_key", let message): message ?? "That account key is not valid for this server."
         case .http(401, _, _): "Your session has expired. Please sign in again."

@@ -112,7 +112,7 @@ export async function getAvailableTime(ctx: ReadContext, args: Args): Promise<un
     busyMinutes: Math.round(busyMinutes),
     freeMinutes: free.reduce((sum, f) => sum + f.minutes, 0),
     freeSlots: free,
-    note: 'Based on STANDARD and Apple Calendar events the app has synced. All-day events are not counted as busy.',
+    note: 'Based on Life OS and Apple Calendar events the app has synced. All-day events are not counted as busy.',
   };
 }
 
@@ -392,7 +392,7 @@ async function periodSummary(ctx: ReadContext, period: 'week' | 'month', start: 
   if (!summary) {
     return {
       period, start, summary: null,
-      note: 'STANDARD has not synced a summary for this period. The app shares the current and recent weeks and months only.',
+      note: 'Life OS has not synced a summary for this period. The app shares the current and recent weeks and months only.',
     };
   }
   return { period, start, summary: out(summary) };
@@ -487,7 +487,7 @@ export async function getCustomEntries(ctx: ReadContext, args: Args): Promise<un
 /** The look and layout as the app uploaded it, with the presets update_app_layout accepts. */
 export async function getAppLayout(ctx: ReadContext, _args: Args): Promise<unknown> {
   const record = await ctx.get('app_layout', 'current');
-  if (!record) throw new ToolInputError('STANDARD has not shared its look and layout yet. Ask the user to open the app once.');
+  if (!record) throw new ToolInputError('Life OS has not shared its look and layout yet. Ask the user to open the app once.');
   return record.payload;
 }
 
@@ -499,7 +499,7 @@ export async function getAppLayout(ctx: ReadContext, _args: Args): Promise<unkno
  */
 export async function getDayContext(ctx: ReadContext, args: Args): Promise<unknown> {
   const records = await ctx.list(['day_context']);
-  if (records.length === 0) throw new ToolInputError('STANDARD has not shared its day planning yet. Ask the user to open the app once.');
+  if (records.length === 0) throw new ToolInputError('Life OS has not shared its day planning yet. Ask the user to open the app once.');
   const from = args.date === undefined || args.date === null ? dayKey(ctx.now, ctx.timeZone) : requireDay(args.date, 'date');
   const count = daysOf(args, 1, 14);
   const to = addDays(from, count - 1);
@@ -510,7 +510,7 @@ export async function getDayContext(ctx: ReadContext, args: Args): Promise<unkno
   const profile = await ctx.get('planning_profile', 'current');
   const result: Payload = { timeZone: ctx.timeZone, from, to, days, profile: profile ? profile.payload : null };
   if (days.length < count) {
-    result.note = 'STANDARD shares its day planning for today and the next 13 days and refreshes it when the app opens.';
+    result.note = 'Life OS shares its day planning for today and the next 13 days and refreshes it when the app opens.';
   }
   return result;
 }

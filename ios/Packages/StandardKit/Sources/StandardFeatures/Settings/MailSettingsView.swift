@@ -33,7 +33,7 @@ struct MailSettingsView: View {
                 .disabled(!mail.isAvailable || mail.accounts.count >= MailAccount.maxAccounts)
                 .accessibilityIdentifier("mail.add")
             } header: { Text("Mailboxes").sectionText() } footer: {
-                Text("STANDARD reads only the sender, subject and time of unanswered mail from the last two weeks, to show on Home what waits for your reply. It never sends, deletes or marks mail, never reads the message text, and none of it goes to Claude. Passwords and sign-ins stay in this device's Keychain.")
+                Text("Life OS reads only the sender, subject and time of unanswered mail from the last two weeks, to show on Home what waits for your reply. It never sends, deletes or marks mail, never reads the message text, and none of it goes to Claude. Passwords and sign-ins stay in this device's Keychain.")
                     .sectionText()
             }
             if !app.preferences.mailDismissed.isEmpty {
@@ -149,7 +149,7 @@ struct AddMailAccountView: View {
                     Button(signIn == .google ? "Sign in with Google" : "Sign in with Microsoft", action: connectWithSignIn)
                         .disabled(working || !MailProvider.isValidAddress(address))
                 } footer: {
-                    Text("The sign-in page is the provider's own; STANDARD never sees your password.").sectionText()
+                    Text("The sign-in page is the provider's own; Life OS never sees your password.").sectionText()
                 }
             }
 
@@ -271,7 +271,7 @@ struct MailAccountDetailView: View {
                 Section {
                     Button("Remove mailbox", role: .destructive) { confirmRemove = true }
                 } footer: {
-                    Text("Removes the mailbox from STANDARD only. Your mail is not changed.").sectionText()
+                    Text("Removes the mailbox from Life OS only. Your mail is not changed.").sectionText()
                 }
             }
             .scrollContentBackground(.hidden)
@@ -283,7 +283,7 @@ struct MailAccountDetailView: View {
                     dismiss()
                 }
             } message: {
-                Text("STANDARD forgets its password or sign-in and stops showing its mail.")
+                Text("Life OS forgets its password or sign-in and stops showing its mail.")
             }
             .alert("New password", isPresented: $enteringPassword) {
                 SecureField("Password", text: $newPassword)

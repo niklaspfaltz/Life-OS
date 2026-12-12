@@ -58,7 +58,7 @@ struct ToggleHabitIntent: AppIntent {
 /// the Live Activity even from the background (widget button, Siri, Shortcuts).
 struct StartFocusIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Start Focus"
-    static let description = IntentDescription("Starts a focus timer in STANDARD.")
+    static let description = IntentDescription("Starts a focus timer in Life OS.")
 
     @Parameter(title: "Minutes", default: 25)
     var minutes: Int

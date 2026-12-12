@@ -57,7 +57,7 @@ struct ClaudeSettingsView: View {
                 Text("Health")
                     .sectionText()
             } footer: {
-                Text("Off by default. When on, the Health summaries STANDARD reads (sleep, activity, heart rate, workouts) are sent to Claude through the STANDARD server whenever Claude needs them.")
+                Text("Off by default. When on, the Health summaries Life OS reads (sleep, activity, heart rate, workouts) are sent to Claude through the Life OS server whenever Claude needs them.")
                     .sectionText()
             }
 
@@ -92,7 +92,7 @@ struct ClaudeSettingsView: View {
         .onChange(of: app.preferences.claudePermissions) { schedulePush() }
         .alert(item: $sensitiveRequest) { request in
             Alert(title: Text("Let Claude use your \(request.module.title)?"),
-                  message: Text("\(request.module.title) entries are private. Claude will be able to \(request.level == .readWrite ? "read and write" : "read") them, and they are sent to Claude through the STANDARD server when Claude needs them."),
+                  message: Text("\(request.module.title) entries are private. Claude will be able to \(request.level == .readWrite ? "read and write" : "read") them, and they are sent to Claude through the Life OS server when Claude needs them."),
                   primaryButton: .default(Text("Allow")) { app.preferences.claudePermissions.setLevel(request.level, for: request.module) },
                   secondaryButton: .cancel())
         }
@@ -105,7 +105,7 @@ struct ClaudeSettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Health data is sensitive. When you allow this, sleep, activity, heart rate and workout summaries leave this device and are processed by Claude (Anthropic) through the STANDARD server. You can turn this off at any time.")
+            Text("Health data is sensitive. When you allow this, sleep, activity, heart rate and workout summaries leave this device and are processed by Claude (Anthropic) through the Life OS server. You can turn this off at any time.")
         }
     }
 
@@ -164,7 +164,7 @@ struct ClaudeSettingsView: View {
                 pushMessage = nil
                 if app.bridge.isActive { await app.bridge.sync(full: true) }
             } catch {
-                pushMessage = "Could not reach the STANDARD server. Your choice applies on this device now and is sent to the server with the next sync."
+                pushMessage = "Could not reach the Life OS server. Your choice applies on this device now and is sent to the server with the next sync."
             }
         }
     }
@@ -189,7 +189,7 @@ struct ClaudeConnectionsView: View {
                 Section {
                     NavigationLink("Connect a server") { ServerSettingsView() }
                 } footer: {
-                    Text("Claude apps reach STANDARD through your own server, for example one deployed free on Vercel. Enter its address, then sign in here.")
+                    Text("Claude apps reach Life OS through your own server, for example one deployed free on Vercel. Enter its address, then sign in here.")
                         .sectionText()
                 }
             } else if !app.account.isSignedIn {
@@ -212,7 +212,7 @@ struct ClaudeConnectionsView: View {
                             }
                     }
                 } footer: {
-                    Text("Claude on the web, desktop or phone connects through the STANDARD server and sees only the modules you allow. The server keeps an encrypted copy of that data so Claude can read it while this device is offline. Changes Claude makes are applied on this device: right away when the server can wake it, otherwise when STANDARD next opens. Turn on “This device answers Claude” on one device only.")
+                    Text("Claude on the web, desktop or phone connects through the Life OS server and sees only the modules you allow. The server keeps an encrypted copy of that data so Claude can read it while this device is offline. Changes Claude makes are applied on this device: right away when the server can wake it, otherwise when Life OS next opens. Turn on “This device answers Claude” on one device only.")
                         .sectionText()
                 }
 
@@ -278,7 +278,7 @@ struct ClaudeConnectionsView: View {
                 }
             }
         } header: {
-            Text("1 · Add STANDARD to Claude")
+            Text("1 · Add Life OS to Claude")
                 .sectionText()
         } footer: {
             Text("In Claude, open Settings → Connectors → Add custom connector and paste this address.")
@@ -308,7 +308,7 @@ struct ClaudeConnectionsView: View {
             Text("2 · Approve with a code")
                 .sectionText()
         } footer: {
-            Text("When Claude opens the STANDARD approval page, enter this code and choose what the app may do.")
+            Text("When Claude opens the Life OS approval page, enter this code and choose what the app may do.")
                 .sectionText()
         }
     }
@@ -340,7 +340,7 @@ struct ClaudeConnectionsView: View {
         switch (status.pushEnabled ?? false, status.pushRegistered ?? false) {
         case (true, true): "On"
         case (true, false): "Waiting for this device"
-        case (false, _): "Off · applied when STANDARD opens"
+        case (false, _): "Off · applied when Life OS opens"
         }
     }
 

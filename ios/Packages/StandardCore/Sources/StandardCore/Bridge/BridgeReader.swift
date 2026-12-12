@@ -157,7 +157,7 @@ public struct BridgeReader {
             "busyMinutes": int(Int(busyMinutes.rounded())),
             "freeMinutes": int(freeMinutes),
             "freeSlots": .array(free),
-            "note": "Based on STANDARD and Apple Calendar events the app has synced. All-day events are not counted as busy.",
+            "note": "Based on Life OS and Apple Calendar events the app has synced. All-day events are not counted as busy.",
         ]
     }
 
@@ -454,7 +454,7 @@ public struct BridgeReader {
         }) else {
             return [
                 "period": .string(period), "start": .string(start), "summary": .null,
-                "note": "STANDARD has not synced a summary for this period. The app shares the current and recent weeks and months only.",
+                "note": "Life OS has not synced a summary for this period. The app shares the current and recent weeks and months only.",
             ]
         }
         return ["period": .string(period), "start": .string(start), "summary": out(summary)]
@@ -541,7 +541,7 @@ public struct BridgeReader {
 
     private func appLayout() throws -> JSONValue {
         guard let record = get(.appLayout, BridgePayloadBuilder.appLayoutID) else {
-            throw ReadError("STANDARD has not shared its look and layout yet. Ask the user to open the app once.")
+            throw ReadError("Life OS has not shared its look and layout yet. Ask the user to open the app once.")
         }
         return record.payload
     }
@@ -553,7 +553,7 @@ public struct BridgeReader {
     private func dayContext(_ a: Args) throws -> JSONValue {
         let records = list([.dayContext])
         guard !records.isEmpty else {
-            throw ReadError("STANDARD has not shared its day planning yet. Ask the user to open the app once.")
+            throw ReadError("Life OS has not shared its day planning yet. Ask the user to open the app once.")
         }
         let from = a["date"] == nil ? DayMath.dayKey(now, calendar: calendar) : try requireDay(a["date"], "date")
         let count = daysOf(a, 1, max: 14)
@@ -565,7 +565,7 @@ public struct BridgeReader {
             "profile": get(.planningProfile, BridgePayloadBuilder.planningProfileID)?.payload ?? .null,
         ]
         if days.count < count {
-            result["note"] = "STANDARD shares its day planning for today and the next 13 days and refreshes it when the app opens."
+            result["note"] = "Life OS shares its day planning for today and the next 13 days and refreshes it when the app opens."
         }
         return .object(result)
     }

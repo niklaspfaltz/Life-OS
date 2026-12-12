@@ -80,7 +80,7 @@ public final class AccountService {
         do {
             found = try await backend.serverOptions(at: url)
         } catch {
-            return "No STANDARD server answered at \(url.host ?? address). Check the address and try again. (\(message(for: error)))"
+            return "No Life OS server answered at \(url.host ?? address). Check the address and try again. (\(message(for: error)))"
         }
         guard url != backend.baseURL else {
             options = found

@@ -132,12 +132,12 @@ jobs:
           find "$payload" -depth \( -name "*.appex" -o -name "*.framework" -o -name "*.dylib" \) -exec codesign -f -s - {} \;
           codesign -f -s - --entitlements sideload.entitlements "$payload"
           codesign -d --entitlements - "$payload"
-          (cd ipa && zip -qry ../STANDARD-unsigned.ipa Payload)
-          ls -l STANDARD-unsigned.ipa
+          (cd ipa && zip -qry ../LifeOS-unsigned.ipa Payload)
+          ls -l LifeOS-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: STANDARD-ipa
-          path: STANDARD-unsigned.ipa
+          name: LifeOS-ipa
+          path: LifeOS-unsigned.ipa
           retention-days: 30
       - name: UI smoke test (launches the app, opens every screen)
         # Boot the Simulator and wait until it has finished booting: when xcodebuild boots it

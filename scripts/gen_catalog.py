@@ -7,7 +7,7 @@ import json, pathlib
 
 DATE = {"type": "string", "description": "Calendar date, YYYY-MM-DD, in the user's time zone."}
 DATETIME = {"type": "string", "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."}
-ID = {"type": "string", "description": "Stable STANDARD identifier (UUID)."}
+ID = {"type": "string", "description": "Stable Life OS identifier (UUID)."}
 LIMIT = {"type": "integer", "minimum": 1, "maximum": 100, "description": "Maximum number of results (default 25)."}
 TAGS = {"type": "array", "items": {"type": "string", "maxLength": 40}, "maxItems": 20}
 PRIORITY = {"type": "string", "enum": ["none", "low", "medium", "high"]}
@@ -84,7 +84,7 @@ ENTRY_VALUES = {"type": "object",
 tools = [
   # CALENDAR
   ("get_calendar_events", "calendar", "read",
-   "List calendar events (STANDARD events and connected Apple calendars) that overlap a time range. External events are marked with source 'apple'.",
+   "List calendar events (Life OS events and connected Apple calendars) that overlap a time range. External events are marked with source 'apple'.",
    obj({"start": DATETIME, "end": DATETIME}, ["start", "end"])),
   ("get_available_time", "calendar", "read",
    "Find free time on a day between existing events and time blocks.",
@@ -93,13 +93,13 @@ tools = [
         "dayEnd": {"type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$", "description": "HH:mm, default 20:00"},
         "minimumMinutes": {"type": "integer", "minimum": 5, "maximum": 600}}, ["date"])),
   ("create_calendar_event", "calendar", "create",
-   "Create an appointment. destination 'standard' (default) stores it in STANDARD; 'apple' proposes it for the user's default Apple calendar and needs confirmation in the app.",
+   "Create an appointment. destination 'standard' (default) stores it in Life OS; 'apple' proposes it for the user's default Apple calendar and needs confirmation in the app.",
    obj({"title": {"type": "string", "minLength": 1, "maxLength": 200}, "start": DATETIME, "end": DATETIME,
         "isAllDay": {"type": "boolean"}, "location": {"type": "string", "maxLength": 200},
         "notes": {"type": "string", "maxLength": 4000},
         "destination": {"type": "string", "enum": ["standard", "apple"]}}, ["title", "start", "end"])),
   ("update_calendar_event", "calendar", "update",
-   "Update a STANDARD event. Changes to Apple Calendar events are proposals the user must confirm.",
+   "Update a Life OS event. Changes to Apple Calendar events are proposals the user must confirm.",
    obj({"id": ID, "title": {"type": "string", "minLength": 1, "maxLength": 200}, "start": DATETIME, "end": DATETIME,
         "location": {"type": "string", "maxLength": 200}, "notes": {"type": "string", "maxLength": 4000}}, ["id"])),
   # TASKS
@@ -191,7 +191,7 @@ tools = [
   # PLANNER
   ("get_daily_plan", "planner", "read", "Get the time-blocked plan for a day.", obj({"date": DATE}, ["date"])),
   ("create_daily_plan", "planner", "create",
-   "Propose a time-blocked plan for a day. The user reviews and approves it in STANDARD before it is applied.",
+   "Propose a time-blocked plan for a day. The user reviews and approves it in Life OS before it is applied.",
    obj({"date": DATE, "blocks": {"type": "array", "items": BLOCK, "minItems": 1, "maxItems": 40},
         "notes": {"type": "string", "maxLength": 2000}}, ["date", "blocks"])),
   ("update_daily_plan", "planner", "update", "Replace the blocks of an existing daily plan (proposal, user approves).",
@@ -202,7 +202,7 @@ tools = [
    "(workday, school day, time off, public holiday, weekend or open), what each calendar entry means (work, school, time off, "
    "appointment or not blocking) and how that was decided (classifiedBy: the user's or Claude's rule, the calendar's name, a "
    "keyword, marked free, or standard), busy and free time within the user's active hours, and for today and tomorrow "
-   "STANDARD's own suggestions. Also the user's planning preferences: rules, own ideas, ideas they are not interested in and "
+   "the app's own suggestions. Also the user's planning preferences: rules, own ideas, ideas they are not interested in and "
    "ideas they plan often. Titles are included when Calendar is allowed. Shared for today and the next 13 days.",
    obj({"date": {"type": "string", "description": "First day, YYYY-MM-DD in the user's time zone (default today)."},
         "days": {"type": "integer", "minimum": 1, "maximum": 14, "description": "Number of days from date (default 1)."}})),
@@ -210,7 +210,7 @@ tools = [
    "Say what certain calendar entries mean for the user's free time, e.g. that titles containing \"Schicht\" are work or "
    "that everything in the calendar \"Schulferien\" is time off. It applies to every matching entry, now and later, and "
    "replaces an earlier rule for the same title or calendar. Use it when get_day_context shows an entry whose meaning is "
-   "wrong or only guessed (classifiedBy standard or keyword). The user sees the rule in STANDARD and can remove it; rules "
+   "wrong or only guessed (classifiedBy standard or keyword). The user sees the rule in Life OS and can remove it; rules "
    "the user made cannot be changed.",
    obj({"match": {"type": "string", "enum": ["title", "calendar"],
                   "description": "title: the entry's title contains value (case and accents do not matter). calendar: the entry is in the calendar named value."},
@@ -219,7 +219,7 @@ tools = [
                      "description": "work and school block their time, all-day entries the whole active day; vacation and holiday free the day, so recurring work and school entries on it are ignored; appointment blocks its time; flexible does not block time."}},
        ["match", "value", "category"])),
   ("add_activity_idea", "planner", "create",
-   "Add an idea STANDARD's day planner can suggest for free time, e.g. a sport the user does or something they want to do "
+   "Add an idea the day planner can suggest for free time, e.g. a sport the user does or something they want to do "
    "more often. It is suggested when it fits the free time, the time of day and the kind of day; the user can plan it, "
    "skip it for a day or mark it as not interesting.",
    obj({"title": {"type": "string", "minLength": 1, "maxLength": 60},
@@ -246,7 +246,7 @@ tools = [
    obj({"moduleId": ID, "days": DAYS(30), "limit": {"type": "integer", "minimum": 1, "maximum": 500, "description": "Maximum entries (default 100)."}},
        ["moduleId"])),
   ("create_custom_module", "custom", "create",
-   "Propose a new module, e.g. a water or mood tracker, with typed fields. The user reviews and approves it in STANDARD before it exists; read get_custom_modules afterwards for its id.",
+   "Propose a new module, e.g. a water or mood tracker, with typed fields. The user reviews and approves it in Life OS before it exists; read get_custom_modules afterwards for its id.",
    obj({"name": {"type": "string", "minLength": 1, "maxLength": 40},
         "fields": {"type": "array", "items": FIELD, "minItems": 1, "maxItems": 12}, **MODULE_LOOK},
        ["name", "fields"])),
@@ -272,7 +272,7 @@ tools = [
    "The app's look and layout: light or dark mode, accent colour, spacing, the cards Home shows in order, the three modules in the tab bar, the presets each accepts and recent changes.",
    obj({})),
   ("update_app_layout", "appearance", "update",
-   "Propose a change to the app's look or layout; set only what should change. The user reviews it in STANDARD before it applies and can undo it later. Only the presets get_app_layout lists exist: no custom colours, fonts, screens or code.",
+   "Propose a change to the app's look or layout; set only what should change. The user reviews it in Life OS before it applies and can undo it later. Only the presets get_app_layout lists exist: no custom colours, fonts, screens or code.",
    obj({"mode": {"type": "string", "enum": MODES},
         "accent": {"type": "string", "enum": ACCENTS},
         "density": {"type": "string", "enum": DENSITIES, "description": "compact puts cards and lists closer together."},
@@ -283,7 +283,7 @@ tools = [
                  "description": "The three modules in the tab bar, in order. Home is always first and More (with Settings) last. Each module once."}})),
   # DELETION
   ("request_deletion", None, "delete",
-   "Ask the user to delete an item. Nothing is deleted immediately: STANDARD shows a pending deletion the user must approve.",
+   "Ask the user to delete an item. Nothing is deleted immediately: Life OS shows a pending deletion the user must approve.",
    obj({"entityType": {"type": "string", "enum": ["task", "event", "habit", "journal_entry", "collection_item", "note", "goal", "daily_plan", "custom_module", "custom_entry"]},
         "id": ID, "reason": {"type": "string", "maxLength": 500}}, ["entityType", "id"])),
 ]

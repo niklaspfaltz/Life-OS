@@ -105,7 +105,7 @@ struct DismissedEventsSettingsView: View {
             } header: {
                 Text("Coming up")
             } footer: {
-                Text("Long-press an entry in the planner or on Home and choose \u{201C}Doesn't concern me\u{201D}. It stays in your calendar, but STANDARD and Claude treat the time as free. Swipe to bring one back.")
+                Text("Long-press an entry in the planner or on Home and choose \u{201C}Doesn't concern me\u{201D}. It stays in your calendar, but Life OS and Claude treat the time as free. Swipe to bring one back.")
                     .sectionText()
             }
             if !dismissals.isEmpty {

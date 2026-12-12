@@ -79,8 +79,8 @@ public enum IMAPError: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .invalidArgument: "The user name or password contains characters that cannot be sent."
-        case .malformedResponse: "The mail server sent an answer STANDARD could not read."
-        case .tooLarge: "The mail server sent more than STANDARD reads at once."
+        case .malformedResponse: "The mail server sent an answer Life OS could not read."
+        case .tooLarge: "The mail server sent more than Life OS reads at once."
         case .signInFailed(let text): text.isEmpty ? "Sign-in failed. Check the address and password." : "Sign-in failed: \(text)"
         case .commandFailed(let text): text.isEmpty ? "The mail server refused the request." : "The mail server refused the request: \(text)"
         case .serverClosed: "The mail server closed the connection."

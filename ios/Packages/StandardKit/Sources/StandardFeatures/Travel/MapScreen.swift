@@ -235,7 +235,7 @@ struct MapScreen: View {
         if let location = await services.location.currentLocation() {
             position = .region(MKCoordinateRegion(center: location.coordinate, latitudinalMeters: 1500, longitudinalMeters: 1500))
         } else if services.location.isDenied {
-            error = "Location is off for STANDARD. Turn it on in the Settings app → STANDARD → Location."
+            error = "Location is off for Life OS. Turn it on in the Settings app → Life OS → Location."
         }
     }
 
@@ -244,7 +244,7 @@ struct MapScreen: View {
         defer { routing = false }
         clearRoute()
         guard await services.location.currentLocation() != nil else {
-            error = services.location.isDenied ? "Routes start where you are. Turn on location for STANDARD in the Settings app."
+            error = services.location.isDenied ? "Routes start where you are. Turn on location for Life OS in the Settings app."
                                                : "Your location is not available right now."
             return
         }

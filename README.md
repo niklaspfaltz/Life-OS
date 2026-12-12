@@ -1,10 +1,13 @@
-# STANDARD
+# Life OS
 
 A personal life operating system for iPhone: planner, tasks, habits, journal,
 health, goals, focus, collection, knowledge, insights and modules you define
 yourself (a water or mood tracker, for example) in one native app.
-STANDARD has no AI of its own: you connect your own Claude (claude.ai, the Claude
-apps or Claude Code) through STANDARD's MCP server, and it only sees what you allow.
+Life OS has no AI of its own: you connect your own Claude (claude.ai, the Claude
+apps or Claude Code) through the app's MCP server, and it only sees what you allow.
+
+The code still uses the working name STANDARD (Xcode project, targets, packages
+such as `StandardCore`, the data store); only the name people see is Life OS.
 
 | Part | Where | Status |
 |---|---|---|

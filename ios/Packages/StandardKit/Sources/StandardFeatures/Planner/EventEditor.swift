@@ -82,12 +82,12 @@ struct EventEditor: View {
                 if existing == nil {
                     Section {
                         Picker("Calendar", selection: $destination) {
-                            Text("STANDARD").tag(EventDraft.Destination.standard)
+                            Text("Life OS").tag(EventDraft.Destination.standard)
                             Text("Apple Calendar").tag(EventDraft.Destination.apple)
                         }
                         .disabled(!(app.calendarProvider.access.canRead || app.calendarProvider.access == .writeOnly))
                     } footer: {
-                        Text(destination == .apple ? "Saved to your default Apple calendar (Settings → Calendar)." : "Kept in STANDARD and synced with iCloud.")
+                        Text(destination == .apple ? "Saved to your default Apple calendar (Settings → Calendar)." : "Kept in Life OS and synced with iCloud.")
                             .sectionText()
                     }
                 }

@@ -44,7 +44,7 @@ struct JournalSettingsView: View {
                         Toggle("Open the evening reflection", isOn: $preferences.journalSchedule.opensEveningReflection)
                     }
                 } footer: {
-                    Text("The evening reflection opens once, the first time you use STANDARD after the evening time, unless you already wrote that evening. It walks through your plan, your habits and your free time.")
+                    Text("The evening reflection opens once, the first time you use Life OS after the evening time, unless you already wrote that evening. It walks through your plan, your habits and your free time.")
                         .sectionText()
                 }
             }

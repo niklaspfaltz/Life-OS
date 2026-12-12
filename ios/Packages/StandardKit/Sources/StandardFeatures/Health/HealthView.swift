@@ -27,7 +27,7 @@ struct HealthView: View {
                     sleepSection
                     activitySection
                     workoutsSection
-                    Text("Read from Apple Health on this device. STANDARD keeps no copy.")
+                    Text("Read from Apple Health on this device. Life OS keeps no copy.")
                         .font(StandardFont.footnote).foregroundStyle(StandardColor.textTertiary)
                 }
             }
@@ -44,7 +44,7 @@ struct HealthView: View {
     private var connect: some View {
         VStack(spacing: StandardSpacing.m) {
             EmptyStateView(symbol: "heart", title: "Connect Apple Health",
-                           message: "See sleep, steps, activity and workouts next to your plans. Read-only: STANDARD never writes to Health.")
+                           message: "See sleep, steps, activity and workouts next to your plans. Read-only: Life OS never writes to Health.")
             Button("Connect Apple Health") {
                 Task {
                     do {

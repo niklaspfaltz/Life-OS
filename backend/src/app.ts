@@ -80,7 +80,7 @@ export function createApp(deps: AppDeps): AppContext {
       issuerUrl: deps.config.publicBaseUrl,
       resourceServerUrl: deps.config.mcpUrl,
       scopesSupported: SUPPORTED_SCOPES,
-      resourceName: 'STANDARD',
+      resourceName: 'Life OS',
       clientRegistrationOptions: { clientSecretExpirySeconds: 0 },
     }),
   );
@@ -105,7 +105,7 @@ export function createApp(deps: AppDeps): AppContext {
   app.post('/v1/account/key', device, async (req, res) => {
     const accountKey = await store.renewAccountKey(req.userId!);
     if (!accountKey) return void res.status(404).json({ error: 'not_owner' });
-    await store.audit({ userId: req.userId!, channel: 'system', clientName: 'STANDARD', toolName: 'account_key', outcome: 'renewed' });
+    await store.audit({ userId: req.userId!, channel: 'system', clientName: 'Life OS', toolName: 'account_key', outcome: 'renewed' });
     res.set('Cache-Control', 'no-store').json({ accountKey });
   });
 

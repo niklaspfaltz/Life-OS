@@ -39,7 +39,7 @@ struct SleepWidgetView: View {
                         .foregroundStyle(StandardColor.textSecondary)
                 }
             } else {
-                Text(entry.isEmpty ? "Open STANDARD to start." : "Connect Apple Health in STANDARD.")
+                Text(entry.isEmpty ? "Open Life OS to start." : "Connect Apple Health in Life OS.")
                     .font(.system(size: 12))
                     .foregroundStyle(StandardColor.textSecondary)
             }

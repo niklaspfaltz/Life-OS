@@ -45,12 +45,14 @@ targets:
         PRODUCT_NAME: STANDARD
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The other icons in the catalog become alternate icons (Settings → Look → App icon).
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SUPPORTS_MACCATALYST: NO
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: STANDARD
+        CFBundleDisplayName: Life OS
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
@@ -71,12 +73,12 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: $(STANDARD_APP_BUNDLE_ID)
             CFBundleURLSchemes: [standard]
-        NSCalendarsFullAccessUsageDescription: STANDARD shows your Apple Calendar events next to your plan. It changes an event only when you save a change or approve one.
-        NSRemindersFullAccessUsageDescription: STANDARD can show your Apple Reminders in the planner, read only. It never changes or deletes them.
-        NSLocationWhenInUseUsageDescription: STANDARD shows where you are on the map and starts routes there, only when you tap a location or route button. Your location is not stored or sent to STANDARD's servers.
-        NSFaceIDUsageDescription: STANDARD uses Face ID to unlock your journal when you turn on the journal lock.
-        NSCameraUsageDescription: STANDARD opens the camera when you take today's photo for your journal. Photos stay in your journal and iCloud.
-        NSHealthShareUsageDescription: STANDARD reads sleep, activity, heart rate and workouts to show them in Health, Home and Insights. Health data is never written or stored by STANDARD.
+        NSCalendarsFullAccessUsageDescription: Life OS shows your Apple Calendar events next to your plan. It changes an event only when you save a change or approve one.
+        NSRemindersFullAccessUsageDescription: Life OS can show your Apple Reminders in the planner, read only. It never changes or deletes them.
+        NSLocationWhenInUseUsageDescription: Life OS shows where you are on the map and starts routes there, only when you tap a location or route button. Your location is not stored or sent to the Life OS server.
+        NSFaceIDUsageDescription: Life OS uses Face ID to unlock your journal when you turn on the journal lock.
+        NSCameraUsageDescription: Life OS opens the camera when you take today's photo for your journal. Photos stay in your journal and iCloud.
+        NSHealthShareUsageDescription: Life OS reads sleep, activity, heart rate and workouts to show them in Health, Home and Insights. Health data is never written or stored by Life OS.
         StandardBackendURL: $(STANDARD_BACKEND_URL)
         StandardGoogleClientID: $(STANDARD_GOOGLE_CLIENT_ID)
         StandardMicrosoftClientID: $(STANDARD_MICROSOFT_CLIENT_ID)
@@ -116,7 +118,7 @@ targets:
     info:
       path: Widgets/Info.plist
       properties:
-        CFBundleDisplayName: STANDARD
+        CFBundleDisplayName: Life OS
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:

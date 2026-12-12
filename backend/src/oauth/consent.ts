@@ -44,7 +44,7 @@ const STYLE = `
 
 function page(title: string, body: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(title)} · STANDARD</title><style>${STYLE}</style></head><body><main><div class="brand">STANDARD</div>${body}</main></body></html>`;
+<title>${escape(title)} · Life OS</title><style>${STYLE}</style></head><body><main><div class="brand">Life OS</div>${body}</main></body></html>`;
 }
 
 function send(res: Response, status: number, html: string): void {
@@ -84,19 +84,19 @@ function consentHTML(pending: PendingAuthorization, checked: Set<string>, error?
   try { host = new URL(pending.redirectUri).host; } catch { /* keep raw */ }
   return page('Connect Claude', `
     <h1>Connect ${escape(pending.clientName)}</h1>
-    <p>${escape(pending.clientName)} (returns to <strong>${escape(host)}</strong>) wants to access your STANDARD data.</p>
+    <p>${escape(pending.clientName)} (returns to <strong>${escape(host)}</strong>) wants to access your Life OS data.</p>
     <form method="post" action="">
       <input type="hidden" name="request" value="${escape(pending.id)}">
       <div class="card">
         <label class="code" for="code">Pairing code</label>
         <input id="code" type="text" name="pairing_code" inputmode="text" autocomplete="one-time-code" maxlength="12" required
           placeholder="XXXX-XXXX" autofocus>
-        <small>Open STANDARD → Settings → Claude → Connect Claude to get a code. It is valid for 10 minutes.</small>
+        <small>Open Life OS → Settings → Claude → Connect Claude to get a code. It is valid for 10 minutes.</small>
         ${error ? `<p class="error" role="alert">${escape(error)}</p>` : ''}
       </div>
       <div class="card">${scopeTable(pending, checked)}
         <small>Claude can never delete anything directly: deletions wait for your approval in the app.
-        Access is also limited by the permissions in STANDARD → Settings → Claude, and you can disconnect at any time.</small>
+        Access is also limited by the permissions in Life OS → Settings → Claude, and you can disconnect at any time.</small>
       </div>
       <div class="actions">
         <button class="secondary" type="submit" name="action" value="deny" formnovalidate>Deny</button>

@@ -117,7 +117,7 @@ struct LaunchErrorView: View {
             Image(systemName: "externaldrive.badge.exclamationmark")
                 .font(.system(size: 40, weight: .light))
                 .foregroundStyle(StandardColor.warning)
-            Text("STANDARD could not open your data")
+            Text("Life OS could not open your data")
                 .font(StandardFont.title)
                 .multilineTextAlignment(.center)
             Text("Your data has not been changed or deleted. Restart the app; if this keeps happening, make sure your iPhone has free storage and is updated.")

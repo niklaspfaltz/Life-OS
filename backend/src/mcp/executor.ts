@@ -47,7 +47,7 @@ export async function executeExternalTool(ctx: ExternalCallContext, toolName: st
   const module = moduleFor(ctx.catalog, tool, args);
   if (module && !scopesAllow(ctx.scopes, module, tool.access)) {
     await audit('denied', module, 'scope');
-    return fail(`This connection was not granted ${tool.access === 'read' ? 'read' : 'write'} access to ${MODULE_TITLES[module]}. Reconnect and approve it in STANDARD if you need it.`);
+    return fail(`This connection was not granted ${tool.access === 'read' ? 'read' : 'write'} access to ${MODULE_TITLES[module]}. Reconnect and approve it in Life OS if you need it.`);
   }
 
   const [permissions, timeZone] = await Promise.all([ctx.store.getPermissions(ctx.userId), ctx.store.getTimeZone(ctx.userId)]);
@@ -136,7 +136,7 @@ export async function executeExternalTool(ctx: ExternalCallContext, toolName: st
         isError: false,
         result: {
           status: 'awaiting_user_approval', requestId: command.id,
-          message: 'Nothing was deleted. STANDARD will ask the user to approve this deletion.',
+          message: 'Nothing was deleted. Life OS will ask the user to approve this deletion.',
         },
       };
     }
@@ -146,7 +146,7 @@ export async function executeExternalTool(ctx: ExternalCallContext, toolName: st
         isError: false,
         result: {
           status: 'awaiting_user_confirmation', requestId: command.id, reason: decision.reason,
-          message: 'Proposed. The change is applied only after the user confirms it in STANDARD.',
+          message: 'Proposed. The change is applied only after the user confirms it in Life OS.',
         },
       };
     }
@@ -156,9 +156,9 @@ export async function executeExternalTool(ctx: ExternalCallContext, toolName: st
       result: {
         status: 'queued', requestId: command.id, ...(assignedEntityID ? { id: assignedEntityID } : {}),
         message: mirrored
-          ? 'Accepted. STANDARD applies the change on the user’s device the next time it syncs; reads already reflect it.'
+          ? 'Accepted. Life OS applies the change on the user’s device the next time it syncs; reads already reflect it.'
           // Without a mirror record (e.g. planner rules), reads change only once the device has applied it.
-          : 'Accepted. STANDARD applies the change on the user’s device the next time it syncs; reads show it after that.',
+          : 'Accepted. Life OS applies the change on the user’s device the next time it syncs; reads show it after that.',
       },
     };
   } catch (error) {

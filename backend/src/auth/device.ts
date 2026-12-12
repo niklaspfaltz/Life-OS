@@ -95,7 +95,7 @@ export function deviceAuthRouter(
       });
     }
     const session = await store.createSession(claim.userId);
-    await store.audit({ userId: claim.userId, channel: 'system', clientName: 'STANDARD', toolName: 'claim_server', outcome: 'claimed' });
+    await store.audit({ userId: claim.userId, channel: 'system', clientName: 'Life OS', toolName: 'claim_server', outcome: 'claimed' });
     res.status(201).json({ ...sessionBody(session, claim.userId, false), accountKey: claim.accountKey });
   });
 
@@ -147,7 +147,7 @@ export function deviceAuthRouter(
     if (mode === 'required' && !attestKeyId) {
       return void res.status(403).json({
         error: 'attestation_required',
-        message: 'This server only accepts the STANDARD app on a real iPhone. Update the app and try again.',
+        message: 'This server only accepts the Life OS app on a real iPhone. Update the app and try again.',
       });
     }
     userId ??= await store.findOrCreateAppleUser(sub);

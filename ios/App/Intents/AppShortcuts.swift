@@ -9,7 +9,7 @@ import StandardShared
 /// as a change made in the app.
 struct AddTaskIntent: AppIntent {
     static let title: LocalizedStringResource = "Add Task"
-    static let description = IntentDescription("Adds a task to STANDARD.")
+    static let description = IntentDescription("Adds a task to Life OS.")
 
     @Parameter(title: "Task")
     var taskTitle: String
@@ -26,14 +26,14 @@ struct AddTaskIntent: AppIntent {
         guard !title.isEmpty else { throw $taskTitle.needsValueError("What is the task?") }
         let due = dueToday ? Calendar.current.startOfDay(for: Date()) : nil
         _ = try app.store.tasks.create(TaskDraft(title: title, dueDate: due, dueHasTime: false, priority: TaskPriority.none))
-        return .result(dialog: "Added “\(title)” to STANDARD.")
+        return .result(dialog: "Added “\(title)” to Life OS.")
     }
 }
 
 /// Opens STANDARD at a place in the app.
 struct OpenPlannerIntent: AppIntent {
     static let title: LocalizedStringResource = "Plan My Day"
-    static let description = IntentDescription("Opens today's plan in STANDARD.")
+    static let description = IntentDescription("Opens today's plan in Life OS.")
     static let openAppWhenRun = true
 
     @Dependency
@@ -48,7 +48,7 @@ struct OpenPlannerIntent: AppIntent {
 
 struct NewJournalEntryIntent: AppIntent {
     static let title: LocalizedStringResource = "Write Journal Entry"
-    static let description = IntentDescription("Opens a new journal entry in STANDARD.")
+    static let description = IntentDescription("Opens a new journal entry in Life OS.")
     static let openAppWhenRun = true
 
     @Dependency
@@ -66,7 +66,7 @@ struct NewJournalEntryIntent: AppIntent {
 /// does not loop.
 struct MindfulPauseIntent: AppIntent {
     static let title: LocalizedStringResource = "Mindful Pause"
-    static let description = IntentDescription("Shows a short breathing pause in STANDARD before an app. Use it in an automation that runs when the app is opened.")
+    static let description = IntentDescription("Shows a short breathing pause in Life OS before an app. Use it in an automation that runs when the app is opened.")
 
     @Parameter(title: "App name")
     var appName: String
@@ -87,7 +87,7 @@ struct MindfulPauseIntent: AppIntent {
 /// standby is open already it switches to the chosen screen.
 struct OpenStandbyIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Standby"
-    static let description = IntentDescription("Opens STANDARD's standby at a screen: flip clock, weather, today's calendar and more. Use it in a Shortcuts automation that runs when iPhone is connected to power.")
+    static let description = IntentDescription("Opens standby in Life OS at a screen: flip clock, weather, today's calendar and more. Use it in a Shortcuts automation that runs when iPhone is connected to power.")
     static let openAppWhenRun = true
 
     @Parameter(title: "Screen", default: .standby)

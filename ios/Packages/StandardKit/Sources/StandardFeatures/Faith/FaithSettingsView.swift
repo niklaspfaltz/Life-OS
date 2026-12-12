@@ -22,7 +22,7 @@ struct FaithSettingsView: View {
                 }
                 .accessibilityIdentifier("faith.picker")
             } footer: {
-                Text("Optional and private: this stays on this device. It is not synced, not sent to STANDARD's servers and not shared with Claude.")
+                Text("Optional and private: this stays on this device. It is not synced, not sent to the Life OS server and not shared with Claude.")
                     .sectionText()
             }
 

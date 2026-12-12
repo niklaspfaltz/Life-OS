@@ -3,6 +3,7 @@ import StandardData
 import StandardDesign
 import StandardIntegrations
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// Settings, grouped so each page holds one topic: Profile · Personalize (look, Home and tab
@@ -69,7 +70,7 @@ struct SettingsView: View {
                 Text("Claude")
                     .sectionText()
             } footer: {
-                Text("You connect your own Claude. It only sees the modules you allow, and STANDARD holds no AI key.")
+                Text("You connect your own Claude. It only sees the modules you allow, and Life OS holds no AI key.")
                     .sectionText()
             }
 
@@ -92,7 +93,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.guide")
                 InfoRow("Version", value: Self.versionString)
             } header: { Text("Help").sectionText() } footer: {
-                Text("STANDARD stores your data on your devices and in your iCloud account. Data reaches Claude only through the access you grant.")
+                Text("Life OS stores your data on your devices and in your iCloud account. Data reaches Claude only through the access you grant.")
                     .sectionText()
             }
         }
@@ -206,10 +207,87 @@ struct LookSettingsPage: View {
                 Text("Widgets and the focus Live Activity use the accent too. The journal has its own designs in Settings → Journal.")
                     .sectionText()
             }
+            Section {
+                AppIconPicker()
+            } header: {
+                Text("App icon").sectionText()
+            } footer: {
+                Text("The icon on the Home Screen. Each one has its own dark and tinted look.").sectionText()
+            }
         }
         .scrollContentBackground(.hidden)
         .standardScreen()
         .navigationTitle("Look")
+    }
+}
+
+/// The app icons in a grid; a tap sets the Home Screen icon (iOS confirms it with a message).
+struct AppIconPicker: View {
+    @State private var current = AppIconChoice(iconName: UIApplication.shared.alternateIconName)
+    @State private var failure: String?
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 58
+
+    var body: some View {
+        if UIApplication.shared.supportsAlternateIcons {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: size + 14), spacing: StandardSpacing.s)], spacing: StandardSpacing.m) {
+                ForEach(AppIconChoice.allCases) { choice in
+                    Button { select(choice) } label: { tile(choice) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(choice.title) icon")
+                        .accessibilityAddTraits(choice == current ? .isSelected : [])
+                        .accessibilityIdentifier("look.icon.\(choice.rawValue)")
+                }
+            }
+            .padding(.vertical, StandardSpacing.xs)
+            if let failure {
+                Text(failure).font(StandardFont.footnote).foregroundStyle(StandardColor.destructive)
+            }
+        } else {
+            Text("This device keeps the standard icon.").foregroundStyle(StandardColor.textSecondary)
+        }
+    }
+
+    private func tile(_ choice: AppIconChoice) -> some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
+        return VStack(spacing: StandardSpacing.xs) {
+            Image(choice.previewName)
+                .resizable()
+                .scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(choice == current ? StandardColor.accent : StandardColor.separator,
+                                            lineWidth: choice == current ? 2.5 : 1))
+                .overlay(alignment: .bottomTrailing) {
+                    if choice == current {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.body)
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, StandardColor.accent)
+                            .offset(x: 6, y: 6)
+                            .accessibilityHidden(true)
+                    }
+                }
+            Text(choice.title)
+                .font(StandardFont.caption)
+                .foregroundStyle(choice == current ? StandardColor.textPrimary : StandardColor.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+
+    private func select(_ choice: AppIconChoice) {
+        guard choice != current else { return }
+        Task {
+            do {
+                try await UIApplication.shared.setAlternateIconName(choice.iconName)
+                current = choice
+                failure = nil
+            } catch {
+                failure = "The icon could not be changed: \(error.localizedDescription)"
+            }
+        }
     }
 }
 
@@ -258,7 +336,7 @@ struct SyncSettingsView: View {
                 InfoRow("Storage", value: storageTitle)
                 Toggle("Sync with iCloud", isOn: $preferences.iCloudSync)
                 if let initial = syncSettingAtLaunch, initial != preferences.iCloudSync {
-                    Text("Restart STANDARD to apply this change.")
+                    Text("Restart Life OS to apply this change.")
                         .font(StandardFont.footnote)
                         .foregroundStyle(StandardColor.warning)
                 }
@@ -303,7 +381,7 @@ struct DataSettingsView: View {
             Section {
                 Button("Export data") { export() }
             } footer: {
-                Text("The export is a JSON file of everything STANDARD stores. Apple Calendar events and Health data stay in those apps and are not included.")
+                Text("The export is a JSON file of everything Life OS stores. Apple Calendar events and Health data stay in those apps and are not included.")
                     .sectionText()
             }
             Section {
@@ -314,11 +392,11 @@ struct DataSettingsView: View {
         .standardScreen()
         .navigationTitle("Your data")
         .fileExporter(isPresented: $showExporter, document: exportDocument, contentType: .json,
-                      defaultFilename: "STANDARD-export-\(Self.fileDate.string(from: Date()))") { result in
+                      defaultFilename: "Life OS-export-\(Self.fileDate.string(from: Date()))") { result in
             if case .failure(let failure) = result { error = failure.localizedDescription }
             exportDocument = nil
         }
-        .confirmationDialog("Delete all STANDARD data?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
+        .confirmationDialog("Delete all Life OS data?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
             Button("Delete everything", role: .destructive) {
                 perform($error) { try app.deleteAllLocalData() }
             }
@@ -425,7 +503,7 @@ struct PlannerSettingsView: View {
             Section {
                 NavigationLink("Day planner") { DayPlannerSettingsView() }
             } footer: {
-                Text("The morning planner, what calendar entries mean, and the ideas STANDARD suggests for free time.")
+                Text("The morning planner, what calendar entries mean, and the ideas Life OS suggests for free time.")
                     .sectionText()
             }
 
@@ -466,7 +544,7 @@ struct PlannerSettingsView: View {
                 Text("Calendars")
                     .sectionText()
             } footer: {
-                Text("Google, Outlook, Exchange, Yahoo, iCloud and CalDAV accounts come in through Apple Calendar; other calendars can be subscribed to by link. STANDARD shows your Apple Calendar events next to its own. It changes an Apple Calendar event only when you save it in STANDARD, or approve a change Claude proposes.")
+                Text("Google, Outlook, Exchange, Yahoo, iCloud and CalDAV accounts come in through Apple Calendar; other calendars can be subscribed to by link. Life OS shows your Apple Calendar events next to its own. It changes an Apple Calendar event only when you save it in Life OS, or approve a change Claude proposes.")
                     .sectionText()
             }
 
@@ -475,7 +553,7 @@ struct PlannerSettingsView: View {
                 if preferences.showAppleReminders || remindersAccess == .denied {
                     switch remindersAccess {
                     case .denied, .writeOnly:
-                        Text("Allow access in the Settings app → Privacy & Security → Reminders → STANDARD.")
+                        Text("Allow access in the Settings app → Privacy & Security → Reminders → Life OS.")
                             .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
                     default:
                         EmptyView()
@@ -485,7 +563,7 @@ struct PlannerSettingsView: View {
                 Text("Apple Reminders")
                     .sectionText()
             } footer: {
-                Text("Open reminders due on a day appear above its timeline, overdue ones on today. STANDARD only reads them; it never changes or deletes them.")
+                Text("Open reminders due on a day appear above its timeline, overdue ones on today. Life OS only reads them; it never changes or deletes them.")
                     .sectionText()
             }
 
@@ -523,11 +601,11 @@ struct PlannerSettingsView: View {
             InfoRow("Access", value: "Full access")
         case .writeOnly:
             InfoRow("Access", value: "Add only")
-            Text("STANDARD can add events but not read them. Allow full access in the Settings app → Privacy & Security → Calendars.")
+            Text("Life OS can add events but not read them. Allow full access in the Settings app → Privacy & Security → Calendars.")
                 .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
         case .denied:
             InfoRow("Access", value: "Not allowed")
-            Text("Allow access in the Settings app → Privacy & Security → Calendars → STANDARD.")
+            Text("Allow access in the Settings app → Privacy & Security → Calendars → Life OS.")
                 .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
         case .notDetermined:
             Button("Connect Apple Calendar") {
@@ -587,7 +665,7 @@ struct NotificationSettingsView: View {
         Form {
             if authorized == false {
                 Section {
-                    Text("Notifications are turned off for STANDARD. Turn them on in the Settings app → Notifications → STANDARD.")
+                    Text("Notifications are turned off for Life OS. Turn them on in the Settings app → Notifications → Life OS.")
                         .font(StandardFont.footnote)
                         .foregroundStyle(StandardColor.warning)
                 }
@@ -641,7 +719,7 @@ struct HealthSettingsView: View {
                         .foregroundStyle(StandardColor.textSecondary)
                 } else if app.preferences.healthConnected {
                     InfoRow("Status", value: "Connected")
-                    Text("To change what STANDARD may read, open the Health app → your profile → Apps → STANDARD.")
+                    Text("To change what Life OS may read, open the Health app → your profile → Apps → Life OS.")
                         .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
                 } else {
                     Button("Connect Apple Health") {
@@ -657,7 +735,7 @@ struct HealthSettingsView: View {
                     }
                 }
             } footer: {
-                Text("STANDARD reads sleep, activity, heart rate and workouts to show them in Health, Home and Insights. It never writes to Health and does not store Health data. Claude sees Health data only if you allow it separately in Settings → Claude.")
+                Text("Life OS reads sleep, activity, heart rate and workouts to show them in Health, Home and Insights. It never writes to Health and does not store Health data. Claude sees Health data only if you allow it separately in Settings → Claude.")
                     .sectionText()
             }
         }
@@ -693,7 +771,7 @@ struct AccountSettingsView: View {
                     .sectionText()
             } footer: {
                 if app.account.status == .notConfigured {
-                    Text("Claude reaches your data through your own STANDARD server, for example one deployed free on Vercel. Everything except Claude works without one.")
+                    Text("Claude reaches your data through your own Life OS server, for example one deployed free on Vercel. Everything except Claude works without one.")
                         .sectionText()
                 }
             }
@@ -706,7 +784,7 @@ struct AccountSettingsView: View {
                     AccountSignInView()
                         .listRowBackground(Color.clear)
                 } footer: {
-                    Text("An account is needed only for Claude. STANDARD stores your tasks, journal and other data in iCloud, not on the server.")
+                    Text("An account is needed only for Claude. Life OS stores your tasks, journal and other data in iCloud, not on the server.")
                         .sectionText()
                 }
             case .signedIn(let userID):
@@ -745,7 +823,7 @@ struct AccountSettingsView: View {
                 }
             }
         }
-        .confirmationDialog("Delete your STANDARD server account?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .confirmationDialog("Delete your Life OS server account?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete account", role: .destructive) {
                 Task {
                     if await app.account.deleteServerAccount() {
@@ -883,7 +961,7 @@ struct AccountSignInView: View {
         #endif
 
         if options.owner == nil && !options.apple && !Self.offersDevSignIn(options) {
-            Text("This server offers no sign-in that this version of STANDARD supports.")
+            Text("This server offers no sign-in that this version of Life OS supports.")
                 .font(StandardFont.footnote)
                 .foregroundStyle(StandardColor.textSecondary)
                 .multilineTextAlignment(.center)
@@ -949,7 +1027,7 @@ struct JournalLockSection: View {
                 case .unavailable(let reason):
                     Text(reason)
                 default:
-                    Text("The journal opens with \(availability.methodName) and locks again when you leave STANDARD. Exporting your data asks too. What Claude may read is set separately in Claude settings.")
+                    Text("The journal opens with \(availability.methodName) and locks again when you leave Life OS. Exporting your data asks too. What Claude may read is set separately in Claude settings.")
                 }
             }
             .sectionText()

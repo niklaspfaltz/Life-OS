@@ -119,7 +119,7 @@ struct ScreenTimeMethodView: View {
                 if let url = URL(string: "shortcuts://") { UIApplication.shared.open(url) }
             }
         } header: { Text("Set up once per app").sectionText() } footer: {
-            Text("iOS only lets Shortcuts react to an app opening, so this one automation is needed. STANDARD never sees which apps you use beyond the ones you add here.")
+            Text("iOS only lets Shortcuts react to an app opening, so this one automation is needed. Life OS never sees which apps you use beyond the ones you add here.")
                 .sectionText()
         }
     }
@@ -127,8 +127,8 @@ struct ScreenTimeMethodView: View {
     static let setupSteps = [
         "In Shortcuts, open Automation and tap +.",
         "Choose App, pick the app (e.g. Instagram) and “Is Opened”. Choose “Run Immediately”.",
-        "Add the action “Mindful Pause” from STANDARD and type the app's name as above.",
-        "Done. Next time the app opens, STANDARD shows a short pause first.",
+        "Add the action “Mindful Pause” from Life OS and type the app's name as above.",
+        "Done. Next time the app opens, Life OS shows a short pause first.",
     ]
 
     static func days(_ weekdays: Set<Int>) -> String {

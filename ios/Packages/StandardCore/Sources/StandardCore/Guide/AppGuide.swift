@@ -38,6 +38,7 @@ public enum AppGuide {
                     Feature(title: "Appearance", detail: "Light, dark or the same as your iPhone."),
                     Feature(title: "Accent colour", detail: "Six calm colours for buttons, rings and widgets."),
                     Feature(title: "Spacing", detail: "Comfortable or compact, for more on one screen."),
+                    Feature(title: "App icon", detail: "Eight icons for the Home Screen, each with its own dark and tinted look."),
                 ],
                 choice: .look, settingsPath: "Settings → Look"),
         Chapter(id: "home", title: "Home", symbol: AppModule.home.symbol,
@@ -50,7 +51,7 @@ public enum AppGuide {
                 ],
                 choice: nil, settingsPath: "Settings → Home & tab bar"),
         Chapter(id: "day", title: "Plan your day", symbol: "sun.horizon",
-                summary: "STANDARD reads your calendars, knows when you work or have school, and suggests what fits your free time.",
+                summary: "Life OS reads your calendars, knows when you work or have school, and suggests what fits your free time.",
                 modules: [.planner, .tasks],
                 features: [
                     Feature(title: "Planner", detail: "Day, week and month with your calendars (iCloud, Google, Outlook, Exchange, CalDAV or any link) and time blocks."),
@@ -110,13 +111,13 @@ public enum AppGuide {
                 summary: "See your daily screen time against a goal and pick the ways that help you use the phone less.",
                 modules: [.screenTime],
                 features: [
-                    Feature(title: "Daily limit", detail: "Log the total from iOS Screen Time in seconds; STANDARD shows the week, the trend and days within your goal."),
+                    Feature(title: "Daily limit", detail: "Log the total from iOS Screen Time in seconds; Life OS shows the week, the trend and days within your goal."),
                     Feature(title: "Mindful pause", detail: "A Shortcuts automation shows a short breathing pause before apps you choose, then you decide."),
                     Feature(title: "Phone-free times and bedtime", detail: "Reminders for dinner, homework or the night, plus a weekly check-in."),
                 ],
                 choice: nil, settingsPath: "More → Screen time"),
         Chapter(id: "claude", title: "Your own Claude", symbol: "sparkle",
-                summary: "STANDARD has no AI of its own. Connect your Claude and it can plan, add and sort things for you, within what you allow.",
+                summary: "Life OS has no AI of its own. Connect your Claude and it can plan, add and sort things for you, within what you allow.",
                 modules: [],
                 features: [
                     Feature(title: "You decide", detail: "Turn access on per module. Journal and Health stay off unless you turn them on."),

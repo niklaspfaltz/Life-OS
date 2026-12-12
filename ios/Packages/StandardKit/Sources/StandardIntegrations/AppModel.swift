@@ -334,7 +334,7 @@ public final class AppModel {
         let records = store.exporter.records(for: Set(AIModule.allCases).subtracting([.health]), external: .none, includeHealth: false)
         struct Export: Encodable {
             var exportedAt: Date
-            var app = "STANDARD"
+            var app = "Life OS"
             var formatVersion = 1
             var records: [BridgeRecord]
         }

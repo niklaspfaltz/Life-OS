@@ -1035,7 +1035,7 @@
       "minutes": 300
      }
     ],
-    "note": "Based on STANDARD and Apple Calendar events the app has synced. All-day events are not counted as busy."
+    "note": "Based on Life OS and Apple Calendar events the app has synced. All-day events are not counted as busy."
    }
   },
   {
@@ -1072,7 +1072,7 @@
       "minutes": 120
      }
     ],
-    "note": "Based on STANDARD and Apple Calendar events the app has synced. All-day events are not counted as busy."
+    "note": "Based on Life OS and Apple Calendar events the app has synced. All-day events are not counted as busy."
    }
   },
   {
@@ -1852,7 +1852,7 @@
     "period": "week",
     "start": "2026-06-15",
     "summary": null,
-    "note": "STANDARD has not synced a summary for this period. The app shares the current and recent weeks and months only."
+    "note": "Life OS has not synced a summary for this period. The app shares the current and recent weeks and months only."
    }
   },
   {
@@ -1871,7 +1871,7 @@
     "period": "month",
     "start": "2026-06-01",
     "summary": null,
-    "note": "STANDARD has not synced a summary for this period. The app shares the current and recent weeks and months only."
+    "note": "Life OS has not synced a summary for this period. The app shares the current and recent weeks and months only."
    }
   },
   {
@@ -2660,7 +2660,7 @@
       ]
      }
     },
-    "note": "STANDARD shares its day planning for today and the next 13 days and refreshes it when the app opens."
+    "note": "Life OS shares its day planning for today and the next 13 days and refreshes it when the app opens."
    }
   },
   {

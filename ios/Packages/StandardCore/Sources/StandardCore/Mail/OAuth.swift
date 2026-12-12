@@ -95,7 +95,7 @@ public enum OAuthError: Error, Equatable, LocalizedError {
         switch self {
         case .denied(let text): "Sign-in was not completed: \(text)"
         case .stateMismatch: "The sign-in answer did not match the request. Try again."
-        case .invalidResponse: "The sign-in service sent an answer STANDARD could not read."
+        case .invalidResponse: "The sign-in service sent an answer Life OS could not read."
         case .signInExpired: "The sign-in has expired. Sign in again in Settings → Mail."
         }
     }

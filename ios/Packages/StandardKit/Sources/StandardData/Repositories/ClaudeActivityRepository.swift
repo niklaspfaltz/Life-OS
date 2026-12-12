@@ -184,7 +184,7 @@ public final class EntityResolver {
         case .customModule: model = first(CustomModule.self, ref.id)
         case .customEntry: model = first(CustomEntry.self, ref.id)
         case .externalEvent, .healthDay, .periodSummary, .appLayout, .dayContext, .planningProfile:
-            throw ToolWriteError("This item cannot be deleted from STANDARD.")
+            throw ToolWriteError("This item cannot be deleted from Life OS.")
         }
         guard let model else { throw ToolWriteError("The item no longer exists.") }
         context.delete(model)

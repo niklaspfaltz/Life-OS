@@ -117,7 +117,7 @@ public final class ClaudeToolRunner {
             return (["error": .string(reason)], true)
         }
         if !preferences.claudePermissions.externalAccessEnabled {
-            return (["error": "External Claude access is turned off in STANDARD."], true)
+            return (["error": "External Claude access is turned off in Life OS."], true)
         }
         let value = apply(change.write, toolName: change.toolName, module: module, access: change.access, source: change.source,
                           clientName: change.clientName, assignedID: change.assignedID, remoteCommandID: nil, approved: true)

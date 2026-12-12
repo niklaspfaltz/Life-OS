@@ -29,13 +29,13 @@ struct CalendarAccountsView: View {
                     }
                 } else {
                     Text(access == .denied
-                         ? "Allow full access in the Settings app → Privacy & Security → Calendars → STANDARD."
+                         ? "Allow full access in the Settings app → Privacy & Security → Calendars → Life OS."
                          : "Connect Apple Calendar in Planner & calendars to use the accounts on this iPhone.")
                         .font(StandardFont.footnote)
                         .foregroundStyle(StandardColor.textSecondary)
                 }
             } header: { Text("Accounts on this iPhone").sectionText() } footer: {
-                Text("Google, Outlook, Exchange, Yahoo, iCloud and CalDAV accounts added in the Settings app appear here. STANDARD changes their events only when you save a change or approve one from Claude.")
+                Text("Google, Outlook, Exchange, Yahoo, iCloud and CalDAV accounts added in the Settings app appear here. Life OS changes their events only when you save a change or approve one from Claude.")
                     .sectionText()
             }
 
@@ -54,7 +54,7 @@ struct CalendarAccountsView: View {
                 }
                 .disabled(store.subscriptions.count >= CalendarSubscription.maxSubscriptions)
             } header: { Text("Subscriptions").sectionText() } footer: {
-                Text("Read-only calendars from a link (.ics or webcal://), such as Google's secret address, a published Outlook calendar, school, sports or holidays. Updated every hour while you use STANDARD. Links stay in this device's Keychain.")
+                Text("Read-only calendars from a link (.ics or webcal://), such as Google's secret address, a published Outlook calendar, school, sports or holidays. Updated every hour while you use Life OS. Links stay in this device's Keychain.")
                     .sectionText()
             }
 
@@ -130,7 +130,7 @@ struct AddSubscriptionView: View {
                         .labelStyle(.titleAndIcon)
                     }
                 } header: { Text("Link").sectionText() } footer: {
-                    Text("Only secure links are used. Anyone with a secret link can read the calendar, so STANDARD keeps it in the Keychain and never shares it.")
+                    Text("Only secure links are used. Anyone with a secret link can read the calendar, so Life OS keeps it in the Keychain and never shares it.")
                         .sectionText()
                 }
                 Section {
@@ -228,7 +228,7 @@ struct SubscriptionDetailView: View {
                 Section {
                     Button("Remove subscription", role: .destructive) { confirmRemove = true }
                 } footer: {
-                    Text("Removes the calendar from STANDARD only. The calendar itself is not changed.").sectionText()
+                    Text("Removes the calendar from Life OS only. The calendar itself is not changed.").sectionText()
                 }
             }
             .scrollContentBackground(.hidden)
@@ -240,7 +240,7 @@ struct SubscriptionDetailView: View {
                     dismiss()
                 }
             } message: {
-                Text("Its entries disappear from STANDARD. You can add the link again later.")
+                Text("Its entries disappear from Life OS. You can add the link again later.")
             }
         }
     }
@@ -271,7 +271,7 @@ struct CalendarProviderView: View {
             }
             if provider.methods.contains(.iosAccount) || provider.methods.contains(.caldav) {
                 Section {
-                    Text("After adding the account, its calendars show up in STANDARD by themselves. Choose which ones in Planner & calendars → Show calendars.")
+                    Text("After adding the account, its calendars show up in Life OS by themselves. Choose which ones in Planner & calendars → Show calendars.")
                         .font(StandardFont.footnote)
                         .foregroundStyle(StandardColor.textSecondary)
                 }

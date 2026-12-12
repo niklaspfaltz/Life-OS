@@ -126,9 +126,9 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: StandardSpacing.s) {
                 HStack(spacing: StandardSpacing.s) {
                     Image(systemName: "sparkles").foregroundStyle(StandardColor.accent).accessibilityHidden(true)
-                    Text("New in STANDARD").font(StandardFont.headline)
+                    Text("New in Life OS").font(StandardFont.headline)
                 }
-                Text("Journal designs, a morning page and an evening reflection, plus a guide to everything STANDARD can do.")
+                Text("Journal designs, a morning page and an evening reflection, plus a guide to everything Life OS can do.")
                     .font(StandardFont.callout)
                     .foregroundStyle(StandardColor.textSecondary)
                 HStack(spacing: StandardSpacing.s) {

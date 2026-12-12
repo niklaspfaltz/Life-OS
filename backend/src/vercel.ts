@@ -41,7 +41,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   try {
     app = await starting;
   } catch (error) {
-    console.error('STANDARD backend could not start', error);
+    console.error('Life OS backend could not start', error);
     res.statusCode = 503;
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ error: 'unavailable' }));
