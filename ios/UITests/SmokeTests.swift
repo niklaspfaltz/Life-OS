@@ -28,7 +28,9 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
         capture(app, "06 More")
         for (index, module) in Self.moreModules.enumerated() {
-            open(app, app.buttons[module].firstMatch, expecting: module, name: String(format: "%02d %@", index + 7, module))
+            let row = app.buttons[module].firstMatch
+            reveal(app, row)
+            open(app, row, expecting: module, name: String(format: "%02d %@", index + 7, module))
             if module == "Settings" {
                 openSettingsPages(app)
             }

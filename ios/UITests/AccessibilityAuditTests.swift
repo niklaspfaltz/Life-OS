@@ -52,7 +52,9 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 5))
         audit(app, screen: "More", types: Self.defaultSizeTypes, into: &findings)
         for module in Self.moreModules {
-            open(app, app.buttons[module].firstMatch, expecting: module)
+            let row = app.buttons[module].firstMatch
+            reveal(app, row)
+            open(app, row, expecting: module)
             audit(app, screen: module, types: Self.defaultSizeTypes, into: &findings)
             goBack(app, to: "More")
         }
