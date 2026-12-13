@@ -35,6 +35,13 @@ public enum EntityKind: String, Codable, CaseIterable, Sendable {
     case freeTimeEntry = "free_time_entry"
     /// Bridge-only: which free-time activities count as productive (id = "current").
     case freeTimeProfile = "free_time_profile"
+    /// Bridge-only: a mailbox the user connected (id = its UUID), only with Claude's Mail access.
+    case mailMailbox = "mail_mailbox"
+    /// Bridge-only: a mail that waits for the user's reply: sender, subject and time, never its text
+    /// (id = `MailWaitingMessage.id`).
+    case mailWaiting = "mail_waiting"
+    /// Bridge-only: a draft Claude wrote that the user has not sent yet (id = its UUID).
+    case mailDraft = "mail_draft"
 }
 
 /// A stable, CloudKit-friendly reference to any entity: `"<kind>:<uuid>"`.

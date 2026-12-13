@@ -9,6 +9,8 @@ DATE = {"type": "string", "description": "Calendar date, YYYY-MM-DD, in the user
 DATETIME = {"type": "string", "description": "ISO 8601 date-time with offset, e.g. 2026-03-01T09:00:00+01:00."}
 ID = {"type": "string", "description": "Stable Life OS identifier (UUID)."}
 LIMIT = {"type": "integer", "minimum": 1, "maximum": 100, "description": "Maximum number of results (default 25)."}
+ADDRESS = {"type": "string", "minLength": 3, "maxLength": 320,
+           "description": "An email address, e.g. anna@example.org or Anna Example <anna@example.org>."}
 TAGS = {"type": "array", "items": {"type": "string", "maxLength": 40}, "maxItems": 20}
 PRIORITY = {"type": "string", "enum": ["none", "low", "medium", "high"]}
 DAYS = lambda d: {"type": "integer", "minimum": 1, "maximum": 365, "description": f"Number of past days to include (default {d})."}
@@ -35,7 +37,7 @@ BLOCK = obj({
 MODES = ["system", "light", "dark"]
 ACCENTS = ["champagne", "sage", "ocean", "plum", "rose", "graphite"]
 DENSITIES = ["comfortable", "compact"]
-HOME_SECTIONS = ["todayOverview", "agenda", "dayIdeas", "tasks", "replies", "habits", "myModules", "sleep", "goals", "focus", "dailyProgress",
+HOME_SECTIONS = ["todayOverview", "weather", "agenda", "dayIdeas", "tasks", "replies", "habits", "myModules", "sleep", "goals", "focus", "dailyProgress",
                  "quickActions", "journalPrompt", "screenTime", "freeTime", "flipClock"]
 TAB_MODULES = ["planner", "tasks", "journal", "health", "habits", "collector", "knowledge", "goals", "focus", "freeTime", "insights", "modules",
                "travel", "screenTime"]
@@ -255,6 +257,31 @@ tools = [
           "reason": {"type": "string", "maxLength": 200, "description": "One short sentence the user sees."}},
          ["activity", "rating"])}},
        ["ratings"])),
+  # MAIL
+  ("get_waiting_mail", "mail", "read",
+   "Mail that waits for the user's reply, as Life OS shows it on Home: who sent it, the subject, when it came and to "
+   "which mailbox, newest first. Spam, newsletters and advertising are left out, and so is mail the user set aside. "
+   "Life OS never reads message text, so ask the user what a mail says when it matters. Also lists the user's mailboxes "
+   "(isDefault marks the one new mail goes out from) and the drafts you wrote that the user has not sent yet.",
+   obj({"limit": LIMIT})),
+  ("draft_email", "mail", "create",
+   "Write an email for the user to check. You cannot send mail: the draft waits in Life OS under Drafts to check, where "
+   "the user can change it and send it from Life OS or open it in their mail app. To answer a mail get_waiting_mail "
+   "lists, pass its id as replyTo: the draft goes to its sender with a Re: subject and stays in the conversation, and a "
+   "draft you wrote earlier for that mail is replaced. Life OS does not read the mail you answer, so write only what the "
+   "user asked you to say.",
+   obj({"replyTo": {"type": "string", "minLength": 1, "maxLength": 64,
+                    "description": "id of a mail get_waiting_mail lists, to answer it."},
+        "to": {"type": "array", "items": ADDRESS, "minItems": 1, "maxItems": 20,
+               "description": "Required unless replyTo is set; with replyTo it replaces the sender."},
+        "cc": {"type": "array", "items": ADDRESS, "maxItems": 20},
+        "subject": {"type": "string", "maxLength": 300,
+                    "description": "Required unless replyTo is set; a reply's default is Re: and the original subject."},
+        "body": {"type": "string", "minLength": 1, "maxLength": 20000, "description": "Plain text, with the greeting and sign-off."},
+        "from": {"type": "string", "maxLength": 254,
+                 "description": "Address of one of the mailboxes get_waiting_mail lists. Default: for a reply the mailbox the mail came to, else the default one."},
+        "note": {"type": "string", "maxLength": 300, "description": "A short word to the user about the draft, shown above it."}},
+       ["body"])),
   # INSIGHTS
   ("get_weekly_summary", "insights", "read",
    "Weekly summary computed from recorded data of the modules Claude may read. Metrics are labelled recorded or estimate.",
@@ -315,7 +342,7 @@ tools = [
 catalog = {
   "version": 1,
   "modules": ["calendar", "tasks", "habits", "health", "journal", "collector", "knowledge", "goals", "planner", "focus", "freeTime", "insights",
-              "custom", "appearance"],
+              "custom", "appearance", "mail"],
   "entityModules": {"task": "tasks", "event": "calendar", "habit": "habits", "journal_entry": "journal",
                      "collection_item": "collector", "note": "knowledge", "goal": "goals", "daily_plan": "planner",
                      "custom_module": "custom", "custom_entry": "custom"},

@@ -36,7 +36,7 @@ public struct BridgeReader {
         "get_sleep_summary", "get_activity_summary", "search_journal", "get_journal_entry",
         "search_collection", "get_collection_item", "search_notes", "get_goals", "get_daily_plan",
         "get_focus_history", "get_weekly_summary", "get_monthly_summary", "get_custom_modules", "get_custom_entries",
-        "get_app_layout", "get_day_context", "get_free_time",
+        "get_app_layout", "get_day_context", "get_free_time", "get_waiting_mail",
     ]
 
     /// Kinds a read tool needs, so callers can build only those records.
@@ -57,6 +57,7 @@ public struct BridgeReader {
         case "get_app_layout": [.appLayout]
         case "get_day_context": [.dayContext, .planningProfile]
         case "get_free_time": [.freeTimeEntry, .freeTimeProfile]
+        case "get_waiting_mail": [.mailMailbox, .mailWaiting, .mailDraft]
         default: []
         }
     }
@@ -86,6 +87,7 @@ public struct BridgeReader {
         case "get_app_layout": return try appLayout()
         case "get_day_context": return try dayContext(a)
         case "get_free_time": return try freeTime(a)
+        case "get_waiting_mail": return try waitingMail(a)
         default: throw ReadError("Unknown read tool \(toolName).")
         }
     }
@@ -671,6 +673,43 @@ public struct BridgeReader {
         ]
         if week.isEmpty {
             result["note"] = "No free time was logged this week. The user logs it in the evening reflection or under Free time; Life OS shares the last 12 weeks."
+        }
+        return .object(result)
+    }
+
+    // MARK: Mail
+
+    /// The mailboxes, the mail that waits for a reply (newest first) and Claude's drafts.
+    private func waitingMail(_ a: Args) throws -> JSONValue {
+        func address(_ record: BridgeRecord) -> String { record.payload["address"]?.stringValue?.lowercased() ?? "" }
+        func newestFirst(_ key: String) -> (BridgeRecord, BridgeRecord) -> Bool {
+            { x, y in
+                let tx = time(x.payload[key]) ?? Date(timeIntervalSince1970: 0), ty = time(y.payload[key]) ?? Date(timeIntervalSince1970: 0)
+                return tx != ty ? tx > ty : x.id < y.id
+            }
+        }
+        let mailboxes = list([.mailMailbox]).filter { $0.payload["address"]?.stringValue != nil }
+            .sorted { address($0) != address($1) ? address($0) < address($1) : $0.id < $1.id }
+        guard !mailboxes.isEmpty else {
+            throw ReadError("Life OS has not shared a mailbox. Ask the user to add one under Settings → Mail, to allow Mail in Settings → Claude and to open the app once.")
+        }
+        let drafts = list([.mailDraft]).sorted(by: newestFirst("updatedAt"))
+        let waiting = list([.mailWaiting]).sorted(by: newestFirst("receivedAt"))
+        let limit = limitOf(a, 25, max: 100)
+        var result: [String: JSONValue] = [
+            "mailboxes": .array(mailboxes.map { out($0) }),
+            "total": int(waiting.count),
+            "messages": .array(waiting.prefix(limit).map { message in
+                var payload = message.payload.objectValue ?? [:]
+                if let draft = drafts.first(where: { $0.payload["replyTo"]?.stringValue == message.id }) {
+                    payload["draftId"] = .string(draft.id)
+                }
+                return out(message, payload)
+            }),
+            "drafts": .array(drafts.map { out($0) }),
+        ]
+        if waiting.isEmpty {
+            result["note"] = "No mail waits for a reply. Life OS leaves out spam, newsletters, advertising and mail the user set aside."
         }
         return .object(result)
     }

@@ -2,7 +2,7 @@ import Foundation
 
 /// Modules Claude can be granted access to. Matches `modules` in `shared/tool-catalog.json`.
 public enum AIModule: String, Codable, CaseIterable, Sendable, Identifiable {
-    case calendar, tasks, habits, health, journal, collector, knowledge, goals, planner, focus, freeTime, insights, custom, appearance
+    case calendar, tasks, habits, health, journal, collector, knowledge, goals, planner, focus, freeTime, insights, custom, appearance, mail
 
     public var id: String { rawValue }
 
@@ -22,11 +22,12 @@ public enum AIModule: String, Codable, CaseIterable, Sendable, Identifiable {
         case .insights: "Insights"
         case .custom: "My modules"
         case .appearance: "Look and layout"
+        case .mail: "Mail"
         }
     }
 
     /// Highly sensitive modules are off by default and shown with an extra explanation.
-    public var isSensitive: Bool { self == .health || self == .journal }
+    public var isSensitive: Bool { self == .health || self == .journal || self == .mail }
 }
 
 public enum AIAccess: String, Codable, CaseIterable, Sendable {
@@ -72,8 +73,8 @@ public struct ClaudePermissions: Codable, Hashable, Sendable {
         self.externalAccessEnabled = externalAccessEnabled
     }
 
-    /// Default from the specification: read/create/update for authorised modules; journal and
-    /// health are not authorised until the user enables them explicitly.
+    /// Default from the specification: read/create/update for authorised modules; journal,
+    /// health and mail are not authorised until the user enables them explicitly.
     public static let `default`: ClaudePermissions = {
         var modules: [AIModule: ModuleAccessLevel] = [:]
         for module in AIModule.allCases { modules[module] = module.isSensitive ? .off : .readWrite }

@@ -3,7 +3,8 @@ import Foundation
 /// Something to do in free time, placed at a concrete time: an idea, a task, a habit, a goal,
 /// or time to answer mail.
 public struct DaySuggestion: Identifiable, Hashable, Sendable {
-    /// `mail` is made on the device only and never shared with Claude.
+    /// `mail` is made on the device only; the suggestion itself is not shared with Claude (mail
+    /// that waits reaches Claude only through the Mail module, off by default).
     public enum Kind: String, Codable, CaseIterable, Sendable { case activity, task, habit, goal, mail }
 
     /// "activity:run", "task:<uuid>", "habit:<uuid>", "goal:<uuid>", "mail:replies".

@@ -1097,6 +1097,147 @@
     "createdAt": "2026-06-10T20:00:00+02:00",
     "updatedAt": "2026-06-10T20:00:00+02:00"
    }
+  },
+  {
+   "module": "mail",
+   "kind": "mail_mailbox",
+   "id": "A0000000-0000-0000-0000-00000000000A",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "address": "me@gmx.de",
+    "isDefault": false
+   }
+  },
+  {
+   "module": "mail",
+   "kind": "mail_mailbox",
+   "id": "B0000000-0000-0000-0000-00000000000B",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "address": "Me@Gmail.com",
+    "name": "Private",
+    "isDefault": true
+   }
+  },
+  {
+   "module": "mail",
+   "kind": "mail_waiting",
+   "id": "A0000000-0000-0000-0000-00000000000A-7",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "from": {
+     "name": "Anna Example",
+     "email": "anna@example.org"
+    },
+    "subject": "Lunch on Friday?",
+    "receivedAt": "2026-06-09T08:00:00+02:00",
+    "mailbox": "me@gmx.de",
+    "unread": true,
+    "direct": true
+   }
+  },
+  {
+   "module": "mail",
+   "kind": "mail_waiting",
+   "id": "B0000000-0000-0000-0000-00000000000B-3",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "from": {
+     "email": "office@example.com"
+    },
+    "replyAddress": {
+     "name": "Front desk",
+     "email": "desk@example.com"
+    },
+    "subject": "AW: Invoice",
+    "receivedAt": "2026-06-09T09:30:00+02:00",
+    "mailbox": "Me@Gmail.com",
+    "unread": false,
+    "direct": false
+   }
+  },
+  {
+   "module": "mail",
+   "kind": "mail_waiting",
+   "id": "A0000000-0000-0000-0000-00000000000A-9",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "from": {
+     "name": "Ben",
+     "email": "ben@example.net"
+    },
+    "subject": "Keys",
+    "receivedAt": "2026-06-09T07:30:00Z",
+    "mailbox": "me@gmx.de",
+    "unread": true,
+    "direct": false
+   }
+  },
+  {
+   "module": "mail",
+   "kind": "mail_draft",
+   "id": "D1000000-0000-0000-0000-000000000001",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "mailbox": "me@gmx.de",
+    "to": [
+     {
+      "name": "Anna Example",
+      "email": "anna@example.org"
+     }
+    ],
+    "cc": [],
+    "subject": "Re: Lunch on Friday?",
+    "body": "Friday works for me.",
+    "replyTo": "A0000000-0000-0000-0000-00000000000A-7",
+    "note": "Kept it short.",
+    "createdAt": "2026-06-09T21:00:00+02:00",
+    "updatedAt": "2026-06-09T21:00:00+02:00"
+   }
+  },
+  {
+   "module": "mail",
+   "kind": "mail_draft",
+   "id": "D2000000-0000-0000-0000-000000000002",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "mailbox": "Me@Gmail.com",
+    "to": [
+     {
+      "email": "landlord@example.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "Sam",
+      "email": "sam@example.org"
+     }
+    ],
+    "subject": "Heating",
+    "body": "Hello,\nthe heating is off again.",
+    "createdAt": "2026-06-10T08:00:00+02:00",
+    "updatedAt": "2026-06-10T08:00:00+02:00"
+   }
+  },
+  {
+   "module": "mail",
+   "kind": "mail_draft",
+   "id": "D3000000-0000-0000-0000-000000000003",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "mailbox": "me@gmx.de",
+    "to": [
+     {
+      "email": "anna@example.org"
+     }
+    ],
+    "cc": [],
+    "subject": "Re: Lunch on Friday?",
+    "body": "Older draft.",
+    "replyTo": "A0000000-0000-0000-0000-00000000000A-7",
+    "createdAt": "2026-06-08T10:00:00+02:00",
+    "updatedAt": "2026-06-08T10:00:00+02:00"
+   }
   }
  ],
  "calls": [
@@ -3182,6 +3323,225 @@
    },
    "expected": {
     "error": "weekOf must be a date like 2026-03-01."
+   }
+  },
+  {
+   "tool": "get_waiting_mail",
+   "arguments": {},
+   "expected": {
+    "mailboxes": [
+     {
+      "id": "B0000000-0000-0000-0000-00000000000B",
+      "address": "Me@Gmail.com",
+      "name": "Private",
+      "isDefault": true
+     },
+     {
+      "id": "A0000000-0000-0000-0000-00000000000A",
+      "address": "me@gmx.de",
+      "isDefault": false
+     }
+    ],
+    "total": 3,
+    "messages": [
+     {
+      "id": "A0000000-0000-0000-0000-00000000000A-9",
+      "from": {
+       "name": "Ben",
+       "email": "ben@example.net"
+      },
+      "subject": "Keys",
+      "receivedAt": "2026-06-09T07:30:00Z",
+      "mailbox": "me@gmx.de",
+      "unread": true,
+      "direct": false
+     },
+     {
+      "id": "B0000000-0000-0000-0000-00000000000B-3",
+      "from": {
+       "email": "office@example.com"
+      },
+      "replyAddress": {
+       "name": "Front desk",
+       "email": "desk@example.com"
+      },
+      "subject": "AW: Invoice",
+      "receivedAt": "2026-06-09T09:30:00+02:00",
+      "mailbox": "Me@Gmail.com",
+      "unread": false,
+      "direct": false
+     },
+     {
+      "id": "A0000000-0000-0000-0000-00000000000A-7",
+      "from": {
+       "name": "Anna Example",
+       "email": "anna@example.org"
+      },
+      "subject": "Lunch on Friday?",
+      "receivedAt": "2026-06-09T08:00:00+02:00",
+      "mailbox": "me@gmx.de",
+      "unread": true,
+      "direct": true,
+      "draftId": "D1000000-0000-0000-0000-000000000001"
+     }
+    ],
+    "drafts": [
+     {
+      "id": "D2000000-0000-0000-0000-000000000002",
+      "mailbox": "Me@Gmail.com",
+      "to": [
+       {
+        "email": "landlord@example.org"
+       }
+      ],
+      "cc": [
+       {
+        "name": "Sam",
+        "email": "sam@example.org"
+       }
+      ],
+      "subject": "Heating",
+      "body": "Hello,\nthe heating is off again.",
+      "createdAt": "2026-06-10T08:00:00+02:00",
+      "updatedAt": "2026-06-10T08:00:00+02:00"
+     },
+     {
+      "id": "D1000000-0000-0000-0000-000000000001",
+      "mailbox": "me@gmx.de",
+      "to": [
+       {
+        "name": "Anna Example",
+        "email": "anna@example.org"
+       }
+      ],
+      "cc": [],
+      "subject": "Re: Lunch on Friday?",
+      "body": "Friday works for me.",
+      "replyTo": "A0000000-0000-0000-0000-00000000000A-7",
+      "note": "Kept it short.",
+      "createdAt": "2026-06-09T21:00:00+02:00",
+      "updatedAt": "2026-06-09T21:00:00+02:00"
+     },
+     {
+      "id": "D3000000-0000-0000-0000-000000000003",
+      "mailbox": "me@gmx.de",
+      "to": [
+       {
+        "email": "anna@example.org"
+       }
+      ],
+      "cc": [],
+      "subject": "Re: Lunch on Friday?",
+      "body": "Older draft.",
+      "replyTo": "A0000000-0000-0000-0000-00000000000A-7",
+      "createdAt": "2026-06-08T10:00:00+02:00",
+      "updatedAt": "2026-06-08T10:00:00+02:00"
+     }
+    ]
+   }
+  },
+  {
+   "tool": "get_waiting_mail",
+   "arguments": {
+    "limit": 2
+   },
+   "expected": {
+    "mailboxes": [
+     {
+      "id": "B0000000-0000-0000-0000-00000000000B",
+      "address": "Me@Gmail.com",
+      "name": "Private",
+      "isDefault": true
+     },
+     {
+      "id": "A0000000-0000-0000-0000-00000000000A",
+      "address": "me@gmx.de",
+      "isDefault": false
+     }
+    ],
+    "total": 3,
+    "messages": [
+     {
+      "id": "A0000000-0000-0000-0000-00000000000A-9",
+      "from": {
+       "name": "Ben",
+       "email": "ben@example.net"
+      },
+      "subject": "Keys",
+      "receivedAt": "2026-06-09T07:30:00Z",
+      "mailbox": "me@gmx.de",
+      "unread": true,
+      "direct": false
+     },
+     {
+      "id": "B0000000-0000-0000-0000-00000000000B-3",
+      "from": {
+       "email": "office@example.com"
+      },
+      "replyAddress": {
+       "name": "Front desk",
+       "email": "desk@example.com"
+      },
+      "subject": "AW: Invoice",
+      "receivedAt": "2026-06-09T09:30:00+02:00",
+      "mailbox": "Me@Gmail.com",
+      "unread": false,
+      "direct": false
+     }
+    ],
+    "drafts": [
+     {
+      "id": "D2000000-0000-0000-0000-000000000002",
+      "mailbox": "Me@Gmail.com",
+      "to": [
+       {
+        "email": "landlord@example.org"
+       }
+      ],
+      "cc": [
+       {
+        "name": "Sam",
+        "email": "sam@example.org"
+       }
+      ],
+      "subject": "Heating",
+      "body": "Hello,\nthe heating is off again.",
+      "createdAt": "2026-06-10T08:00:00+02:00",
+      "updatedAt": "2026-06-10T08:00:00+02:00"
+     },
+     {
+      "id": "D1000000-0000-0000-0000-000000000001",
+      "mailbox": "me@gmx.de",
+      "to": [
+       {
+        "name": "Anna Example",
+        "email": "anna@example.org"
+       }
+      ],
+      "cc": [],
+      "subject": "Re: Lunch on Friday?",
+      "body": "Friday works for me.",
+      "replyTo": "A0000000-0000-0000-0000-00000000000A-7",
+      "note": "Kept it short.",
+      "createdAt": "2026-06-09T21:00:00+02:00",
+      "updatedAt": "2026-06-09T21:00:00+02:00"
+     },
+     {
+      "id": "D3000000-0000-0000-0000-000000000003",
+      "mailbox": "me@gmx.de",
+      "to": [
+       {
+        "email": "anna@example.org"
+       }
+      ],
+      "cc": [],
+      "subject": "Re: Lunch on Friday?",
+      "body": "Older draft.",
+      "replyTo": "A0000000-0000-0000-0000-00000000000A-7",
+      "createdAt": "2026-06-08T10:00:00+02:00",
+      "updatedAt": "2026-06-08T10:00:00+02:00"
+     }
+    ]
    }
   }
  ]

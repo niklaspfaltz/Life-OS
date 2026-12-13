@@ -4,13 +4,16 @@ import StandardDesign
 import StandardIntegrations
 import SwiftUI
 
-/// Settings → Mail: the mailboxes STANDARD reads to show mail that waits for a reply.
+/// Settings → Mail: the mailboxes Life OS reads to show mail that waits for a reply, the one
+/// new mail is sent from, the app drafts open in, and the drafts on this device.
 struct MailSettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var adding = false
+    @State private var composing: MailDraft?
 
     var body: some View {
         let mail = app.mail
+        @Bindable var preferences = app.preferences
         Form {
             if !mail.isAvailable {
                 Section {
@@ -33,8 +36,46 @@ struct MailSettingsView: View {
                 .disabled(!mail.isAvailable || mail.accounts.count >= MailAccount.maxAccounts)
                 .accessibilityIdentifier("mail.add")
             } header: { Text("Mailboxes").sectionText() } footer: {
-                Text("Life OS reads only the sender, subject and time of unanswered mail from the last two weeks, to show on Home what waits for your reply. It never sends, deletes or marks mail, never reads the message text, and none of it goes to Claude. Passwords and sign-ins stay in this device's Keychain.")
+                Text("Life OS reads only the sender, subject and time of unanswered mail from the last two weeks, to show on Home what waits for your reply, and leaves out spam and advertising. It never reads the message text and never deletes mail. Passwords and sign-ins stay in this device's Keychain. Claude sees none of it unless you turn on Mail under Settings → Claude.")
                     .sectionText()
+            }
+            if mail.hasAccounts {
+                Section {
+                    let enabled = mail.accounts.filter(\.isEnabled)
+                    if mail.canSend, !enabled.isEmpty {
+                        Picker("Send from", selection: Binding(get: { mail.sendingAccount?.id },
+                                                               set: { id in if let id { mail.setSendingAccount(id) } })) {
+                            ForEach(enabled) { account in
+                                Text(account.address).tag(Optional(account.id))
+                            }
+                        }
+                        .accessibilityIdentifier("mail.sendFrom")
+                    }
+                    Picker("Mail app", selection: $preferences.mailSettings.app) {
+                        ForEach(MailApp.allCases, id: \.self) { choice in
+                            Text(choice.title).tag(choice)
+                        }
+                    }
+                    .accessibilityIdentifier("mail.app")
+                } header: {
+                    Text("Writing").sectionText()
+                } footer: {
+                    Text(writingFooter).sectionText()
+                }
+            }
+            if !mail.drafts.isEmpty {
+                Section {
+                    ForEach(mail.drafts) { draft in
+                        Button {
+                            composing = draft
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(draft.title).foregroundStyle(StandardColor.textPrimary)
+                                Text(draftDetail(draft)).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                            }
+                        }
+                    }
+                } header: { Text("Drafts").sectionText() }
             }
             if !app.preferences.mailDismissed.isEmpty {
                 Section {
@@ -51,6 +92,23 @@ struct MailSettingsView: View {
                 MailProviderPicker { adding = false }
             }
         }
+        .sheet(item: $composing) { draft in MailComposeView(draft: draft) }
+    }
+
+    private var writingFooter: String {
+        let mail = app.mail
+        if mail.canSend {
+            return "New mail goes out from this mailbox; a reply goes out from the mailbox the message came to. Life OS sends only when you tap Send, and after a reply it marks the message as answered. Save to Drafts puts a message into the mailbox's Drafts folder and opens the mail app. Automatic opens Gmail for Gmail, Outlook for Outlook and Mail for the rest."
+        }
+        return "Messages you write open in this app, filled in. Automatic opens Gmail for Gmail, Outlook for Outlook and Mail for the rest."
+    }
+
+    private func draftDetail(_ draft: MailDraft) -> String {
+        var parts: [String] = []
+        if draft.author == .claude { parts.append("By Claude") }
+        parts.append(draft.mail.subject.isEmpty ? "No subject" : draft.mail.subject)
+        parts.append(draft.updatedAt.formatted(.relative(presentation: .named)))
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -251,6 +309,9 @@ struct MailAccountDetailView: View {
                 Section {
                     InfoRow("Address", value: account.address)
                     InfoRow("Server", value: "\(account.host):\(account.port)")
+                    if mail.canSend, account.providerID != MailProvider.custom.id {
+                        InfoRow("Outgoing server", value: "\(account.outgoingServer.host):\(account.outgoingServer.port)")
+                    }
                     InfoRow("Sign-in", value: account.auth == .oauth ? "Signed in with provider" : "Password in Keychain")
                     if let date = account.lastCheck {
                         InfoRow("Checked", value: date.formatted(date: .abbreviated, time: .shortened))
@@ -267,6 +328,9 @@ struct MailAccountDetailView: View {
                     if account.auth == .password {
                         Button("Enter new password") { enteringPassword = true }
                     }
+                }
+                if mail.canSend, account.providerID == MailProvider.custom.id {
+                    OutgoingServerSection(id: id)
                 }
                 Section {
                     Button("Remove mailbox", role: .destructive) { confirmRemove = true }
@@ -308,5 +372,51 @@ struct MailAccountDetailView: View {
                 self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
         }
+    }
+}
+
+/// The SMTP server of a mailbox added by hand: Life OS guesses it from the IMAP server
+/// (imap.example.org → smtp.example.org, port 465); this changes it.
+private struct OutgoingServerSection: View {
+    @Environment(AppModel.self) private var app
+    let id: UUID
+    @State private var host = ""
+    @State private var port = ""
+
+    var body: some View {
+        let account = app.mail.account(id)
+        Section {
+            TextField("Outgoing server, e.g. smtp.example.org", text: $host)
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onSubmit(save)
+            TextField("Port", text: $port)
+                .keyboardType(.numberPad)
+                .onSubmit(save)
+            Button("Save outgoing server", action: save)
+                .disabled(!isValid || (host == account?.outgoingServer.host && Int(port) == account?.outgoingServer.port))
+        } header: {
+            Text("Outgoing server").sectionText()
+        } footer: {
+            Text("Mail is sent only over encrypted connections: port 465 uses SSL/TLS, other ports STARTTLS. Sign-in is the same as for reading mail.")
+                .sectionText()
+        }
+        .onAppear {
+            guard let server = account?.outgoingServer else { return }
+            host = server.host
+            port = String(server.port)
+        }
+    }
+
+    private var isValid: Bool {
+        MailProvider.isValidHost(host) && Int(port).map { (1...65_535).contains($0) } == true
+    }
+
+    private func save() {
+        guard isValid, let number = Int(port) else { return }
+        let server = SMTPServer(host: host.trimmingCharacters(in: .whitespaces).lowercased(), port: number,
+                                security: SMTPServer.security(forPort: number))
+        app.mail.update(id) { $0.smtp = server }
     }
 }

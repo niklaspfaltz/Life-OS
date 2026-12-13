@@ -14,7 +14,8 @@
     "freeTime",
     "insights",
     "custom",
-    "appearance"
+    "appearance",
+    "mail"
   ],
   "entityModules": {
     "task": "tasks",
@@ -1420,6 +1421,89 @@
         },
         "required": [
           "ratings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_waiting_mail",
+      "module": "mail",
+      "access": "read",
+      "description": "Mail that waits for the user's reply, as Life OS shows it on Home: who sent it, the subject, when it came and to which mailbox, newest first. Spam, newsletters and advertising are left out, and so is mail the user set aside. Life OS never reads message text, so ask the user what a mail says when it matters. Also lists the user's mailboxes (isDefault marks the one new mail goes out from) and the drafts you wrote that the user has not sent yet.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of results (default 25)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "draft_email",
+      "module": "mail",
+      "access": "create",
+      "description": "Write an email for the user to check. You cannot send mail: the draft waits in Life OS under Drafts to check, where the user can change it and send it from Life OS or open it in their mail app. To answer a mail get_waiting_mail lists, pass its id as replyTo: the draft goes to its sender with a Re: subject and stays in the conversation, and a draft you wrote earlier for that mail is replaced. Life OS does not read the mail you answer, so write only what the user asked you to say.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "replyTo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "id of a mail get_waiting_mail lists, to answer it."
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 320,
+              "description": "An email address, e.g. anna@example.org or Anna Example <anna@example.org>."
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Required unless replyTo is set; with replyTo it replaces the sender."
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 320,
+              "description": "An email address, e.g. anna@example.org or Anna Example <anna@example.org>."
+            },
+            "maxItems": 20
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Required unless replyTo is set; a reply's default is Re: and the original subject."
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000,
+            "description": "Plain text, with the greeting and sign-off."
+          },
+          "from": {
+            "type": "string",
+            "maxLength": 254,
+            "description": "Address of one of the mailboxes get_waiting_mail lists. Default: for a reply the mailbox the mail came to, else the default one."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "A short word to the user about the draft, shown above it."
+          }
+        },
+        "required": [
+          "body"
         ],
         "additionalProperties": false
       }

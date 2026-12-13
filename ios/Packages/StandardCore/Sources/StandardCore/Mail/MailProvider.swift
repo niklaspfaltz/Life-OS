@@ -1,7 +1,8 @@
 import Foundation
 
-/// An email account STANDARD reads (IMAP, read only) to show mail that waits for a reply.
-/// The password or sign-in token is kept in the Keychain on the device, never here.
+/// An email account STANDARD reads (IMAP) to show mail that waits for a reply, and sends from
+/// when the user taps Send (SMTP). The password or sign-in token is kept in the Keychain on the
+/// device, never here.
 public struct MailAccount: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
     public var providerID: String
@@ -18,10 +19,12 @@ public struct MailAccount: Codable, Hashable, Sendable, Identifiable {
     public var addedAt: Date
     public var lastCheck: Date?
     public var lastError: String?
+    /// The outgoing server when it is not the provider's usual one (set in Settings → Mail).
+    public var smtp: SMTPServer?
 
     public init(id: UUID = UUID(), providerID: String, address: String, label: String = "", host: String, port: Int = 993,
                 username: String, auth: MailAuthMethod, aliases: [String] = [], isEnabled: Bool = true, addedAt: Date = Date(),
-                lastCheck: Date? = nil, lastError: String? = nil) {
+                lastCheck: Date? = nil, lastError: String? = nil, smtp: SMTPServer? = nil) {
         self.id = id
         self.providerID = providerID
         self.address = address
@@ -35,9 +38,28 @@ public struct MailAccount: Codable, Hashable, Sendable, Identifiable {
         self.addedAt = addedAt
         self.lastCheck = lastCheck
         self.lastError = lastError
+        self.smtp = smtp
     }
 
+    /// Where mail from this mailbox is sent: as set, the provider's server, or one named like
+    /// the incoming server (imap.example.org → smtp.example.org, TLS on 465).
+    public var outgoingServer: SMTPServer {
+        if let smtp { return smtp }
+        if let known = MailProvider.provider(id: providerID)?.smtp { return known }
+        let lower = host.lowercased()
+        for prefix in ["imaps.", "imap."] where lower.hasPrefix(prefix) {
+            return SMTPServer(host: "smtp." + lower.dropFirst(prefix.count), port: 465, security: .tls)
+        }
+        return SMTPServer(host: lower, port: 465, security: .tls)
+    }
+
+    /// The provider files mail sent over SMTP in Sent itself, so Life OS does not add a copy.
+    public var serverKeepsSentCopy: Bool { MailProvider.provider(id: providerID)?.keepsSentCopy ?? false }
+
     public var displayName: String { label.trimmingCharacters(in: .whitespaces).isEmpty ? address : label }
+
+    /// Gmail and Google Workspace, which file advertising under categories.
+    public var isGmail: Bool { ["imap.gmail.com", "imap.googlemail.com"].contains(host.lowercased()) }
 
     /// Every address that is "you" for this mailbox, lowercased.
     public var ownAddresses: Set<String> {
@@ -160,6 +182,34 @@ public struct MailProvider: Identifiable, Hashable, Sendable {
     ]
 
     public static func provider(id: String) -> MailProvider? { all.first { $0.id == id } }
+
+    /// The provider's outgoing server; nil for "Other (IMAP)".
+    public var smtp: SMTPServer? { Self.outgoing[id] }
+
+    /// Providers that put mail sent over SMTP into Sent themselves.
+    public var keepsSentCopy: Bool { ["gmail", "outlook", "yahoo", "aol"].contains(id) }
+
+    static let outgoing: [String: SMTPServer] = [
+        "icloud": SMTPServer(host: "smtp.mail.me.com", port: 587, security: .startTLS),
+        "gmail": SMTPServer(host: "smtp.gmail.com", port: 465, security: .tls),
+        "outlook": SMTPServer(host: "smtp.office365.com", port: 587, security: .startTLS),
+        "yahoo": SMTPServer(host: "smtp.mail.yahoo.com", port: 465, security: .tls),
+        "aol": SMTPServer(host: "smtp.aol.com", port: 465, security: .tls),
+        "gmx": SMTPServer(host: "mail.gmx.net", port: 465, security: .tls),
+        "webde": SMTPServer(host: "smtp.web.de", port: 587, security: .startTLS),
+        "tonline": SMTPServer(host: "securesmtp.t-online.de", port: 465, security: .tls),
+        "freenet": SMTPServer(host: "mx.freenet.de", port: 465, security: .tls),
+        "mailde": SMTPServer(host: "smtp.mail.de", port: 465, security: .tls),
+        "mailboxorg": SMTPServer(host: "smtp.mailbox.org", port: 465, security: .tls),
+        "ionos": SMTPServer(host: "smtp.ionos.de", port: 465, security: .tls),
+        "posteo": SMTPServer(host: "posteo.de", port: 465, security: .tls),
+        "bluewin": SMTPServer(host: "smtpauths.bluewin.ch", port: 465, security: .tls),
+        "sunrise": SMTPServer(host: "smtp.sunrise.ch", port: 587, security: .startTLS),
+        "infomaniak": SMTPServer(host: "mail.infomaniak.com", port: 465, security: .tls),
+        "hostpoint": SMTPServer(host: "asmtp.mail.hostpoint.ch", port: 465, security: .tls),
+        "fastmail": SMTPServer(host: "smtp.fastmail.com", port: 465, security: .tls),
+        "zoho": SMTPServer(host: "smtp.zoho.eu", port: 465, security: .tls),
+    ]
 
     /// The provider an address belongs to, from its domain.
     public static func provider(forAddress address: String) -> MailProvider? {

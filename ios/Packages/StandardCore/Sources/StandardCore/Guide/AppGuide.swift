@@ -7,7 +7,7 @@ import Foundation
 public enum AppGuide {
     /// Raised when the guide gains something worth showing to people who already saw it:
     /// Home then offers "What's new" once.
-    public static let version = 8
+    public static let version = 9
 
     public struct Feature: Hashable, Sendable {
         public let title: String
@@ -60,7 +60,8 @@ public enum AppGuide {
                     Feature(title: "Day planner", detail: "Free and busy time, the kind of day (workday, weekend, holiday) and ideas for the gaps that fit your focus and the weather. Plan one, or put it straight into your calendar. Tap an entry to say what it means."),
                     Feature(title: "Tasks", detail: "Lists, due dates, priorities, subtasks, repeats and smart views."),
                     Feature(title: "Faith (optional)", detail: "Choose a faith, none, or prefer not to say. Prayer times, reminders and a moment in the morning plan. Kept on this device only. Settings → Faith."),
-                    Feature(title: "Waiting for your reply", detail: "Connect iCloud, Gmail, Yahoo, GMX, WEB.DE, T-Online, Bluewin, Sunrise and other mailboxes on Home or in Settings → Mail. Home lists mail from people you have not answered yet, and the day planner finds time to answer it. Read only, and never shared with Claude."),
+                    Feature(title: "Waiting for your reply", detail: "Connect iCloud, Gmail, Yahoo, GMX, WEB.DE, T-Online, Bluewin, Sunrise and other mailboxes on Home or in Settings → Mail. Home lists the mail from people you have not answered yet, without spam, newsletters or advertising, and the day planner finds time to answer it."),
+                    Feature(title: "Answer and write", detail: "Tap a mail on Home to answer it, or tap New message. Send it from Life OS, or save it to your mailbox's Drafts and finish it in your mail app. With several mailboxes, choose the one new mail goes out from in Settings → Mail."),
                     Feature(title: "Connections", detail: "Settings → Connections shows everything Life OS can connect to (calendars, reminders, mail, Apple Health, Screen Time, location, notifications and Claude), how each stands, and connects it with a tap."),
                 ],
                 choice: .dayPlanner, settingsPath: "Settings → Planner & calendars"),
@@ -135,7 +136,8 @@ public enum AppGuide {
                 summary: "Life OS has no AI of its own. Connect your Claude and it can plan, add and sort things for you, within what you allow.",
                 modules: [],
                 features: [
-                    Feature(title: "You decide", detail: "Turn access on per module. Journal and Health stay off unless you turn them on."),
+                    Feature(title: "You decide", detail: "Turn access on per module. Journal, Health and Mail stay off unless you turn them on."),
+                    Feature(title: "Drafts for you", detail: "With Mail on, ask Claude to answer a mail or write one. The draft waits on Home under Drafts to check; you change it if you like and send it. Claude never sends mail and never sees what a mail says."),
                     Feature(title: "Nothing silent", detail: "Claude never deletes without your approval, and every action is in the activity log."),
                     Feature(title: "Look and layout", detail: "Claude can suggest a new look or Home layout; it changes only after you approve, and you can undo it."),
                 ],

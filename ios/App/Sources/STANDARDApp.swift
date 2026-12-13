@@ -91,7 +91,8 @@ enum AppLaunch {
                                  reminders: NotificationScheduler(), widgets: WidgetCenterReloader(),
                                  liveActivity: FocusLiveActivityPresenter(), appleReminders: calendarProvider,
                                  authenticator: LocalAuthenticator(), attester: uiTesting ? nil : DeviceCheckAttester(),
-                                 mailReader: uiTesting ? nil : NetworkMailboxReader(), oauthAuthorizer: WebOAuthAuthorizer(),
+                                 mailReader: uiTesting ? nil : NetworkMailboxReader(),
+                                 mailSender: uiTesting ? nil : NetworkMailSender(), oauthAuthorizer: WebOAuthAuthorizer(),
                                  oauthConfigurations: MailOAuthSettings.fromBundle(),
                                  weatherLocator: uiTesting ? nil : DeviceWeatherLocator(),
                                  stateDirectory: support)

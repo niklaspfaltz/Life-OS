@@ -2,7 +2,8 @@ import Foundation
 
 /// The small part of IMAP (RFC 9051 / 3501) STANDARD needs: sign in, open the inbox read only
 /// (EXAMINE), search for unanswered mail and fetch its headers without marking it read
-/// (BODY.PEEK). Nothing is ever changed on the server.
+/// (BODY.PEEK). Only when the user asks does it write: a draft into Drafts, a copy of mail sent
+/// from Life OS into Sent, and the Answered flag on the message they replied to.
 public enum IMAP {
     /// `"…"` with `\` and `"` escaped. Refuses CR, LF and NUL, which cannot be quoted.
     public static func quoted(_ text: String) throws -> String {
@@ -22,19 +23,70 @@ public enum IMAP {
     /// Read only: flags such as \Seen stay as they are.
     public static func examineInbox(tag: String) -> String { "\(tag) EXAMINE INBOX" }
 
-    /// Unanswered, not deleted, not drafts, since `day`.
-    public static func searchUnanswered(tag: String, since day: Date, calendar: Calendar) -> String {
-        "\(tag) UID SEARCH UNANSWERED UNDELETED UNDRAFT SINCE \(searchDate(day, calendar: calendar))"
+    /// Unanswered, not deleted, not drafts, since `day`. In Gmail also not in the Promotions or
+    /// Social category (Gmail's own search, X-GM-RAW).
+    public static func searchUnanswered(tag: String, since day: Date, calendar: Calendar, gmailCategories: Bool = false) -> String {
+        let base = "\(tag) UID SEARCH UNANSWERED UNDELETED UNDRAFT SINCE \(searchDate(day, calendar: calendar))"
+        return gmailCategories ? base + " X-GM-RAW \"-category:promotions -category:social\"" : base
     }
 
-    public static let headerFields = ["FROM", "TO", "CC", "SUBJECT", "MESSAGE-ID", "LIST-ID", "LIST-UNSUBSCRIBE", "AUTO-SUBMITTED",
-                                      "PRECEDENCE", "X-AUTO-RESPONSE-SUPPRESS", "X-AUTOREPLY", "RETURN-PATH"]
+    public static let headerFields = ["FROM", "TO", "CC", "REPLY-TO", "SUBJECT", "MESSAGE-ID", "IN-REPLY-TO", "REFERENCES",
+                                      "LIST-ID", "LIST-UNSUBSCRIBE", "AUTO-SUBMITTED", "PRECEDENCE", "X-AUTO-RESPONSE-SUPPRESS",
+                                      "X-AUTOREPLY", "RETURN-PATH",
+                                      // Spam filters' verdicts and signs of mass mailing (see NeedsReply).
+                                      "X-SPAM-FLAG", "X-SPAM-STATUS", "X-SPAM", "X-SPAMD-RESULT", "X-UI-FILTERRESULTS",
+                                      "X-MS-EXCHANGE-ORGANIZATION-SCL", "X-FOREFRONT-ANTISPAM-REPORT", "X-MICROSOFT-ANTISPAM",
+                                      "X-CSA-COMPLAINTS", "X-MC-USER", "X-CAMPAIGN", "X-CAMPAIGNID", "X-MAILER"]
 
     public static func fetchHeaders(tag: String, uids: [UInt32]) -> String {
         "\(tag) UID FETCH \(uids.map(String.init).joined(separator: ",")) (UID FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS (\(headerFields.joined(separator: " ")))])"
     }
 
     public static func logout(tag: String) -> String { "\(tag) LOGOUT" }
+
+    // MARK: Writing, only when the user asks
+
+    /// Every mailbox with its attributes, to find Drafts and Sent.
+    public static func list(tag: String) -> String { "\(tag) LIST \"\" \"*\"" }
+
+    /// Opens the inbox read-write, to mark an answered message.
+    public static func selectInbox(tag: String) -> String { "\(tag) SELECT INBOX" }
+
+    public static func markAnswered(tag: String, uid: UInt32) -> String { "\(tag) UID STORE \(uid) +FLAGS.SILENT (\\Answered)" }
+
+    /// `APPEND "Drafts" (\Draft \Seen) {123}`: the message follows as a literal once the server
+    /// answers with "+".
+    public static func append(tag: String, mailbox: String, flags: [String], size: Int) throws -> String {
+        "\(tag) APPEND \(try quoted(mailbox)) (\(flags.joined(separator: " "))) {\(size)}"
+    }
+
+    public enum FolderRole: String, Sendable {
+        case drafts = "\\Drafts"
+        case sent = "\\Sent"
+
+        /// Names used where the server does not mark the folder (RFC 6154), in modified UTF-7.
+        var names: [String] {
+            switch self {
+            case .drafts: ["Drafts", "Draft", "Entw&APw-rfe", "INBOX.Drafts", "INBOX/Drafts", "INBOX.Entw&APw-rfe", "[Gmail]/Drafts",
+                           "[Google Mail]/Drafts", "Brouillons", "Concepts", "Bozze", "Borradores"]
+            case .sent: ["Sent", "Sent Items", "Sent Messages", "Sent Mail", "Gesendet", "Gesendete Objekte", "Gesendete Elemente",
+                         "Gesendete Nachrichten", "INBOX.Sent", "INBOX/Sent", "INBOX.Gesendet", "[Gmail]/Sent Mail",
+                         "[Google Mail]/Sent Mail", "Envoy&AOk-s", "Inviata", "Enviados"]
+            }
+        }
+    }
+
+    /// The folder for drafts or sent mail: the one the server marks, else a usual name.
+    public static func folder(_ role: FolderRole, in mailboxes: [IMAPMailbox]) -> String? {
+        let usable = mailboxes.filter { !$0.attributes.contains { $0.caseInsensitiveCompare("\\Noselect") == .orderedSame } }
+        if let marked = usable.first(where: { $0.attributes.contains { $0.caseInsensitiveCompare(role.rawValue) == .orderedSame } }) {
+            return marked.name
+        }
+        for name in role.names {
+            if let match = usable.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { return match.name }
+        }
+        return nil
+    }
 
     /// `1-Dec-2026` (RFC 3501 date, English month names).
     public static func searchDate(_ date: Date, calendar: Calendar) -> String {
@@ -274,6 +326,25 @@ public struct IMAPParser {
 
     private mutating func skipSpaces() {
         while index < bytes.count, bytes[index] == UInt8(ascii: " ") { index += 1 }
+    }
+}
+
+/// One line of `LIST`: `* LIST (\HasNoChildren \Drafts) "/" "Drafts"`.
+public struct IMAPMailbox: Equatable, Sendable {
+    public var name: String
+    public var attributes: [String]
+
+    public init(name: String, attributes: [String]) {
+        self.name = name
+        self.attributes = attributes
+    }
+
+    /// Parses `* LIST (…) "/" name`; other responses give nil.
+    public static func parse(_ response: [UInt8]) throws -> IMAPMailbox? {
+        let values = try IMAPParser.values(response)
+        guard values.count >= 5, values[0] == .atom("*"), values[1].text?.uppercased() == "LIST",
+              case .list(let flags) = values[2], let name = values[4].text, !name.isEmpty else { return nil }
+        return IMAPMailbox(name: name, attributes: flags.compactMap(\.text))
     }
 }
 

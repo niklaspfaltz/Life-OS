@@ -47,8 +47,24 @@ public struct MailHeaders: Equatable, Sendable {
     public var from: MailAddress? { MailHeaders.addresses(value("from") ?? "").first }
     public var to: [MailAddress] { MailHeaders.addresses(value("to") ?? "") }
     public var cc: [MailAddress] { MailHeaders.addresses(value("cc") ?? "") }
+    public var replyTo: [MailAddress] { MailHeaders.addresses(value("reply-to") ?? "") }
     public var messageID: String? {
         value("message-id").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+    /// The message IDs in References, oldest first, without angle brackets.
+    public var references: [String] { MailHeaders.messageIDs(value("references") ?? "") }
+    public var inReplyTo: String? { MailHeaders.messageIDs(value("in-reply-to") ?? "").first }
+
+    /// `<a@x> <b@y>` → ["a@x", "b@y"].
+    public static func messageIDs(_ text: String) -> [String] {
+        var ids: [String] = []
+        var rest = Substring(text)
+        while let open = rest.firstIndex(of: "<"), let close = rest[open...].firstIndex(of: ">") {
+            let id = rest[rest.index(after: open)..<close].trimmingCharacters(in: .whitespaces)
+            if !id.isEmpty, !id.contains(" "), !ids.contains(id) { ids.append(id) }
+            rest = rest[rest.index(after: close)...]
+        }
+        return ids
     }
 
     // MARK: Decoding

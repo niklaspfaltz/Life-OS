@@ -47,7 +47,7 @@ struct ClaudeSettingsView: View {
                 Text("What Claude may use")
                     .sectionText()
             } footer: {
-                Text("Read only: Claude can look but not change anything. Read & write: Claude can add and edit. Deleting, and changes to the look, the layout or your own modules, always wait for your approval. Journal is off until you turn it on.")
+                Text("Read only: Claude can look but not change anything. Read & write: Claude can add and edit. Deleting, and changes to the look, the layout or your own modules, always wait for your approval. Journal and Mail are off until you turn them on.")
                     .sectionText()
             }
 
@@ -92,7 +92,7 @@ struct ClaudeSettingsView: View {
         .onChange(of: app.preferences.claudePermissions) { schedulePush() }
         .alert(item: $sensitiveRequest) { request in
             Alert(title: Text("Let Claude use your \(request.module.title)?"),
-                  message: Text("\(request.module.title) entries are private. Claude will be able to \(request.level == .readWrite ? "read and write" : "read") them, and they are sent to Claude through the Life OS server when Claude needs them."),
+                  message: Text(Self.sensitiveMessage(request)),
                   primaryButton: .default(Text("Allow")) { app.preferences.claudePermissions.setLevel(request.level, for: request.module) },
                   secondaryButton: .cancel())
         }
@@ -126,12 +126,21 @@ struct ClaudeSettingsView: View {
         .disabled(module == .health && !permissions.healthDataAuthorized)
     }
 
+    private static func sensitiveMessage(_ request: SensitiveRequest) -> String {
+        if request.module == .mail {
+            return "Claude will see who wrote to you, the subject and when, for mail that waits for your reply, and your mailboxes — never what a mail says. "
+                + (request.level == .readWrite ? "It can write drafts for you to check; only you can send them. " : "")
+                + "This is sent to Claude through the Life OS server when Claude needs it."
+        }
+        return "\(request.module.title) entries are private. Claude will be able to \(request.level == .readWrite ? "read and write" : "read") them, and they are sent to Claude through the Life OS server when Claude needs them."
+    }
+
     private func binding(for module: AIModule) -> Binding<ModuleAccessLevel> {
         Binding {
             app.preferences.claudePermissions.level(for: module)
         } set: { level in
             let current = app.preferences.claudePermissions.level(for: module)
-            if module == .journal, current == .off, level != .off {
+            if module == .journal || module == .mail, current == .off, level != .off {
                 sensitiveRequest = SensitiveRequest(module: module, level: level)
             } else {
                 app.preferences.claudePermissions.setLevel(level, for: module)

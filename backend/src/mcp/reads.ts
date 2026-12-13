@@ -2,6 +2,7 @@ import type { MirrorRecord } from '../bridge/mirror.js';
 import type { EntityKind } from '../bridge/types.js';
 import { excerpt, matches, normalize } from '../lib/text.js';
 import { getFreeTime } from './freeTime.js';
+import { getWaitingMail } from './mail.js';
 import {
   addDays, dayInterval, dayKey, formatZoned, parseClock, parseDateTime, parseDayKey, startOfWeekKey, zonedDateTime,
 } from '../lib/time.js';
@@ -33,13 +34,13 @@ const time = (v: unknown): number | undefined => {
   return Number.isNaN(d) ? undefined : d;
 };
 
-function out(record: MirrorRecord, payload: Payload = record.payload): Payload {
+export function out(record: MirrorRecord, payload: Payload = record.payload): Payload {
   const result: Payload = { id: record.id, ...payload };
   if (record.pendingCommandId) result.pendingSync = true;
   return result;
 }
 
-function limitOf(args: Args, fallback: number, max = 200): number {
+export function limitOf(args: Args, fallback: number, max = 200): number {
   const value = num(args.limit);
   return value ? Math.min(Math.max(1, Math.floor(value)), max) : fallback;
 }
@@ -539,4 +540,5 @@ export const READ_TOOLS: Record<string, (ctx: ReadContext, args: Args) => Promis
   get_app_layout: getAppLayout,
   get_day_context: getDayContext,
   get_free_time: getFreeTime,
+  get_waiting_mail: getWaitingMail,
 };

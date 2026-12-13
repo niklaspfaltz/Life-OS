@@ -34,7 +34,7 @@ public final class PreferencesStore {
     private enum Key: String, CaseIterable {
         case displayName, appearance, accent, density, layoutHistory, dashboardLayout, tabConfiguration, planner, focus, journalSerif
         case planning, morningPlannerShownDay, freeTime
-        case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed
+        case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed, mailSettings
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
         case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, weatherFollowsLocation, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps, faith, photoOfDayReminder, screenTime
@@ -83,6 +83,8 @@ public final class PreferencesStore {
     public var mailAccounts: [MailAccount] { didSet { store(mailAccounts, .mailAccounts) } }
     /// Waiting messages the user set aside on Home (`MailWaitingMessage.id`), device only.
     public var mailDismissed: [String] { didSet { store(mailDismissed, .mailDismissed) } }
+    /// The mailbox mail is sent from and the app drafts open in (device only: mailboxes are).
+    public var mailSettings: MailPreferences { didSet { store(mailSettings, .mailSettings) } }
     public var notifications: NotificationPreferences { didSet { store(notifications, .notifications) } }
     /// Takes effect at the next launch (the store is opened once).
     public var iCloudSync: Bool { didSet { store(iCloudSync, .iCloudSync) } }
@@ -172,6 +174,7 @@ public final class PreferencesStore {
         calendarSubscriptions = load([CalendarSubscription].self, .calendarSubscriptions) ?? []
         mailAccounts = load([MailAccount].self, .mailAccounts) ?? []
         mailDismissed = load([String].self, .mailDismissed) ?? []
+        mailSettings = load(MailPreferences.self, .mailSettings) ?? MailPreferences()
         iCloudSync = load(Bool.self, .iCloudSync) ?? true
         onboardingCompleted = load(Bool.self, .onboardingCompleted) ?? false
         claudePermissions = load(ClaudePermissions.self, .claudePermissions) ?? .default
@@ -290,6 +293,7 @@ public final class PreferencesStore {
         calendarSubscriptions = []
         mailAccounts = []
         mailDismissed = []
+        mailSettings = MailPreferences()
         notifications = NotificationPreferences()
         onboardingCompleted = false
         claudePermissions = .default

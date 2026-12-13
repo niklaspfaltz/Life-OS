@@ -54,7 +54,7 @@ struct DayPlannerSettingsView: View {
                 Text("Free time").sectionText()
             } footer: {
                 Text(app.mail.hasAccounts
-                     ? "Free time and suggestions stay within these hours. Open tasks are suggested when they are overdue, due soon or important; mail when someone waits for your reply (on this device only, never shared with Claude)."
+                     ? "Free time and suggestions stay within these hours. Open tasks are suggested when they are overdue, due soon or important; mail when someone waits for your reply (worked out on this device; Claude sees mail only with Mail allowed in Settings → Claude)."
                      : "Free time and suggestions stay within these hours. Open tasks are suggested when they are overdue, due soon or important.")
                     .sectionText()
             }

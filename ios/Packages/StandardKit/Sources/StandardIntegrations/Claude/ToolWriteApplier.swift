@@ -18,12 +18,16 @@ public final class ToolWriteApplier {
     private let store: DataStore
     private let calendarProvider: CalendarProviding
     private let preferences: PreferencesStore
+    /// Where Claude's drafts go (`draft_email`); nil where this build has no mail.
+    private let mail: MailStore?
     public var calendar: Calendar
 
-    public init(store: DataStore, calendarProvider: CalendarProviding, preferences: PreferencesStore, calendar: Calendar = .current) {
+    public init(store: DataStore, calendarProvider: CalendarProviding, preferences: PreferencesStore, mail: MailStore? = nil,
+                calendar: Calendar = .current) {
         self.store = store
         self.calendarProvider = calendarProvider
         self.preferences = preferences
+        self.mail = mail
         self.calendar = calendar
     }
 
@@ -188,6 +192,14 @@ public final class ToolWriteApplier {
             return Outcome(entityRef: Self.planningRef, summary: write.summary(calendar: calendar),
                            result: ["status": "applied", "kind": "activity_idea", "id": .string(idea.id),
                                     "message": .string("Life OS now suggests “\(idea.title)” when there is time for it. The user can turn it down or remove it.")])
+
+        case .draftEmail(let request):
+            // Claude cannot send mail: the draft waits in Life OS for the user to check and send.
+            guard let mail else { throw ToolWriteError("Mail is not available on this device.") }
+            let draft = try mail.addClaudeDraft(request, id: newID ?? UUID())
+            return Outcome(entityRef: "mail_draft:\(draft.id.uuidString)", summary: write.summary(calendar: calendar),
+                           result: ["status": "applied", "kind": "mail_draft", "id": .string(draft.id.uuidString),
+                                    "message": "The draft waits in Life OS under Drafts to check. The user sends it; Claude cannot."])
 
         case .rateFreeTime(let ratings):
             // Only activities the user logged; the user's own ratings stay (FreeTimeProfile.rate refuses them).

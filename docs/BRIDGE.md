@@ -37,8 +37,8 @@ things right away:
   (`rejectedCommands`).
 
 Health is mirrored only when `healthDataAuthorized` is `true` *and* its module level is
-not `off`. Journal is mirrored only when its module level is not `off`. Both default to
-`off`.
+not `off`. Journal and Mail are mirrored only when their module level is not `off`. All
+three default to `off`, also for saved settings from before a module existed.
 
 ## Mirror upload — `POST /v1/bridge/mirror`
 
@@ -101,9 +101,16 @@ The payloads are plain JSON. Dates are ISO 8601 with an offset or `Z`. Day keys 
 | `planning_profile` | planner | One record, id `current`: `activeHours`, `morningPlanner`, `morningPlannerUntil` (`HH:mm`), `suggestTasks`, `rules` [{ `id`, `match` (`title`/`calendar`), `value`, `category`, `origin` (`user`/`claude`) }], `customIdeas` [{ `id`, `title`, `minutes`, `category`, `times`, `freeDaysOnly`, `origin`, `notInterested` }], `notInterested` [{ `id`, `title` }] (ideas the user turned down), `oftenPlanned` [{ `id`, `title`, `count` }] (at most 10), `options` (`categories`, `ideaCategories`, `timesOfDay`). |
 | `free_time_entry` | freeTime | `date` (day key), `activity`, `minutes`, `createdAt`, `updatedAt`. What the user did in their free time, logged in the evening review or in Free time. Only entries of the last 84 days are uploaded. |
 | `free_time_profile` | freeTime | One record, id `current`: `ratings` [{ `activity`, `rating` (`productive`/`neutral`/`unproductive`), `reason`?, `ratedBy` (`user`/`claude`), `updatedAt` }] (one per activity, matched without case, accents or extra spaces), `options` (`ratings`). |
+| `mail_mailbox` | mail | One per mailbox that is on; the id is the account's UUID. `address`, `name`? (only when it differs from the address), `isDefault` (the mailbox the user sends from by default). |
+| `mail_waiting` | mail | Mail that waits for the user's reply, as Life OS shows it (spam, newsletters, advertising and mail the user set aside are left out). Id `<account UUID>-<IMAP UID>`. `from` { `name`?, `email` }, `replyAddress`? (the Reply-To address), `subject`, `receivedAt`, `mailbox` (address), `unread`, `direct` (the user is in To). Never the message text. |
+| `mail_draft` | mail | Drafts Claude wrote; the user's own drafts are never uploaded. `mailbox`?, `to` [{ `name`?, `email` }], `cc` (same), `subject`, `body`, `replyTo`? (the id of the `mail_waiting` record it answers), `note`?, `createdAt`, `updatedAt`. |
 
 Health values are what Apple Health recorded. They are uploaded only after the user
 has explicitly authorised sharing health data with Claude.
+
+Mail records come from the mailboxes the user added in Life OS. The app reads only
+headers (sender, subject, time, flags) and never downloads message text, so none can be
+uploaded. They are uploaded only while the user allows Mail under Settings → Claude.
 
 The day planner's records are computed on the device from STANDARD's own events,
 Apple Calendar, the daily plans, open tasks, habits, goals and the planning profile.
@@ -133,13 +140,22 @@ Returns the open commands, oldest first:
   mirror record; the record appears once the user has approved and the app uploads it.
 * For creates, `assignedEntityID` is the id the new entity **must** get. The server has
   already used it for an optimistic mirror record, so Claude can refer to the entity
-  straight away.
+  straight away. It is an upper-case UUID, the same spelling the app uploads, so the
+  app's own record replaces the optimistic one instead of standing next to it.
 * The day planner's writes, `set_availability_rule` and `add_activity_idea`, are
   `pending` but get no optimistic mirror record: what they change shows only in the
   days the app computes. The queued answer tells Claude that reads show the change
   after the app's next sync, instead of claiming they already do. On the device, a rule
   from Claude never replaces a rule the user made for the same title or calendar; the
   app rejects such a command and says so.
+* `draft_email` is `pending` and gets an optimistic `mail_draft` record with the
+  `assignedEntityID`, so `get_waiting_mail` shows the draft at once. Claude cannot send
+  mail: the draft waits in Life OS under Drafts, and only the user sends it, from the app
+  or after opening it in their mail app. The server and the app both check the
+  recipients, that `from` names a shared mailbox and that `replyTo` names mail that waits.
+  A reply defaults to the Reply-To or sender address, `Re:` and the mailbox the mail came
+  to; a new mail to the default mailbox. A new draft for the same `replyTo` replaces
+  Claude's earlier draft only while the user has not edited it.
 * `rate_free_time` is `pending` and gets an optimistic `free_time_profile` record, so
   `get_free_time` shows the ratings at once. The server refuses ratings for activities
   not logged in the last 84 days and for activities the user rated themselves; the app

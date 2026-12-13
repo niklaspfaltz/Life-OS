@@ -271,6 +271,8 @@ public final class ExternalDataLoader {
     private let health: HealthProviding
     private let preferences: PreferencesStore
     private let exporterCalendar: Calendar
+    /// What Claude may see of mail (set by `AppModel`); records are built only with Claude's Mail access.
+    public var mail: (@MainActor () -> MailShare)?
 
     public init(calendar: CalendarProviding, health: HealthProviding, preferences: PreferencesStore, timeCalendar: Calendar = .current) {
         self.calendar = calendar
@@ -283,7 +285,7 @@ public final class ExternalDataLoader {
     ///   (on-device display, or Claude with explicit health authorisation).
     public func load(eventWindow: DateInterval?, includeHealth: Bool, healthDays: Int = 30) async -> ExternalData {
         var data = ExternalData(appLayout: preferences.layout, layoutHistory: preferences.layoutHistory, planning: preferences.planning,
-                                freeTime: preferences.freeTime)
+                                freeTime: preferences.freeTime, mail: mail?())
         if let eventWindow, calendar.providesEvents {
             data.appleEvents = calendar.events(in: eventWindow)
         }

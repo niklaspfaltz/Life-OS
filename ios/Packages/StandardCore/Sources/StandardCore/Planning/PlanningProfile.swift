@@ -24,8 +24,8 @@ public struct PlanningProfile: Codable, Hashable, Sendable {
     public var morningPlannerUntil: Int
     /// Suggest open tasks for free time.
     public var suggestTasks: Bool
-    /// Suggest time to answer mail that waits for a reply (only with a mailbox connected; on
-    /// the device only, never shared with Claude).
+    /// Suggest time to answer mail that waits for a reply (only with a mailbox connected; worked
+    /// out on the device; Claude sees mail only with the Mail module allowed).
     public var suggestMail: Bool
     /// What the user's days should be about (`LifeFocus`); ideas of those kinds come first.
     public var focuses: [LifeFocus]

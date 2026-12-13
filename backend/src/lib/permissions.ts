@@ -6,7 +6,7 @@
 
 export const AI_MODULES = [
   'calendar', 'tasks', 'habits', 'health', 'journal', 'collector',
-  'knowledge', 'goals', 'planner', 'focus', 'freeTime', 'insights', 'custom', 'appearance',
+  'knowledge', 'goals', 'planner', 'focus', 'freeTime', 'insights', 'custom', 'appearance', 'mail',
 ] as const;
 export type AIModule = (typeof AI_MODULES)[number];
 
@@ -19,7 +19,7 @@ export type ModuleAccessLevel = (typeof ACCESS_LEVELS)[number];
 export const MODULE_TITLES: Record<AIModule, string> = {
   calendar: 'Calendar', tasks: 'Tasks', habits: 'Habits', health: 'Health', journal: 'Journal',
   collector: 'Collector', knowledge: 'Knowledge', goals: 'Goals', planner: 'Planner',
-  focus: 'Focus', freeTime: 'Free time', insights: 'Insights', custom: 'My modules', appearance: 'Look and layout',
+  focus: 'Focus', freeTime: 'Free time', insights: 'Insights', custom: 'My modules', appearance: 'Look and layout', mail: 'Mail',
 };
 
 export interface ClaudePermissions {
@@ -35,7 +35,7 @@ export function isAIModule(value: unknown): value is AIModule {
 }
 
 export function isSensitive(module: AIModule): boolean {
-  return module === 'health' || module === 'journal';
+  return module === 'health' || module === 'journal' || module === 'mail';
 }
 
 /** Everything off. Used before the app has uploaded its settings and after "Disconnect Claude". */
@@ -44,7 +44,7 @@ export function noPermissions(): ClaudePermissions {
   return { modules, healthDataAuthorized: false, externalAccessEnabled: false };
 }
 
-/** The specification's default: read/write for every module except journal and health. */
+/** The specification's default: read/write for every module except journal, health and mail. */
 export function defaultPermissions(): ClaudePermissions {
   const modules = Object.fromEntries(
     AI_MODULES.map((m) => [m, isSensitive(m) ? 'off' : 'readWrite']),

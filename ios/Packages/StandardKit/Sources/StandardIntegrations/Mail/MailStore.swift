@@ -18,6 +18,16 @@ public protocol MailboxReading: Sendable {
     func recentUnanswered(account: MailAccount, credential: MailCredential, since: Date, calendar: Calendar) async throws -> [IMAPFetchedMessage]
 }
 
+/// Sends mail and files it in the mailbox, only when the user taps Send or Save to Drafts.
+/// A protocol so tests and Linux run without the network.
+public protocol MailSending: Sendable {
+    func send(_ message: Data, from sender: String, to recipients: [String], account: MailAccount, credential: MailCredential) async throws
+    /// Adds a message to the Drafts or Sent folder (IMAP APPEND).
+    func file(_ message: Data, as role: IMAP.FolderRole, account: MailAccount, credential: MailCredential) async throws
+    /// Marks the message the user answered, as mail apps do (\Answered).
+    func markAnswered(uid: UInt32, account: MailAccount, credential: MailCredential) async throws
+}
+
 /// Shows the provider's sign-in page and returns the redirect (ASWebAuthenticationSession on iOS).
 @MainActor
 public protocol OAuthAuthorizing: AnyObject {
@@ -63,12 +73,16 @@ public struct MailError: Error, LocalizedError, Equatable {
     public var errorDescription: String? { message }
 }
 
-/// The mailboxes STANDARD reads and the messages that wait for a reply. Nothing is written to
-/// a mailbox; message text is never fetched; none of this is sent to Claude or the backend.
+/// The mailboxes STANDARD reads, the messages that wait for a reply and the drafts the user or
+/// Claude wrote. A mailbox is written to only when the user taps Send or Save to Drafts;
+/// message text is never fetched; none of this goes to the backend unless the user lets
+/// Claude see Mail.
 @MainActor
 @Observable
 public final class MailStore {
     public private(set) var checking: Set<UUID> = []
+    /// Drafts on this device, newest first.
+    public private(set) var drafts: [MailDraft] = []
     @ObservationIgnored public var onChange: (() -> Void)?
 
     private var results: [UUID: [MailWaitingMessage]] = [:]
@@ -76,23 +90,27 @@ public final class MailStore {
     @ObservationIgnored private let secrets: SecretStore
     @ObservationIgnored private let directory: URL
     @ObservationIgnored private let reader: MailboxReading?
+    @ObservationIgnored private let sender: MailSending?
     @ObservationIgnored private let authorizer: OAuthAuthorizing?
     @ObservationIgnored private let exchanger: OAuthTokenExchanging
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored public let oauth: [OAuthProviderID: OAuthConfiguration]
 
     public init(preferences: PreferencesStore, secrets: SecretStore, directory: URL, reader: MailboxReading?,
-                authorizer: OAuthAuthorizing? = nil, exchanger: OAuthTokenExchanging = URLSessionTokenExchanger(),
-                oauth: [OAuthConfiguration] = [], calendar: Calendar = .current) {
+                sender: MailSending? = nil, authorizer: OAuthAuthorizing? = nil,
+                exchanger: OAuthTokenExchanging = URLSessionTokenExchanger(), oauth: [OAuthConfiguration] = [],
+                calendar: Calendar = .current) {
         self.preferences = preferences
         self.secrets = secrets
         self.directory = directory
         self.reader = reader
+        self.sender = sender
         self.authorizer = authorizer
         self.exchanger = exchanger
         self.calendar = calendar
         self.oauth = Dictionary(oauth.map { ($0.provider, $0) }, uniquingKeysWith: { first, _ in first })
         results = Self.loadCache(from: directory)
+        drafts = Self.loadDrafts(from: directory)
     }
 
     /// False where this build cannot reach mail servers (previews, Linux).
@@ -113,6 +131,130 @@ public final class MailStore {
     }
 
     public func account(_ id: UUID) -> MailAccount? { accounts.first { $0.id == id } }
+
+    /// A message that still waits, by `MailWaitingMessage.id`.
+    public func waitingMessage(_ id: String?) -> MailWaitingMessage? {
+        guard let id else { return nil }
+        return results.values.lazy.flatMap { $0 }.first { $0.id == id }
+    }
+
+    // MARK: Sending
+
+    /// False where this build cannot reach mail servers (previews, Linux, UI tests).
+    public var canSend: Bool { sender != nil }
+
+    /// The mailbox new mail is sent from (Settings → Mail).
+    public var sendingAccount: MailAccount? { preferences.mailSettings.sendingAccount(in: accounts) }
+
+    public func setSendingAccount(_ id: UUID) {
+        preferences.mailSettings.sendingAccountID = id
+        onChange?()
+    }
+
+    /// The mailbox a draft goes out from: its own while that is on, else the default one.
+    public func account(for draft: MailDraft) -> MailAccount? {
+        if let id = draft.accountID, let own = account(id), own.isEnabled { return own }
+        return sendingAccount
+    }
+
+    /// Sends the draft over SMTP from its mailbox. Afterwards, without failing the send: a copy
+    /// goes into Sent where the provider does not do that itself, an answered message is marked
+    /// and leaves "Waiting for your reply", and the draft is gone. Returns a note for the user
+    /// when one of those could not be done.
+    @discardableResult
+    public func send(_ draft: MailDraft, now: Date = Date()) async throws -> String? {
+        guard let sender else { throw MailError("Sending mail is not available in this build.") }
+        guard let account = account(for: draft) else { throw MailError("Connect a mailbox in Settings → Mail to send from.") }
+        if let problem = draft.mail.problem() { throw MailError(problem) }
+        let message = compose(draft, from: account, now: now)
+        let credential = try await credential(for: account, now: now)
+        do {
+            try await sender.send(message, from: account.address, to: draft.mail.recipients.map(\.email), account: account,
+                                  credential: credential)
+        } catch SMTPError.signInFailed(let text) where account.auth == .oauth {
+            // Sign-ins from before sending existed do not allow it.
+            throw MailError("\(SMTPError.signInFailed(text).errorDescription ?? "") To allow sending, remove the mailbox in Settings → Mail and sign in again.")
+        }
+        deleteDraft(draft.id)
+        var note: String?
+        if !account.serverKeepsSentCopy {
+            do {
+                try await sender.file(message, as: .sent, account: account, credential: credential)
+            } catch {
+                note = "Sent. A copy could not be put into the Sent folder: \(Self.describe(error))"
+            }
+        }
+        if let original = waitingMessage(draft.replyingTo) {
+            if let mailbox = self.account(original.accountID), let originalCredential = try? await self.credential(for: mailbox, now: now) {
+                try? await sender.markAnswered(uid: original.uid, account: mailbox, credential: originalCredential)
+            }
+            results[original.accountID]?.removeAll { $0.id == original.id }
+            saveCache()
+            onChange?()
+        }
+        return note
+    }
+
+    /// Puts the draft into its mailbox's Drafts folder, where the user's mail app shows it, and
+    /// removes it here. Returns the mailbox, to open the right app.
+    @discardableResult
+    public func saveToDrafts(_ draft: MailDraft, now: Date = Date()) async throws -> MailAccount {
+        guard let sender else { throw MailError("Saving drafts is not available in this build.") }
+        guard let account = account(for: draft) else { throw MailError("Connect a mailbox in Settings → Mail first.") }
+        if let wrong = draft.mail.recipients.first(where: { !MailComposer.isSendableAddress($0.email) }) {
+            throw MailError("“\(wrong.email)” is not an address Life OS can use.")
+        }
+        let credential = try await credential(for: account, now: now)
+        try await sender.file(compose(draft, from: account, now: now), as: .drafts, account: account, credential: credential)
+        deleteDraft(draft.id)
+        return account
+    }
+
+    // MARK: Drafts
+
+    /// Keeps a draft (new or changed), newest first; past `MailDraft.maxDrafts` the oldest go.
+    public func saveDraft(_ draft: MailDraft, now: Date = Date()) {
+        var draft = draft
+        draft.updatedAt = now
+        drafts.removeAll { $0.id == draft.id }
+        drafts.insert(draft, at: 0)
+        if drafts.count > MailDraft.maxDrafts { drafts = Array(drafts.prefix(MailDraft.maxDrafts)) }
+        saveDrafts()
+        onChange?()
+    }
+
+    public func deleteDraft(_ id: UUID) {
+        guard drafts.contains(where: { $0.id == id }) else { return }
+        drafts.removeAll { $0.id == id }
+        saveDrafts()
+        onChange?()
+    }
+
+    public func draft(_ id: UUID) -> MailDraft? { drafts.first { $0.id == id } }
+
+    /// Keeps a draft Claude wrote (`draft_email`). It replaces Claude's earlier draft for the same
+    /// mail while the user has not changed that one; the user's own drafts are never touched.
+    @discardableResult
+    public func addClaudeDraft(_ request: EmailDraftRequest, id: UUID, now: Date = Date()) throws -> MailDraft {
+        let draft = try request.draft(id: id, accounts: accounts, original: waitingMessage(request.replyTo), now: now)
+        if let replyTo = request.replyTo {
+            drafts.removeAll { $0.replyingTo == replyTo && $0.isUntouchedClaudeDraft && $0.id != id }
+        }
+        saveDraft(draft, now: now)
+        return draft
+    }
+
+    /// What Claude may see of mail when the user allows it under Settings → Claude.
+    public var share: MailShare {
+        MailShare(accounts: accounts, settings: preferences.mailSettings, waiting: waiting, drafts: drafts)
+    }
+
+    /// The message as it is sent, from the user's name and the mailbox's address.
+    private func compose(_ draft: MailDraft, from account: MailAccount, now: Date) -> Data {
+        let name = preferences.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return MailComposer.message(draft.mail, from: MailAddress(name: name, email: account.address),
+                                    messageID: MailComposer.newMessageID(for: account.address), date: now)
+    }
 
     // MARK: Adding
 
@@ -223,6 +365,16 @@ public final class MailStore {
         secrets.set(nil, for: Self.passwordKey(id))
         secrets.set(nil, for: Self.tokenKey(id))
         results[id] = nil
+        if preferences.mailSettings.sendingAccountID == id { preferences.mailSettings.sendingAccountID = nil }
+        // Its drafts stay and go out from the default mailbox.
+        if drafts.contains(where: { $0.accountID == id }) {
+            drafts = drafts.map { draft in
+                var draft = draft
+                if draft.accountID == id { draft.accountID = nil }
+                return draft
+            }
+            saveDrafts()
+        }
         pruneDismissed()
         saveCache()
         onChange?()
@@ -235,9 +387,11 @@ public final class MailStore {
             secrets.set(nil, for: Self.tokenKey(account.id))
         }
         results = [:]
+        drafts = []
         try? FileManager.default.removeItem(at: directory)
         preferences.mailAccounts = []
         preferences.mailDismissed = []
+        preferences.mailSettings = MailPreferences()
     }
 
     /// Sets a message aside on Home (the mailbox is not changed).
@@ -280,6 +434,9 @@ public final class MailStore {
         var account = account
         account.lastCheck = now
         preferences.mailAccounts.append(account)
+        if preferences.mailSettings.sendingAccountID.flatMap({ self.account($0) }) == nil {
+            preferences.mailSettings.sendingAccountID = account.id
+        }
         saveCache()
         onChange?()
         return account
@@ -331,6 +488,20 @@ public final class MailStore {
         let entries = Dictionary(uniqueKeysWithValues: kept.map { ($0.key.uuidString, $0.value) })
         guard let data = try? JSONEncoder().encode(entries) else { return }
         try? data.write(to: cacheFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    private var draftsFile: URL { directory.appending(path: "drafts.json") }
+
+    private func saveDrafts() {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        guard let data = try? JSONEncoder().encode(drafts) else { return }
+        try? data.write(to: draftsFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    private static func loadDrafts(from directory: URL) -> [MailDraft] {
+        guard let data = try? Data(contentsOf: directory.appending(path: "drafts.json")),
+              let drafts = try? JSONDecoder().decode([MailDraft].self, from: data) else { return [] }
+        return drafts
     }
 
     private static func loadCache(from directory: URL) -> [UUID: [MailWaitingMessage]] {

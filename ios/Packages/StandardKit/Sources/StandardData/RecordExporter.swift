@@ -18,10 +18,12 @@ public struct ExternalData: Sendable {
     public var planning: PlanningProfile?
     /// Which free-time activities count as productive; nil leaves the ratings record out.
     public var freeTime: FreeTimeProfile?
+    /// What Claude may see of mail; nil leaves mail out.
+    public var mail: MailShare?
 
     public init(appleEvents: [AgendaEvent] = [], healthDays: [HealthDaySummary] = [], sleepNights: [SleepNight]? = nil,
                 appLayout: AppLayout? = nil, layoutHistory: AppLayoutHistory = AppLayoutHistory(), planning: PlanningProfile? = nil,
-                freeTime: FreeTimeProfile? = nil) {
+                freeTime: FreeTimeProfile? = nil, mail: MailShare? = nil) {
         self.appleEvents = appleEvents
         self.healthDays = healthDays
         self.sleepNights = sleepNights
@@ -29,6 +31,7 @@ public struct ExternalData: Sendable {
         self.layoutHistory = layoutHistory
         self.planning = planning
         self.freeTime = freeTime
+        self.mail = mail
     }
 
     public static let none = ExternalData()
@@ -121,6 +124,10 @@ public final class RecordExporter {
             if let profile = external.freeTime {
                 records.append(builder.freeTimeProfile(profile, updatedAt: now))
             }
+        }
+        if modules.contains(.mail), let mail = external.mail {
+            // Sender, subject and time of mail that waits, the mailboxes and Claude's drafts; never message text.
+            records += builder.mailRecords(mail)
         }
         if modules.contains(.health), includeHealth {
             let nightsByDay = Dictionary((external.sleepNights ?? []).map { (DayMath.dayKey($0.day, calendar: calendar), $0) },

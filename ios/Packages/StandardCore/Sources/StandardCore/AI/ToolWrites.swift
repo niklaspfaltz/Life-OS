@@ -28,6 +28,7 @@ public enum ToolWrite: Equatable, Sendable {
     case setAvailabilityRule(AvailabilityRuleDraft)
     case addActivityIdea(ActivityIdeaDraft)
     case rateFreeTime([FreeTimeRatingDraft])
+    case draftEmail(EmailDraftRequest)
     case requestDeletion(DeletionRequest)
 
     /// Entity the write targets (updates, completion, deletion); nil for creates.
@@ -586,6 +587,22 @@ public enum ToolWriteParser {
                 drafts.append(FreeTimeRatingDraft(activity: activity, rating: rating, reason: reason))
             }
             return .rateFreeTime(drafts)
+        case "draft_email":
+            // Same rules as checkDraftEmail in backend/src/mcp/mail.ts.
+            let replyTo = a.string("replyTo")
+            let to = try a.recipients("to")
+            let cc = try a.recipients("cc")
+            let subject = a.string("subject")
+            if let subject, EmailDraftRequest.hasControlCharacters(subject) { throw ToolWriteError("subject must be one line.") }
+            guard let body = a.value("body")?.stringValue, !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw ToolWriteError("body is required.")
+            }
+            if replyTo == nil {
+                guard !to.isEmpty else { throw ToolWriteError("to is required unless replyTo is set.") }
+                guard subject != nil else { throw ToolWriteError("subject is required unless replyTo is set.") }
+            }
+            return .draftEmail(EmailDraftRequest(replyTo: replyTo, to: to, cc: cc, subject: subject, body: body, from: a.string("from"),
+                                                 note: a.string("note")))
         case "request_deletion":
             return .requestDeletion(DeletionRequest(entityType: try a.requiredString("entityType"), id: try a.requiredString("id"),
                                                     reason: a.string("reason")))
@@ -614,6 +631,18 @@ public enum ToolWriteParser {
         }
 
         func bool(_ key: String) -> Bool? { value(key)?.boolValue }
+
+        /// Email addresses, each once (`MailAddress.recipient`).
+        func recipients(_ key: String) throws -> [MailAddress] {
+            var result: [MailAddress] = []
+            for (index, item) in (value(key)?.arrayValue ?? []).enumerated() {
+                guard let address = item.stringValue.flatMap(MailAddress.recipient) else {
+                    throw ToolWriteError("\(key)[\(index)] is not an email address Life OS can send to.")
+                }
+                if !result.contains(where: { $0.email.lowercased() == address.email.lowercased() }) { result.append(address) }
+            }
+            return result
+        }
 
         /// Untrimmed-to-nil text: "" clears (used for notes).
         func rawString(_ key: String) -> String? {
@@ -814,6 +843,10 @@ public extension ToolWrite {
         case .rateFreeTime(let ratings):
             let listed = ratings.prefix(3).map { "\($0.activity) \($0.rating.title.lowercased())" }.joined(separator: ", ")
             return "Rate free time: " + listed + (ratings.count > 3 ? " and \(ratings.count - 3) more" : "")
+        case .draftEmail(let d):
+            let first = d.to.first.map { $0.name.isEmpty ? $0.email : $0.name }
+            if d.replyTo != nil { return "Draft a reply" + (first.map { " to \($0)" } ?? "") }
+            return "Draft an email" + (first.map { " to \($0)" } ?? "") + (d.subject.map { ": “\($0)”" } ?? "")
         case .requestDeletion(let r):
             return "Delete \(r.entityType.replacingOccurrences(of: "_", with: " "))" + (r.reason.map { " — \($0)" } ?? "")
         }

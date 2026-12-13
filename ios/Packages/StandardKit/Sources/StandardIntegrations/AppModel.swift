@@ -20,7 +20,8 @@ public final class AppModel {
     public let calendarProvider: CalendarProviding
     public let calendarSubscriptions: CalendarSubscriptionStore
     private let combinedCalendar: SubscribedCalendarProvider
-    /// Mailboxes read for "Waiting for your reply" (device only, never sent to Claude).
+    /// Mailboxes read for "Waiting for your reply", and mail written and sent from Life OS
+    /// (device only; Claude sees waiting mail only where the user lets it read Mail).
     public let mail: MailStore
     public let weather: WeatherStore
     public let transit: TransitStore
@@ -70,7 +71,7 @@ public final class AppModel {
                 health: HealthProviding, reminders: ReminderScheduling, widgets: WidgetReloading,
                 liveActivity: FocusActivityPresenting, appleReminders: AppleRemindersProviding? = nil,
                 authenticator: DeviceAuthenticating? = nil, attester: AppAttesting? = nil,
-                mailReader: MailboxReading? = nil, oauthAuthorizer: OAuthAuthorizing? = nil,
+                mailReader: MailboxReading? = nil, mailSender: MailSending? = nil, oauthAuthorizer: OAuthAuthorizing? = nil,
                 oauthConfigurations: [OAuthConfiguration] = [], weatherLocator: WeatherLocating? = nil,
                 shared: SharedStore = .shared, stateDirectory: URL) {
         self.store = store
@@ -81,8 +82,9 @@ public final class AppModel {
         weather = WeatherStore(preferences: preferences, directory: stateDirectory.appending(path: "Weather"), locator: weatherLocator)
         transit = TransitStore(preferences: preferences)
         self.stateDirectory = stateDirectory
-        mail = MailStore(preferences: preferences, secrets: secrets, directory: stateDirectory.appending(path: "Mail"),
-                         reader: mailReader, authorizer: oauthAuthorizer, oauth: oauthConfigurations)
+        let mail = MailStore(preferences: preferences, secrets: secrets, directory: stateDirectory.appending(path: "Mail"),
+                             reader: mailReader, sender: mailSender, authorizer: oauthAuthorizer, oauth: oauthConfigurations)
+        self.mail = mail
         let calendarProvider = SubscribedCalendarProvider(base: calendarProvider, subscriptions: subscriptions)
         calendarProvider.dismissals = { [unowned preferences] in preferences.eventDismissals }
         self.calendarProvider = calendarProvider
@@ -106,7 +108,9 @@ public final class AppModel {
         }
         let external = ExternalDataLoader(calendar: calendarProvider, health: health, preferences: preferences)
         externalData = external
-        let applier = ToolWriteApplier(store: store, calendarProvider: calendarProvider, preferences: preferences)
+        // Mail goes to Claude only with Mail allowed under Settings → Claude (the exporter checks).
+        external.mail = { [unowned mail] in mail.share }
+        let applier = ToolWriteApplier(store: store, calendarProvider: calendarProvider, preferences: preferences, mail: mail)
         let runner = ClaudeToolRunner(store: store, preferences: preferences, applier: applier, catalog: catalog)
         self.runner = runner
         bridge = BridgeSyncService(backend: backend, runner: runner, store: store, preferences: preferences, external: external,
@@ -133,8 +137,12 @@ public final class AppModel {
             self?.rescheduleReminders()
         }
         weather.onReport = { [weak self] in self?.refreshDayOutlook() }
-        // Mail checked, set aside or a mailbox changed: the day planner's "Answer your mail".
-        mail.onChange = { [weak self] in self?.refreshDayOutlook() }
+        // Mail checked, set aside, a draft or a mailbox changed: the day planner's "Answer your mail"
+        // and, with Mail allowed, Claude's copy.
+        mail.onChange = { [weak self] in
+            self?.refreshDayOutlook()
+            self?.bridge.markDirty()
+        }
         preferences.onTimedRemindersChange = { [weak self] in self?.rescheduleReminders() }
     }
 

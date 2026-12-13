@@ -9,6 +9,7 @@ import type { Store } from '../store.js';
 import { READ_TOOLS, ToolInputError, type ReadContext } from './reads.js';
 import { checkCustomWrite } from './custom.js';
 import { PROFILE_ID, rateFreeTime } from './freeTime.js';
+import { draftEmail } from './mail.js';
 import { DELETION_KINDS, WRITE_TARGETS, checkSemantics, optimisticPayload } from './writes.js';
 
 /**
@@ -109,8 +110,14 @@ export async function executeExternalTool(ctx: ExternalCallContext, toolName: st
       ? rateFreeTime(args, await ctx.mirror.get(ctx.userId, 'free_time_profile', PROFILE_ID),
         await ctx.mirror.list(ctx.userId, ['free_time_entry']), now, timeZone)
       : null;
+    // draft_email: checked against the shared mailboxes and waiting mail.
+    const mailDraft = toolName === 'draft_email'
+      ? draftEmail(args, await ctx.mirror.list(ctx.userId, ['mail_mailbox', 'mail_waiting']), now)
+      : null;
 
-    const assignedEntityID = writeTarget?.mode === 'create' ? randomUUID() : null;
+    // Upper case, as the app writes UUIDs: its upload then replaces the optimistic record
+    // instead of adding a second one.
+    const assignedEntityID = writeTarget?.mode === 'create' ? randomUUID().toUpperCase() : null;
     const awaitingUser = decision.kind !== 'execute';
     const command = await ctx.mirror.enqueue(ctx.userId, {
       toolName,
@@ -131,7 +138,7 @@ export async function executeExternalTool(ctx: ExternalCallContext, toolName: st
       }, command.id);
     }
     if (!awaitingUser && writeTarget) {
-      const payload = customPayload !== undefined ? customPayload : optimisticPayload(toolName, args, target, now, timeZone);
+      const payload = customPayload !== undefined ? customPayload : mailDraft ?? optimisticPayload(toolName, args, target, now, timeZone);
       if (payload) {
         mirrored = true;
         await ctx.mirror.put(ctx.userId, {

@@ -131,6 +131,7 @@ public final class EntityResolver {
         case .periodSummary: .insights
         case .appLayout: .appearance
         case .freeTimeEntry, .freeTimeProfile: .freeTime
+        case .mailMailbox, .mailWaiting, .mailDraft: .mail
         }
     }
 
@@ -158,7 +159,7 @@ public final class EntityResolver {
         case .planningProfile: "Day planning"
         case .freeTimeEntry: first(FreeTimeEntry.self, ref.id).map { "\($0.activity) on \($0.day.formatted(date: .abbreviated, time: .omitted))" }
         case .freeTimeProfile: "Free time ratings"
-        case .externalEvent, .healthDay, .periodSummary, .dayContext: nil
+        case .externalEvent, .healthDay, .periodSummary, .dayContext, .mailMailbox, .mailWaiting, .mailDraft: nil
         }
     }
 
@@ -187,7 +188,8 @@ public final class EntityResolver {
         case .customModule: model = first(CustomModule.self, ref.id)
         case .customEntry: model = first(CustomEntry.self, ref.id)
         case .freeTimeEntry: model = first(FreeTimeEntry.self, ref.id)
-        case .externalEvent, .healthDay, .periodSummary, .appLayout, .dayContext, .planningProfile, .freeTimeProfile:
+        case .externalEvent, .healthDay, .periodSummary, .appLayout, .dayContext, .planningProfile, .freeTimeProfile,
+             .mailMailbox, .mailWaiting, .mailDraft:
             throw ToolWriteError("This item cannot be deleted from Life OS.")
         }
         guard let model else { throw ToolWriteError("The item no longer exists.") }
@@ -210,7 +212,8 @@ public final class EntityResolver {
         case .focusSession: .focus
         case .customModule, .customEntry: .custom
         case .freeTimeEntry: .freeTime
-        case .healthDay, .periodSummary, .appLayout, .dayContext, .planningProfile, .freeTimeProfile: .profile
+        case .healthDay, .periodSummary, .appLayout, .dayContext, .planningProfile, .freeTimeProfile,
+             .mailMailbox, .mailWaiting, .mailDraft: .profile
         }
         try changes.commit(domain)
     }

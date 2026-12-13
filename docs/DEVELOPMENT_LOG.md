@@ -1303,3 +1303,114 @@ says for example "touch and hold your screen" and then shows what that does.
   * If xcodebuild still reports no matching device, which means no test ran,
     the step boots the Simulator again and runs the tests once more.
   * A test that fails is never run again.
+
+### Mail: important mail only, write and answer in Life OS, drafts from Claude (user report)
+
+The user asked for four things:
+* Mail on Home should be the important mail only, without spam.
+* They want to answer mail, or write new mail, in the app and send it with
+  one button, or open it in their mail app.
+* Claude should be able to write mail: the drafts appear in the app, ready
+  to send, or ready to finish as a draft in the mail app.
+* Several mailboxes, with a default one to send from.
+
+**Important mail only:**
+* A message is now also left out when:
+  * a spam filter marked it in its headers (SpamAssassin, Rspamd, GMX and
+    WEB.DE, Microsoft 365 and Outlook.com);
+  * it is mass mail: Microsoft's bulk rating, certified bulk senders,
+    campaign headers, or newsletter software in `X-Mailer`.
+* In Gmail the search also skips the Promotions and Social categories
+  (`X-GM-RAW`).
+* The header fetch adds Reply-To, In-Reply-To and References, so a reply
+  goes to the right address and stays in its conversation.
+
+**Sending (SMTP):**
+* New `SMTPClient` and `OutgoingMail` in StandardCore:
+  * TLS on 465, STARTTLS on other ports, never unencrypted.
+  * Sign-in with PLAIN or LOGIN and the mailbox's password, or XOAUTH2.
+  * `OutgoingMail` builds the message: encoded headers, quoted-printable
+    text, In-Reply-To and References.
+* Each provider preset now has its outgoing server. For other servers the
+  app guesses one from the incoming server, and Settings → Mail lets the
+  user change it.
+* After sending:
+  * the mail Life OS answered gets the Answered flag, so it leaves Home;
+  * a copy goes to Sent, except where the provider files one itself
+    (Gmail, Outlook, Yahoo, AOL).
+* "Save to Drafts" writes the message into the mailbox's Drafts folder
+  over IMAP. That folder is found by its RFC 6154 mark, else by its usual
+  name in several languages.
+* Before this, Life OS changed nothing on the mail server. Now it writes
+  only when the user taps Send or Save to Drafts, or marks a mail they
+  replied to.
+
+**Writing in the app:**
+* A tap on a waiting message opens a reply: to the Reply-To or sender
+  address, with "Re:", from the mailbox the mail came to.
+* "New message" is on the Home card.
+* Settings → Mail → Writing:
+  * "Send from": the default mailbox;
+  * "Mail app": Automatic, Mail, Gmail or Outlook.
+* The compose screen has three ways out:
+  * Send.
+  * Save to Drafts and open the mail app. The draft waits there as a draft.
+  * Continue in the mail app: a new message with everything filled in.
+* A draft that is closed without sending can be kept. It stays on Home and
+  under Settings → Mail → Drafts until it is sent or deleted.
+
+**Claude drafts mail (new AI module "Mail", off by default):**
+* Mail is a sensitive module like Journal. Turning it on asks for
+  confirmation and says what Claude sees: the mailboxes, and the sender,
+  subject and time of mail that waits. Claude never sees what a mail says.
+* Old saved settings have no Mail entry, so Mail reads as off.
+* New mirror kinds:
+  * `mail_mailbox`: mailboxes that are on, and which one is the default;
+  * `mail_waiting`: mail that waits, without its text;
+  * `mail_draft`: Claude's drafts only. The user's own drafts are never
+    uploaded.
+* New tools:
+  * `get_waiting_mail`: mailboxes, waiting mail newest first, which mail
+    already has a draft, and Claude's drafts.
+  * `draft_email`: a reply (`replyTo`) or a new mail.
+* Claude cannot send. A draft from Claude:
+  * appears on Home under "Drafts to check", marked Claude;
+  * opens with "Drafted by Claude. Read it before you send it."
+  * The user sends it, or continues in their mail app.
+* A new draft for the same mail replaces Claude's earlier draft only while
+  the user has not edited it. The user's own drafts are never replaced.
+* The server and the app check the same rules:
+  * recipients are real addresses (with or without a name);
+  * the subject is one line;
+  * `from` must be a mailbox that is shared;
+  * `replyTo` must be mail that waits.
+* The read answer is the same on both sides; the parity fixture covers
+  it.
+
+**Fixes found on the way:**
+* The server gave new entities lower-case UUIDs, but the app uploads
+  upper-case ones. Until the next full sync, the optimistic mirror record
+  stood next to the app's real record. The server now uses upper case.
+* `scripts/gen_catalog.py` lacked the `weather` Home section that the
+  committed catalog already had. Regenerating would have dropped it.
+
+**Wording:** Home, the first-run guide, the day planner settings and the
+App Guide (version 9) no longer say that mail is never shared with Claude.
+They now say that Claude sees mail only with Mail allowed.
+
+**Checks:**
+* Backend: typecheck clean, 109 tests in 13 files.
+* StandardCore: 355 tests in 73 suites. New tests:
+  * the spam and bulk rules and Gmail's search;
+  * the message builder, SMTP replies and sign-in;
+  * Drafts and Sent folders;
+  * recipients, Claude's draft rules and the mail records;
+  * Mail off by default.
+* `check-ios.sh` is clean.
+* New XCTests, run in CI:
+  * a reply is sent, filed in Sent and leaves the list;
+  * a failed send keeps everything;
+  * drafts go to the mailbox, and the sending mailbox can change;
+  * Claude's drafts replace only Claude's untouched drafts.
+* Not verified yet: the Xcode build, and sending from a real mailbox on a
+  device.

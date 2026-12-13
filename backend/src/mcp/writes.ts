@@ -39,6 +39,7 @@ export const WRITE_TARGETS: Record<string, WriteTarget> = {
   update_custom_module: { kind: 'custom_module', mode: 'update' },
   add_custom_entry: { kind: 'custom_entry', mode: 'create' },
   update_custom_entry: { kind: 'custom_entry', mode: 'update' },
+  draft_email: { kind: 'mail_draft', mode: 'create' },
 };
 
 /** Mirror kinds an entityType of `request_deletion` may refer to. */

@@ -32,7 +32,7 @@ public struct OAuthConfiguration: Equatable, Sendable {
             return OAuthConfiguration(provider: .microsoft, clientID: clientID,
                                       authorizeURL: URL(string: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize")!,
                                       tokenURL: URL(string: "https://login.microsoftonline.com/common/oauth2/v2.0/token")!,
-                                      scopes: ["https://outlook.office.com/IMAP.AccessAsUser.All", "offline_access"],
+                                      scopes: ["https://outlook.office.com/IMAP.AccessAsUser.All", "https://outlook.office.com/SMTP.Send", "offline_access"],
                                       redirectURI: "msauth.\(bundleID)://auth")
         }
     }

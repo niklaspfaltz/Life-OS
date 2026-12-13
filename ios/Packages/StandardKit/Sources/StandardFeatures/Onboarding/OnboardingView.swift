@@ -284,7 +284,7 @@ struct AppGuideView: View {
                 }
                 if app.mail.isAvailable {
                     ConnectionRow(symbol: "envelope", title: "Mail",
-                                  detail: "See who waits for your reply, and get time to answer in your day plan. Read only, and never shared with Claude.",
+                                  detail: "See who waits for your reply, answer in Life OS, and get time for it in your day plan. Claude sees mail only if you allow it.",
                                   state: app.mail.hasAccounts ? .done("Connected") : .available) {
                         connectingMail = true
                     }
