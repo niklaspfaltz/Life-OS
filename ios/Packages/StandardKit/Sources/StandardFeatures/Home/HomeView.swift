@@ -29,6 +29,9 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: density.sectionSpacing) {
                 header(now: now, calendar: calendar)
+                    // One element: the "Edit Home" action on the date line alone made a 14 pt
+                    // tap target (accessibility audit, hit area).
+                    .accessibilityElement(children: .combine)
                     .contentShape(Rectangle())
                     .onLongPressGesture { beginEditing() }
                     .accessibilityAction(named: "Edit Home") { beginEditing() }

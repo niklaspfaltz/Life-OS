@@ -74,6 +74,18 @@ struct HomeCardChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // The card is one group, so its menu and actions belong to the card and not to every
+            // text in it (each would become a tap target too small to hit). While arranging it is
+            // one element that VoiceOver can move; what is inside cannot be used then anyway.
+            // Outside arranging, Home's "Edit Home" button starts it.
+            .accessibilityElement(children: editing ? .ignore : .contain)
+            .accessibilityLabel(section.title)
+            .accessibilityActions {
+                if editing {
+                    Button("Move up") { onShift(-1) }
+                    Button("Move down") { onShift(1) }
+                }
+            }
             // While arranging, a tap does not open or tick anything inside the card.
             .overlay { if editing { Color.clear.contentShape(Rectangle()) } }
             .overlay(alignment: .topLeading) {
@@ -111,14 +123,6 @@ struct HomeCardChrome: ViewModifier {
             .onDrag {
                 onDragStart()
                 return NSItemProvider(object: section.rawValue as NSString)
-            }
-            .accessibilityActions {
-                if editing {
-                    Button("Move up") { onShift(-1) }
-                    Button("Move down") { onShift(1) }
-                } else {
-                    Button("Edit Home", action: onEdit)
-                }
             }
     }
 }

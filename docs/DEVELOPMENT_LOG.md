@@ -868,6 +868,30 @@
   Swift could not decide between it and `Void` for `updateFreeTime`'s
   result. 21fab36 discards the result (`_ = try $0.rate(…)`).
 
+### Eighth CI run (21fab36)
+* StandardCore, static checks, the Xcode build and the device IPA passed
+  (artifact `LifeOS-ipa`). The UI smoke tests passed, Free time included.
+* Backend: two tests timed out at vitest's 5 s default. The first test of
+  each file starts the server and its database, which took 4–5 s on the CI
+  machine. 95d3952 gives tests and hooks 30 s.
+* Unit test `JournalReflectionStoreTests`: it still expected the free-time
+  line without times. The reflection writes "Board games (30 min)" and logs
+  the time under Free time; the test now expects both.
+* Accessibility audit, default size: five tap targets on Home were too
+  small: the date line and texts inside the cards (section titles,
+  "Weekend · 9 h 45 min free"). The "Edit Home" action of the header and
+  the actions of each card were attached to every text in them, which made
+  each text a tap target. Now the header is one element with the action,
+  and each card is one group that holds its menu; while Home is arranged,
+  each card is one element with "Move up" and "Move down". Outside
+  arranging, Home's "Edit Home" button starts it.
+* Largest text size: "Text clipped" on More, with no element and no frame,
+  reported again by the second audit. The screenshot matches the passing run
+  of 7047d0c (the same rows are visible; Free time is below the fold). No
+  cause found in the app's code. When a finding has no element, the audit
+  now prints the screen's element tree, so the next run can place it.
+* The screenshot tour was cancelled by the next push (17feb73).
+
 ### Free time: what you did with it, and how much was unproductive
 * The evening reflection asks what you did in your free time and for how
   long: the planner's ideas (the ones you plan most first) or your own

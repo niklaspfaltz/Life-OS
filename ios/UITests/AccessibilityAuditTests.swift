@@ -150,6 +150,14 @@ final class AccessibilityAuditTests: XCTestCase {
         findings.failures += failures
         findings.underSystemBars += first.underBars
         if !failures.isEmpty { printScreenshot(app, "audit \(screen)") }
+        // A finding the audit gives no element for has no frame to place it by (21fab36: "Text
+        // clipped" on More at the largest size, on a screen identical to the run before). The
+        // element tree shows what the screen held, including rows loaded below the fold.
+        if failures.contains(where: { !$0.contains(" at (") }) {
+            for line in app.debugDescription.split(separator: "\n").prefix(400) {
+                print("DIAGNOSTIC [audit \(screen)] \(line)")
+            }
+        }
         if !bars.isEmpty {
             findings.notes.append("[\(screen)] system zones: " + bars.map(Self.describe).joined(separator: ", "))
         }
