@@ -870,7 +870,9 @@
 
 ### Eighth CI run (21fab36)
 * StandardCore, static checks, the Xcode build and the device IPA passed
-  (artifact `LifeOS-ipa`). The UI smoke tests passed, Free time included.
+  (artifact `LifeOS-ipa`). The UI smoke tests passed. They did not open Free
+  time yet; now the smoke test, both accessibility audits and the screenshot
+  tour open it like the other modules.
 * Backend: two tests timed out at vitest's 5 s default. The first test of
   each file starts the server and its database, which took 4–5 s on the CI
   machine. 95d3952 gives tests and hooks 30 s.
