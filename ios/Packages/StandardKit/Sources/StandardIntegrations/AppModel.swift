@@ -130,6 +130,7 @@ public final class AppModel {
             self?.weather.settingsDidChange()
             self?.rescheduleReminders()
         }
+        weather.onReport = { [weak self] in self?.refreshDayOutlook() }
         preferences.onTimedRemindersChange = { [weak self] in self?.rescheduleReminders() }
     }
 
@@ -266,7 +267,12 @@ public final class AppModel {
     /// not read again here; that happens with the widget snapshot).
     public func refreshDayOutlook(now: Date = Date()) {
         dayOutlook = store.exporter.dayOutlook(from: now, days: 2, appleEvents: todayAppleEvents, profile: preferences.planning,
-                                               suggestionDays: 2, now: now)
+                                               suggestionDays: 2, weather: ideaWeather, now: now)
+    }
+
+    /// The forecast as the day planner uses it (nil without weather).
+    private var ideaWeather: IdeaWeather? {
+        weather.report.map { IdeaWeather(report: $0, calendar: store.planner.calendar) }
     }
 
     /// Opens the day planner the first time the app becomes active in the morning (from 4:00
@@ -322,6 +328,13 @@ public final class AppModel {
     /// Adds a suggestion to the day's plan; ideas planned often come up more often.
     public func plan(_ suggestion: DaySuggestion) throws {
         try store.planner.addBlock(DayOutlookBuilder.block(for: suggestion), on: suggestion.interval.start)
+        if suggestion.kind == .activity { preferences.updatePlanning { $0.notePlanned(suggestion.refID) } }
+        refreshDayOutlook()
+    }
+
+    /// The suggestion went into the calendar (the user saved it in the event editor): ideas count
+    /// as planned, and the day is read again so it is not suggested twice.
+    public func addedToCalendar(_ suggestion: DaySuggestion) {
         if suggestion.kind == .activity { preferences.updatePlanning { $0.notePlanned(suggestion.refID) } }
         refreshDayOutlook()
     }

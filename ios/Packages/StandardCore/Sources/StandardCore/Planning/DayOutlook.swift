@@ -26,15 +26,19 @@ public struct DayOutlookInput: Sendable {
     public var habits: [HabitSnapshot]
     public var goals: [GoalSnapshot]
     public var profile: PlanningProfile
+    /// The forecast, when there is one: outdoor ideas stay out of the rain.
+    public var weather: IdeaWeather?
 
     public init(events: [AgendaEvent] = [], plannedBlocks: [PlannedBlock] = [], tasks: [TaskSnapshot] = [],
-                habits: [HabitSnapshot] = [], goals: [GoalSnapshot] = [], profile: PlanningProfile = PlanningProfile()) {
+                habits: [HabitSnapshot] = [], goals: [GoalSnapshot] = [], profile: PlanningProfile = PlanningProfile(),
+                weather: IdeaWeather? = nil) {
         self.events = events
         self.plannedBlocks = plannedBlocks
         self.tasks = tasks
         self.habits = habits
         self.goals = goals
         self.profile = profile
+        self.weather = weather
     }
 }
 
@@ -57,12 +61,16 @@ public enum DayOutlookBuilder {
                 busy.append(block.interval)
                 plannedTitles.insert(EventClassifier.fold(block.title))
             }
+            // What is in the calendar that day is planned too ("Add to calendar" on a suggestion).
+            for event in input.events where event.start < interval.end && event.end > interval.start {
+                plannedTitles.insert(EventClassifier.fold(event.title))
+            }
             let availability = AvailabilityCalculator.day(day, events: input.events, extraBusy: busy, rules: input.profile.rules,
                                                           activeHours: input.profile.activeHours, now: now, calendar: calendar)
             let suggestions: [DaySuggestion]? = offset < suggestionDays
                 ? DaySuggestionEngine.suggest(for: availability, tasks: input.tasks, habits: input.habits, goals: input.goals,
                                               plannedTaskIDs: plannedTaskIDs, plannedTitles: plannedTitles, profile: input.profile,
-                                              calendar: calendar)
+                                              weather: input.weather, calendar: calendar)
                 : nil
             result.append(DayOutlook(availability: availability, suggestions: suggestions))
         }

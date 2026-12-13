@@ -67,6 +67,8 @@ public extension BridgePayloadBuilder {
         p["morningPlanner"] = .bool(profile.morningPlanner)
         p["morningPlannerUntil"] = .string(ActiveHours.clock(profile.morningPlannerUntil))
         p["suggestTasks"] = .bool(profile.suggestTasks)
+        // What the user wants their days to be about: ideas of these kinds come first.
+        p["focuses"] = strings(profile.focuses.map(\.rawValue))
         p["rules"] = .array(profile.rules.sorted { $0.createdAt != $1.createdAt ? $0.createdAt < $1.createdAt : $0.value < $1.value }.map { rule in
             ["id": .string(rule.id.uuidString), "match": .string(rule.match.rawValue), "value": .string(rule.value),
              "category": .string(rule.category.rawValue), "origin": .string(rule.origin.rawValue)]
@@ -96,6 +98,7 @@ public extension BridgePayloadBuilder {
             "categories": strings(TimeCategory.allCases.map(\.rawValue)),
             "ideaCategories": strings(ActivityIdea.Category.allCases.map(\.rawValue)),
             "timesOfDay": strings(ActivityIdea.TimeOfDay.allCases.map(\.rawValue)),
+            "focuses": strings(LifeFocus.allCases.map(\.rawValue)),
         ]
         return BridgeRecord(module: .planner, kind: .planningProfile, id: Self.planningProfileID, updatedAt: updatedAt, payload: p.value)
     }

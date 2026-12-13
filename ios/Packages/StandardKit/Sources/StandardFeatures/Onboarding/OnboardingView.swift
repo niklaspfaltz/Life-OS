@@ -31,13 +31,16 @@ struct AppGuideView: View {
 
     private enum Page: Hashable {
         case welcome
+        /// What the user's days should be about (sport, productivity, calm …).
+        case focus
         case chapter(AppGuide.Chapter)
         case privacy
     }
 
     private var pages: [Page] {
         let chapters = AppGuide.chapters.map(Page.chapter)
-        return mode == .firstRun ? [.welcome] + chapters + [.privacy] : chapters
+        // The focus comes first in the tour too, so people who started before it existed see it.
+        return mode == .firstRun ? [.welcome, .focus] + chapters + [.privacy] : [.focus] + chapters
     }
 
     var body: some View {
@@ -94,8 +97,31 @@ struct AppGuideView: View {
     private func page(_ page: Page) -> some View {
         switch page {
         case .welcome: welcome
+        case .focus: focusPage
         case .chapter(let chapter): chapterPage(chapter)
         case .privacy: privacy
+        }
+    }
+
+    private var focusPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: StandardSpacing.l) {
+                VStack(alignment: .leading, spacing: StandardSpacing.xs) {
+                    Image(systemName: "scope")
+                        .font(.system(size: 30, weight: .light))
+                        .foregroundStyle(StandardColor.accent)
+                        .accessibilityHidden(true)
+                    Text("What matters to you?").font(StandardFont.title).foregroundStyle(StandardColor.textPrimary)
+                    Text("Pick up to three. Ideas for your free time come from them first, and Home starts with the cards that fit.")
+                        .font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
+                }
+                LifeFocusGrid()
+                Text("Later: Settings → Planner → Day planner")
+                    .font(StandardFont.footnote)
+                    .foregroundStyle(StandardColor.textTertiary)
+            }
+            .padding(StandardSpacing.screenMargin)
+            .padding(.top, StandardSpacing.xl)
         }
     }
 

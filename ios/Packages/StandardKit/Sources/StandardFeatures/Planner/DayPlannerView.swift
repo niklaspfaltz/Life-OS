@@ -13,6 +13,8 @@ struct DayPlannerView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showsTomorrow = false
     @State private var writingMorningPage = false
+    /// A new calendar entry for the day shown (Life OS or Apple Calendar).
+    @State private var newEntry: EventEditorTarget?
     @State private var error: String?
 
     var body: some View {
@@ -53,12 +55,24 @@ struct DayPlannerView: View {
                     NavigationLink { DayPlannerSettingsView() } label: { Image(systemName: "slider.horizontal.3") }
                         .accessibilityLabel("Day planner settings")
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        newEntry = .new(showsTomorrow ? DayMath.addDays(1, to: calendar.startOfDay(for: now), calendar: calendar)
+                                                      : calendar.startOfDay(for: now))
+                    } label: {
+                        Image(systemName: "calendar.badge.plus")
+                    }
+                    .accessibilityLabel("New calendar entry")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
             .errorAlert($error)
             .sheet(isPresented: $writingMorningPage) { JournalEditor(entry: nil, day: now, moment: .morning) }
+            .sheet(item: $newEntry) { target in
+                EventEditor(target: target) { app.refreshDayOutlook() }
+            }
         }
         .onAppear { app.refreshDayOutlook() }
     }

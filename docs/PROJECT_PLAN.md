@@ -80,6 +80,10 @@ widgets or Live Activity at runtime.
 | Pull to refresh (Home, planner): calendar accounts sync, subscriptions download again, Home's entries are read again before the spinner ends; weather and mail come along on Home | ✅ compiles (0f50af2) · 🟡 on device |
 | Standby always landscape on iPhone, also with Portrait Orientation Lock (Settings → Standby → Display, on by default) | ✅ setting (tested) · ✅ compiles (0f50af2) · 🟡 on device |
 | Weather where you are: asked in the first-run guide or on Home, a new fix at most every 15 minutes, rounded to about 1 km on the device, town name from Apple; or a city by name. Home weather card (small and wide: now, the next hours, rain on the way). New standby weather page (big temperature, hours, days on one scale) | ✅ location rules, forecast helpers, card in the layout and Claude's layout tool (tested) · 🟡 compile (next CI run) · 🟡 on device |
+| Your focus (up to three of eight: Fitness, Productivity, Calm, Learning, Friends and family, Creativity, Outdoors, Home and order): asked after the welcome page, also in Settings → Day planner; ideas of the focus first; Home puts its cards first while Home is still unchanged; Claude sees it | ✅ scoring, order, Home layout, storage, Claude's payload (tested) · 🟡 compile (next CI run) · 🟡 on device |
+| 76 built-in ideas; nothing already in the calendar is suggested again; outdoor ideas stay out of rainy hours and come first on mild days | ✅ (tested) · 🟡 compile (next CI run) · 🟡 on device |
+| Into the calendar from the day planner: Calendar button on every suggestion, + for a new entry, move a time block into the calendar; warns about an entry with the same title at about that time ("Add anyway"); remembers the last calendar | ✅ duplicate rule (tested) · 🟡 compile (next CI run) · 🟡 on device |
+| Journal: 40 evening and 24 morning questions, "Another question", 12 templates | ✅ rotation and templates (tested) · 🟡 compile (next CI run) · 🟡 on device |
 
 ## Phase 4 — Apple integrations
 | Item | Status |

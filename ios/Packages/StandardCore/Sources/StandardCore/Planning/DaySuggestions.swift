@@ -32,7 +32,8 @@ public enum DaySuggestionEngine {
 
     public static func suggest(for availability: DayAvailability, tasks: [TaskSnapshot] = [], habits: [HabitSnapshot] = [],
                                goals: [GoalSnapshot] = [], plannedTaskIDs: Set<UUID> = [], plannedTitles: Set<String> = [],
-                               profile: PlanningProfile, calendar: Calendar, limit: Int = maxSuggestions) -> [DaySuggestion] {
+                               profile: PlanningProfile, weather: IdeaWeather? = nil, calendar: Calendar,
+                               limit: Int = maxSuggestions) -> [DaySuggestion] {
         let day = availability.day
         let dayKey = DayMath.dayKey(day, calendar: calendar)
         var slots = availability.free
@@ -109,7 +110,8 @@ public enum DaySuggestionEngine {
         for idea in profile.allIdeas where !profile.notInterested.contains(idea.id) && !skipped(.activity, idea.id) && !planned(idea.title) {
             guard !idea.freeDaysOnly || availability.isFreeDay else { continue }
             if let weekdays = idea.weekdays, !weekdays.contains(weekday) { continue }
-            ideas.append((idea, ideaScore(idea, dayKey: dayKey, freeDay: availability.isFreeDay, profile: profile)))
+            let mild = weather?.isMild(dayKey: dayKey) ?? false
+            ideas.append((idea, ideaScore(idea, dayKey: dayKey, freeDay: availability.isFreeDay, profile: profile, mildDay: mild)))
         }
         ideas.sort { a, b in a.score != b.score ? a.score > b.score : a.idea.id < b.idea.id }
         let maxIdeas = availability.isFreeDay ? 4 : 3
@@ -117,10 +119,16 @@ public enum DaySuggestionEngine {
         for (idea, _) in ideas where categories.count < maxIdeas && !categories.contains(idea.category) {
             let before = slots
             guard let interval = place(minutes: idea.minutes, times: idea.times, notBefore: nil, in: &slots, calendar: calendar) else { continue }
+            // Not outside into the rain: the time goes back to the other ideas.
+            if idea.isOutdoor, weather?.isWet(interval) == true {
+                slots = before
+                continue
+            }
             let slot = before.first { $0.start <= interval.start && interval.end <= $0.end }
             result.append(DaySuggestion(id: DaySuggestion.id(.activity, idea.id), kind: .activity, refID: idea.id, title: idea.title,
                                         symbol: idea.symbol, interval: interval,
-                                        reason: ideaReason(idea, availability: availability, profile: profile, slot: slot, calendar: calendar),
+                                        reason: ideaReason(idea, availability: availability, profile: profile, slot: slot, interval: interval,
+                                                           weather: weather, calendar: calendar),
                                         category: idea.category))
             categories.insert(idea.category)
         }
@@ -172,21 +180,31 @@ public enum DaySuggestionEngine {
         return TaskScore(value: value, reason: reasons.isEmpty ? "Open task" : reasons.joined(separator: " · "))
     }
 
-    static func ideaScore(_ idea: ActivityIdea, dayKey: String, freeDay: Bool, profile: PlanningProfile) -> Int {
+    static func ideaScore(_ idea: ActivityIdea, dayKey: String, freeDay: Bool, profile: PlanningProfile, mildDay: Bool = false) -> Int {
         var score = 10
         score += min((profile.planned[idea.id] ?? 0) * 5, 20)
         // The user's and Claude's own ideas were added on purpose: they win against the built-in ones.
         if idea.origin != .builtIn { score += 25 }
         if idea.freeDaysOnly && freeDay { score += 8 }
+        // What the user wants their days to be about (chosen at the start).
+        if profile.focusCategories.contains(idea.category) { score += 12 }
+        // A mild day draws people outside.
+        if mildDay && idea.isOutdoor { score += 8 }
         score += Int(fnv1a("\(dayKey)|\(idea.id)") % 21)
         return score
     }
 
     static func ideaReason(_ idea: ActivityIdea, availability: DayAvailability, profile: PlanningProfile, slot: DateInterval?,
-                           calendar: Calendar) -> String {
+                           interval: DateInterval? = nil, weather: IdeaWeather? = nil, calendar: Calendar) -> String {
         if idea.origin == .claude { return "Suggested by Claude" }
         if idea.origin == .user { return "One of your ideas" }
         if (profile.planned[idea.id] ?? 0) >= 2 { return "You often plan this" }
+        if let weather, let interval {
+            let dayKey = DayMath.dayKey(interval.start, calendar: calendar)
+            if idea.isOutdoor, weather.isMild(dayKey: dayKey), !weather.isWet(interval) { return "Dry and mild outside" }
+            if !idea.isOutdoor, weather.isWet(interval) { return "Rain outside: good time for this" }
+        }
+        if let focus = profile.focus(for: idea) { return "Fits your focus: \(focus.title)" }
         if idea.freeDaysOnly { return "\(availability.kind.title): time for something bigger" }
         if let slot { return "Free until \(ActiveHours.clock(DayMath.minutesSinceMidnight(slot.end, calendar: calendar)))" }
         return "Fits your free time"

@@ -4,8 +4,8 @@ import StandardData
 import StandardDesign
 import StandardIntegrations
 
-/// Settings → Planner → Day planner: the morning planner, active hours, what calendar entries
-/// mean, and which ideas STANDARD suggests.
+/// Settings → Planner → Day planner: the user's focus, the morning planner, active hours, what
+/// calendar entries mean, and which ideas STANDARD suggests.
 struct DayPlannerSettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var addingRule = false
@@ -14,6 +14,17 @@ struct DayPlannerSettingsView: View {
     var body: some View {
         let profile = app.preferences.planning
         Form {
+            Section {
+                LifeFocusGrid()
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            } header: {
+                Text("Your focus").sectionText()
+            } footer: {
+                Text("Up to three. Ideas of these kinds come first, with “Fits your focus” as the reason.")
+                    .sectionText()
+            }
+
             Section {
                 Toggle("Open in the morning", isOn: binding(\.morningPlanner))
                 if profile.morningPlanner {

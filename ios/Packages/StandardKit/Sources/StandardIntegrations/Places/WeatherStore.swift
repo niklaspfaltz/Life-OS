@@ -22,6 +22,8 @@ public protocol WeatherLocating: AnyObject {
 @Observable
 public final class WeatherStore {
     public private(set) var report: WeatherReport?
+    /// Called after a new forecast arrived (the day planner keeps outdoor ideas out of the rain).
+    public var onReport: (() -> Void)?
     public private(set) var isLoading = false
     public private(set) var isLocating = false
     public private(set) var lastError: String?
@@ -123,6 +125,7 @@ public final class WeatherStore {
             report = fresh
             reportPlaceID = place.id
             lastError = nil
+            onReport?()
             if let encoded = try? JSONEncoder().encode(Saved(placeID: place.id, report: fresh)) {
                 try? encoded.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             }

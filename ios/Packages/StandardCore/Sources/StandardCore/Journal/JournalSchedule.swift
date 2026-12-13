@@ -136,15 +136,28 @@ extension JournalPrompts {
         "What can you let go of today?",
         "Which task, done first, would make the rest easier?",
         "What are you grateful for this morning?",
+        "What is the one thing that would make today a win?",
+        "How did you sleep, and what does your body need today?",
+        "Which conversation would you like to have today?",
+        "What would you do today if you were not afraid?",
+        "Which small step moves your biggest goal forward?",
+        "Where will you find a quiet moment today?",
+        "What could make someone else's day better?",
+        "What did yesterday teach you for today?",
+        "Which habit will you keep today?",
+        "What can wait until tomorrow?",
+        "What would you like to learn today?",
+        "How do you want to feel tonight?",
+        "What is already good about today?",
+        "What deserves your full attention today?",
     ]
 
     /// Prompts for the evening reflection.
     public static let evening: [String] = all
 
-    public static func prompt(for day: Date, moment: JournalMoment, calendar: Calendar) -> String {
+    /// The day's prompt for `moment`; `offset` > 0 for another one ("Another question").
+    public static func prompt(for day: Date, moment: JournalMoment, offset: Int = 0, calendar: Calendar) -> String {
         let list = moment == .morning ? morning : evening
-        let reference = calendar.date(from: DateComponents(year: 2024, month: 1, day: 1)) ?? Date(timeIntervalSince1970: 0)
-        let ordinal = DayMath.daysBetween(reference, day, calendar: calendar)
-        return list[((ordinal % list.count) + list.count) % list.count]
+        return list[index(for: day, offset: offset, count: list.count, calendar: calendar)]
     }
 }

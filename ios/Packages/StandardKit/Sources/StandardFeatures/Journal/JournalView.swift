@@ -227,6 +227,8 @@ struct JournalEditor: View {
     @State private var newPhotos: [Data] = []
     @State private var loaded = false
     @State private var confirmDelete = false
+    /// "Another question": how many times the user asked for a different prompt.
+    @State private var promptOffset = 0
     @State private var error: String?
 
     var body: some View {
@@ -234,6 +236,7 @@ struct JournalEditor: View {
         let calendar = app.store.journal.calendar
         let theme = JournalTheme(app.preferences.journalStyle)
         let writingMoment = moment ?? JournalMoment.of(entry?.createdAt ?? Date(), calendar: calendar)
+        let question = JournalPrompts.prompt(for: date, moment: writingMoment, offset: promptOffset, calendar: calendar)
         NavigationStack {
             Form {
                 Section {
@@ -242,13 +245,48 @@ struct JournalEditor: View {
                     TextField("Title", text: $title, prompt: Text(entry == nil ? writingMoment.title : "Title").foregroundStyle(theme.secondaryInk))
                         .font(theme.titleFont)
                         .foregroundStyle(theme.ink)
+                    if entry == nil {
+                        // The question stays visible while writing; another one is a tap away.
+                        HStack(alignment: .firstTextBaseline, spacing: StandardSpacing.s) {
+                            Text(question)
+                                .font(theme.font(.callout).italic())
+                                .foregroundStyle(theme.secondaryInk)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityLabel("Question: \(question)")
+                            Button {
+                                promptOffset += 1
+                                Haptics.selection()
+                            } label: {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .foregroundStyle(theme.ink)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Another question")
+                        }
+                    }
                     TextField("Entry", text: $text,
-                              prompt: Text(JournalPrompts.prompt(for: date, moment: writingMoment, calendar: calendar)).foregroundStyle(theme.secondaryInk),
+                              prompt: Text(entry == nil ? "Start writing…" : question).foregroundStyle(theme.secondaryInk),
                               axis: .vertical)
                         .font(theme.font())
                         .lineSpacing(theme.lineSpacing)
                         .foregroundStyle(theme.ink)
                         .lineLimit(8...)
+                    Menu {
+                        ForEach(JournalTemplate.templates(for: writingMoment)) { template in
+                            Button(template.title, systemImage: template.symbol) {
+                                text = JournalTemplate.insert(template, into: text)
+                                Haptics.selection()
+                            }
+                        }
+                    } label: {
+                        Label("Template", systemImage: "list.bullet.rectangle")
+                            .font(theme.font(.callout))
+                            .foregroundStyle(theme.ink)
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityHint("Adds a structure to your entry, like three good things or a brain dump.")
                 }
                 .listRowBackground(JournalPaper(theme: theme))
                 .environment(\.colorScheme, theme.prefersDarkControls ? .dark : colorScheme)

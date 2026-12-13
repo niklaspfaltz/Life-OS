@@ -1112,3 +1112,68 @@ weather widget on Home, and a nicer look.
   the Linux mirror, syntax of 139 files, no duplicate type names, Dynamic
   Type.
 * Not verified yet: none of this has compiled in Xcode or run on a device.
+
+### Focus, more ideas, journal variety, calendar from the day planner (user report)
+
+The user asked for a choice of profile at the start (sport, productivity and
+so on), more and better suggestions, putting things into the calendar from
+the day planner, and more variety in the journal.
+
+* **Your focus:**
+  * New `LifeFocus` with eight choices: Fitness, Productivity, Calm,
+    Learning, Friends and family, Creativity, Outdoors, Home and order. Up to
+    three are kept, in the order they were picked.
+  * `PlanningProfile.focuses` is stored with the profile. Values the app
+    does not know are dropped when it is read, so a newer app never breaks
+    an older one.
+  * The first-run guide asks "What matters to you?" right after the welcome
+    page. The tour shows the same page, and Settings → Day planner has it at
+    the top.
+  * Ideas from a chosen focus score higher and say "Fits your focus".
+  * Home puts the focus's cards first (for example tasks, focus and agenda
+    for Productivity). It only does so while Home still has the layout of
+    the previous choice, so a Home the user arranged is never changed.
+  * Claude sees the focuses in the planning profile.
+* **More ideas:**
+  * 39 more built-in ideas, 76 in all: for example HIIT, pilates,
+    climbing, a team sport, sunrise, a lake, stargazing, a market, a
+    documentary, a course, a craft, a dinner together, a board game,
+    volunteering, baking, fixing something, planning tomorrow and tidying
+    the phone.
+  * Entries already in the calendar that day are not suggested again.
+* **Weather:**
+  * `IdeaWeather` reads the forecast. An hour counts as wet with a rain
+    code and a chance of 50% or more.
+  * Outdoor ideas are never put in wet hours. On a mild day (12–28 °C)
+    they score higher and say "Dry and mild outside". In the rain, indoor
+    ideas say "Rain outside: good time for this".
+  * A new forecast rebuilds the suggestions.
+* **Into the calendar:**
+  * Each suggestion has a Calendar button that opens a new calendar entry
+    with the title and time filled in. Nothing is written until Save.
+  * The day planner has a + for a new calendar entry.
+  * A time block can be moved into the calendar (Move to calendar). The
+    block is removed only once the entry is saved.
+  * Before saving, the editor warns when an entry with the same title is
+    already at about that time (within 15 minutes, or the same day for all
+    day entries) in Life OS or Apple Calendar. The button then says "Add
+    anyway".
+  * The editor remembers the last calendar it saved to.
+* **Journal:**
+  * Evening questions went from 14 to 40 and morning questions from 10 to
+    24.
+  * "Another question" shows the next one. The steps are chosen so that
+    every question comes up before any repeats.
+  * Twelve templates, the ones for the moment of day first: for example
+    intentions, top three, three good things, highs and lows, rose bud
+    thorn, wins and lessons, the week, brain dump, worry and a letter. A
+    template goes below what is already written.
+* The guide (version 7, so Home offers "What's new") describes the focus,
+  the weather, the Calendar button, and the questions and templates.
+* Tests: 324 StandardCore tests in 68 suites pass. New: duplicates, titles
+  already in the calendar, focus scoring and order, the Home layout per
+  focus, Claude's payload, wet and mild hours including °F, outdoor ideas
+  out of the rain, every question reachable, and templates.
+  `check-ios.sh`: type check of the Linux mirror, syntax of 140 files, no
+  duplicate type names, Dynamic Type.
+* Not verified yet: none of this has compiled in Xcode or run on a device.

@@ -6,7 +6,7 @@ import Foundation
 public enum AppGuide {
     /// Raised when the guide gains something worth showing to people who already saw it:
     /// Home then offers "What's new" once.
-    public static let version = 6
+    public static let version = 7
 
     public struct Feature: Hashable, Sendable {
         public let title: String
@@ -56,7 +56,7 @@ public enum AppGuide {
                 modules: [.planner, .tasks],
                 features: [
                     Feature(title: "Planner", detail: "Day, week and month with your calendars (iCloud, Google, Outlook, Exchange, CalDAV or any link) and time blocks."),
-                    Feature(title: "Day planner", detail: "Free and busy time, the kind of day (workday, weekend, holiday) and ideas for the gaps. Tap an entry to say what it means."),
+                    Feature(title: "Day planner", detail: "Free and busy time, the kind of day (workday, weekend, holiday) and ideas for the gaps that fit your focus and the weather. Plan one, or put it straight into your calendar. Tap an entry to say what it means."),
                     Feature(title: "Tasks", detail: "Lists, due dates, priorities, subtasks, repeats and smart views."),
                     Feature(title: "Faith (optional)", detail: "Choose a faith, none, or prefer not to say. Prayer times, reminders and a moment in the morning plan. Kept on this device only. Settings → Faith."),
                     Feature(title: "Waiting for your reply", detail: "Connect iCloud, Gmail, Yahoo, GMX, WEB.DE, T-Online, Bluewin, Sunrise and other mailboxes in Settings → Mail; Home lists mail from people you have not answered yet. Read only, and never shared with Claude."),
@@ -68,6 +68,7 @@ public enum AppGuide {
                 modules: [.journal],
                 features: [
                     Feature(title: "Your rhythm", detail: "Write whenever, in the morning, in the evening or both, with reminders if you like."),
+                    Feature(title: "Questions and templates", detail: "A new question every day and another one with a tap, plus templates like three good things, highs and lows or a brain dump."),
                     Feature(title: "Evening reflection", detail: "Walk through your plan, your habits and what you did with your free time, then note the highlight."),
                     Feature(title: "Photo of the day", detail: "Take or pick one picture a day. The photo album shows one per day, and in December your year plays back in photos."),
                     Feature(title: "Designs", detail: "Seven paper styles, from classic to a ruled notebook or a typewriter page."),

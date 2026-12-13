@@ -119,12 +119,50 @@ public enum JournalPrompts {
         "Where did you spend your attention today?",
         "What small win can you celebrate?",
         "What do you need more of right now?",
+        "What surprised you today?",
+        "When did you feel most like yourself today?",
+        "What did you say yes to that you would rather have declined?",
+        "What was harder than it looked, and how did you get through it?",
+        "What made you laugh today?",
+        "Which conversation is still on your mind?",
+        "What did your body tell you today?",
+        "What did you notice today that you usually overlook?",
+        "What are you looking forward to tomorrow?",
+        "What did you do today that your future self will thank you for?",
+        "What would you tell a friend who had your day?",
+        "Where did time fly today, and where did it drag?",
+        "What did you finish today, big or small?",
+        "What do you want to remember about this week?",
+        "What did you put off, and does it still matter?",
+        "Which habit helped you today?",
+        "What took courage today?",
+        "What could you let go of before you sleep?",
+        "What did someone do for you today?",
+        "What did you do for someone else today?",
+        "Which part of today felt calm?",
+        "If today had a title, what would it be?",
+        "What did you learn about yourself this week?",
+        "Which question are you taking into tomorrow?",
+        "What was the best thing you ate, saw or heard today?",
+        "What are you curious about right now?",
     ]
 
     public static func prompt(for day: Date, calendar: Calendar) -> String {
+        all[index(for: day, offset: 0, count: all.count, calendar: calendar)]
+    }
+
+    /// The day's place in a list of `count` prompts. Each day moves one on; `offset` ("Another
+    /// question") jumps further, by a step that reaches every prompt before one comes back, so
+    /// asking again does not just show tomorrow's.
+    static func index(for day: Date, offset: Int, count: Int, calendar: Calendar) -> Int {
+        guard count > 0 else { return 0 }
         let reference = calendar.date(from: DateComponents(year: 2024, month: 1, day: 1)) ?? Date(timeIntervalSince1970: 0)
         let ordinal = DayMath.daysBetween(reference, day, calendar: calendar)
-        let count = all.count
-        return all[((ordinal % count) + count) % count]
+        var step = max(2, count / 3)
+        while gcd(step, count) != 1 { step += 1 }
+        let raw = (ordinal % count) + (offset % count) * step % count
+        return ((raw % count) + count) % count
     }
+
+    private static func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? abs(a) : gcd(b, a % b) }
 }

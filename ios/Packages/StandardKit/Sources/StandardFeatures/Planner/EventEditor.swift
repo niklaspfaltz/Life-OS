@@ -7,11 +7,15 @@ import StandardIntegrations
 enum EventEditorTarget: Identifiable {
     case new(Date)
     case existing(AgendaEvent)
+    /// A new event with its title and time filled in: a suggestion or a time block that goes
+    /// into the calendar. Nothing is saved until the user taps Save.
+    case prefilled(title: String, start: Date, end: Date)
 
     var id: String {
         switch self {
         case .new(let day): "new-\(day.timeIntervalSince1970)"
         case .existing(let event): event.id
+        case .prefilled(let title, let start, _): "prefilled-\(title)-\(start.timeIntervalSince1970)"
         }
     }
 }
@@ -22,7 +26,11 @@ struct EventEditor: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     let target: EventEditorTarget
+    /// Called after a new event was saved (the day planner notes the suggestion as planned).
+    var onCreated: (() -> Void)?
 
+    /// Where the last new event went, so the next one goes there too (this device only).
+    @AppStorage("eventEditor.destination") private var lastDestination = EventDraft.Destination.standard.rawValue
     @State private var title = ""
     @State private var start = Date()
     @State private var end = Date().addingTimeInterval(3600)
@@ -50,6 +58,18 @@ struct EventEditor: View {
     }
 
     private var isApple: Bool { existing?.source == .apple || (existing == nil && destination == .apple) }
+
+    private var canWriteApple: Bool { app.calendarProvider.access.canRead || app.calendarProvider.access == .writeOnly }
+
+    /// An entry of the day with the same title at about the same time: saving would copy it.
+    private var duplicate: AgendaEvent? {
+        guard existing == nil, !title.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let calendar = app.store.planner.calendar
+        let day = DayMath.dayInterval(containing: start, calendar: calendar)
+        var events = app.store.planner.occurrences(in: day)
+        if app.calendarProvider.providesEvents { events += app.calendarProvider.events(in: day) }
+        return CalendarDuplicates.match(title: title, start: start, isAllDay: isAllDay, in: events, calendar: calendar)
+    }
     private var isReadOnly: Bool { existing.map { !$0.isEditable } ?? false }
 
     var body: some View {
@@ -85,10 +105,19 @@ struct EventEditor: View {
                             Text("Life OS").tag(EventDraft.Destination.standard)
                             Text("Apple Calendar").tag(EventDraft.Destination.apple)
                         }
-                        .disabled(!(app.calendarProvider.access.canRead || app.calendarProvider.access == .writeOnly))
+                        .disabled(!canWriteApple)
                     } footer: {
                         Text(destination == .apple ? "Saved to your default Apple calendar (Settings → Calendar)." : "Kept in Life OS and synced with iCloud.")
                             .sectionText()
+                    }
+                    if let duplicate {
+                        Section {
+                            let place = duplicate.calendarName ?? "your calendar"
+                            let when = duplicate.isAllDay ? "that day" : "at " + duplicate.start.formatted(date: .omitted, time: .shortened)
+                            Label("“\(duplicate.title)” is already in \(place) \(when).", systemImage: "exclamationmark.circle")
+                                .font(StandardFont.callout)
+                                .foregroundStyle(StandardColor.textSecondary)
+                        }
                     }
                 }
                 if !isApple {
@@ -129,7 +158,9 @@ struct EventEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 if !isReadOnly {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Save", action: save).disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                        // A copy of what is already there is only saved on purpose.
+                        Button(duplicate == nil ? "Save" : "Add anyway", action: save)
+                            .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
             }
@@ -157,6 +188,12 @@ struct EventEditor: View {
                 : DayMath.date(on: day, minutesSinceMidnight: 9 * 60, calendar: calendar)
             start = base
             end = base.addingTimeInterval(3600)
+            restoreDestination()
+        case .prefilled(let name, let from, let to):
+            title = name
+            start = from
+            end = max(to, from.addingTimeInterval(300))
+            restoreDestination()
         case .existing(let event):
             title = event.title
             start = event.start
@@ -174,6 +211,10 @@ struct EventEditor: View {
                 colorHex = model.colorHex
             }
         }
+    }
+
+    private func restoreDestination() {
+        if lastDestination == EventDraft.Destination.apple.rawValue, canWriteApple { destination = .apple }
     }
 
     private func save() {
@@ -212,6 +253,8 @@ struct EventEditor: View {
                     } else {
                         _ = try app.store.planner.createEvent(draft, recurrence: recurrence, colorHex: colorHex, reminderMinutes: reminder)
                     }
+                    lastDestination = destination.rawValue
+                    onCreated?()
                 }
             } catch {
                 ok = false
@@ -235,6 +278,8 @@ struct TimeBlockEditor: View {
     @State private var kind: TimeBlockKind = .task
     @State private var locked = false
     @State private var loaded = false
+    @State private var movingToCalendar = false
+    @State private var movedToCalendar = false
     @State private var error: String?
 
     var body: some View {
@@ -259,12 +304,23 @@ struct TimeBlockEditor: View {
                                 dismiss()
                             }
                         }
+                        // The block becomes a calendar entry (Life OS or Apple Calendar); it
+                        // leaves the plan only once the entry is saved.
+                        Button {
+                            movingToCalendar = true
+                        } label: {
+                            Label("Move to calendar", systemImage: "calendar.badge.plus")
+                        }
                         Button("Remove block", role: .destructive) {
                             perform($error) { try app.store.planner.deleteBlock(block) }
                             dismiss()
                         }
                     }
                 }
+            }
+            .sheet(isPresented: $movingToCalendar, onDismiss: finishMove) {
+                let times = plannedTimes()
+                EventEditor(target: .prefilled(title: title, start: times.start, end: times.end)) { movedToCalendar = true }
             }
             .navigationTitle(block == nil ? "New time block" : "Time block")
             .navigationBarTitleDisplayMode(.inline)
@@ -293,11 +349,24 @@ struct TimeBlockEditor: View {
         }
     }
 
-    private func save() {
+    /// The times on the planned day.
+    private func plannedTimes() -> (start: Date, end: Date) {
         let calendar = app.store.planner.calendar
-        // Keep the times on the planned day.
         let s = DayMath.date(on: day, minutesSinceMidnight: DayMath.minutesSinceMidnight(start, calendar: calendar), calendar: calendar)
         let e = max(s.addingTimeInterval(300), DayMath.date(on: day, minutesSinceMidnight: DayMath.minutesSinceMidnight(end, calendar: calendar), calendar: calendar))
+        return (s, e)
+    }
+
+    /// The entry was saved: the block leaves the plan, so the day does not show it twice.
+    private func finishMove() {
+        guard movedToCalendar, let block else { return }
+        perform($error) { try app.store.planner.deleteBlock(block) }
+        app.refreshDayOutlook()
+        dismiss()
+    }
+
+    private func save() {
+        let (s, e) = plannedTimes()
         perform($error) {
             if let block {
                 block.kind = kind

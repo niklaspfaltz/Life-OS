@@ -24,10 +24,13 @@ public struct PlanningProfile: Codable, Hashable, Sendable {
     public var morningPlannerUntil: Int
     /// Suggest open tasks for free time.
     public var suggestTasks: Bool
+    /// What the user's days should be about (`LifeFocus`); ideas of those kinds come first.
+    public var focuses: [LifeFocus]
 
     public init(rules: [AvailabilityRule] = [], customIdeas: [ActivityIdea] = [], notInterested: Set<String> = [],
                 notToday: [String: String] = [:], planned: [String: Int] = [:], activeHours: ActiveHours = .standard,
-                morningPlanner: Bool = true, morningPlannerUntil: Int = 12 * 60, suggestTasks: Bool = true) {
+                morningPlanner: Bool = true, morningPlannerUntil: Int = 12 * 60, suggestTasks: Bool = true,
+                focuses: [LifeFocus] = []) {
         self.rules = rules
         self.customIdeas = customIdeas
         self.notInterested = notInterested
@@ -37,6 +40,8 @@ public struct PlanningProfile: Codable, Hashable, Sendable {
         self.morningPlanner = morningPlanner
         self.morningPlannerUntil = min(max(morningPlannerUntil, 5 * 60), 23 * 60)
         self.suggestTasks = suggestTasks
+        var seen = Set<LifeFocus>()
+        self.focuses = Array(focuses.filter { seen.insert($0).inserted }.prefix(LifeFocus.limit))
     }
 
     // MARK: Ideas
@@ -125,6 +130,7 @@ public struct PlanningProfile: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case rules, customIdeas, notInterested, notToday, planned, activeHours, morningPlanner, morningPlannerUntil, suggestTasks
+        case focuses
     }
 
     public init(from decoder: Decoder) throws {
@@ -135,11 +141,13 @@ public struct PlanningProfile: Codable, Hashable, Sendable {
         }
         let rules = ((try? c.decodeIfPresent([Lossy<AvailabilityRule>].self, forKey: .rules)) ?? nil)?.compactMap(\.value) ?? []
         let ideas = ((try? c.decodeIfPresent([Lossy<ActivityIdea>].self, forKey: .customIdeas)) ?? nil)?.compactMap(\.value) ?? []
+        // A focus added by a later version is dropped here, not the whole list.
+        let focuses = ((try? c.decodeIfPresent([Lossy<LifeFocus>].self, forKey: .focuses)) ?? nil)?.compactMap(\.value) ?? []
         self.init(rules: rules, customIdeas: ideas, notInterested: value(.notInterested, defaults.notInterested),
                   notToday: value(.notToday, defaults.notToday), planned: value(.planned, defaults.planned),
                   activeHours: value(.activeHours, defaults.activeHours), morningPlanner: value(.morningPlanner, defaults.morningPlanner),
                   morningPlannerUntil: value(.morningPlannerUntil, defaults.morningPlannerUntil),
-                  suggestTasks: value(.suggestTasks, defaults.suggestTasks))
+                  suggestTasks: value(.suggestTasks, defaults.suggestTasks), focuses: focuses)
     }
 }
 
