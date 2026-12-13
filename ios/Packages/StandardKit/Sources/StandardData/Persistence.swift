@@ -28,19 +28,26 @@ public enum StandardSchemaV4: VersionedSchema {
     public static var models: [any PersistentModel.Type] { StandardSchema.modelsV4 }
 }
 
+/// Version 5: the handwriting of notes (`NoteDrawing`). Only a new entity.
+public enum StandardSchemaV5: VersionedSchema {
+    public static var versionIdentifier: Schema.Version { Schema.Version(5, 0, 0) }
+    public static var models: [any PersistentModel.Type] { StandardSchema.modelsV5 }
+}
+
 public enum StandardMigrationPlan: SchemaMigrationPlan {
     public static var schemas: [any VersionedSchema.Type] {
-        [StandardSchemaV1.self, StandardSchemaV2.self, StandardSchemaV3.self, StandardSchemaV4.self]
+        [StandardSchemaV1.self, StandardSchemaV2.self, StandardSchemaV3.self, StandardSchemaV4.self, StandardSchemaV5.self]
     }
     public static var stages: [MigrationStage] {
         [.lightweight(fromVersion: StandardSchemaV1.self, toVersion: StandardSchemaV2.self),
          .lightweight(fromVersion: StandardSchemaV2.self, toVersion: StandardSchemaV3.self),
-         .lightweight(fromVersion: StandardSchemaV3.self, toVersion: StandardSchemaV4.self)]
+         .lightweight(fromVersion: StandardSchemaV3.self, toVersion: StandardSchemaV4.self),
+         .lightweight(fromVersion: StandardSchemaV4.self, toVersion: StandardSchemaV5.self)]
     }
 }
 
 /// The schema the app opens: always the newest version.
-public typealias StandardSchemaCurrent = StandardSchemaV4
+public typealias StandardSchemaCurrent = StandardSchemaV5
 
 /// How the store was opened, shown in Settings → iCloud.
 public enum StorageMode: String, Sendable {

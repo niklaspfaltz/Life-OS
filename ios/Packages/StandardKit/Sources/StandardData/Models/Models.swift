@@ -671,6 +671,36 @@ public extension TaskItem {
     }
 }
 
+/// Schema version 5: the handwriting of a note (PencilKit). Kept beside the note by its id, so
+/// `KnowledgeNote` stays exactly as earlier versions stored it and the migration only adds an
+/// entity.
+@Model public final class NoteDrawing {
+    public var id: UUID = UUID()
+    public var noteID: UUID = UUID()
+    /// `PKDrawing.dataRepresentation()`, kept outside the database file.
+    @Attribute(.externalStorage) public var drawingData: Data?
+    /// The page width the note was first written at, in points; other screens scale it to fit.
+    public var pageWidth: Double = 0
+    public var paperRaw: String = NotePaper.lined.rawValue
+    /// Text the device recognised in the handwriting, for search. Empty until recognised.
+    public var recognizedText: String = ""
+    public var createdAt: Date = Date()
+    public var updatedAt: Date = Date()
+
+    public init(noteID: UUID, pageWidth: Double, paper: NotePaper, now: Date = Date()) {
+        self.noteID = noteID
+        self.pageWidth = pageWidth
+        self.paperRaw = paper.rawValue
+        self.createdAt = now
+        self.updatedAt = now
+    }
+
+    public var paper: NotePaper {
+        get { NotePaper(rawValue: paperRaw) ?? .lined }
+        set { paperRaw = newValue.rawValue }
+    }
+}
+
 public enum StandardSchema {
     /// The models of schema version 1. Frozen: stores created by earlier builds open with it.
     public static let modelsV1: [any PersistentModel.Type] = [
@@ -689,6 +719,9 @@ public enum StandardSchema {
     /// Version 4 adds the free-time log.
     public static let modelsV4: [any PersistentModel.Type] = modelsV3 + [FreeTimeEntry.self]
 
+    /// Version 5 adds the handwriting of notes.
+    public static let modelsV5: [any PersistentModel.Type] = modelsV4 + [NoteDrawing.self]
+
     /// Every model of the current schema.
-    public static let models: [any PersistentModel.Type] = modelsV4
+    public static let models: [any PersistentModel.Type] = modelsV5
 }

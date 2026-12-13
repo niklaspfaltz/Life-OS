@@ -12,10 +12,12 @@ struct KnowledgeView: View {
     @State private var kind: KnowledgeKind?
     @State private var favoritesOnly = false
     @State private var creating = false
+    @State private var writing = false
 
     var body: some View {
         let _ = app.store.changes.revision
         let notes = app.store.knowledge.search(search, kind: kind, favoritesOnly: favoritesOnly)
+        let handwriting = app.store.knowledge.recognizedHandwriting()
         List {
             Section {
                 FlowLayout {
@@ -38,10 +40,15 @@ struct KnowledgeView: View {
                         HStack {
                             Image(systemName: note.kind.symbol).foregroundStyle(StandardColor.textSecondary)
                             Text(note.title).font(StandardFont.headline).lineLimit(1)
+                            if handwriting[note.id] != nil {
+                                Image(systemName: "pencil.and.scribble").font(.caption).foregroundStyle(StandardColor.textSecondary)
+                                    .accessibilityLabel("Handwritten")
+                            }
                             if note.isFavorite { Image(systemName: "star.fill").font(.caption).foregroundStyle(StandardColor.accent) }
                         }
-                        if !note.body.isEmpty {
-                            Text(note.body).font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary).lineLimit(2)
+                        let preview = note.body.isEmpty ? (handwriting[note.id] ?? "") : note.body
+                        if !preview.isEmpty {
+                            Text(preview).font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary).lineLimit(2)
                         }
                     }
                     .padding(.vertical, 2)
@@ -58,9 +65,18 @@ struct KnowledgeView: View {
                     .toggleStyle(.button)
                     .accessibilityLabel("Favourites only")
             }
-            ToolbarItem(placement: .topBarTrailing) { AddButton(label: "New note") { creating = true } }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { creating = true } label: { Label("Typed note", systemImage: "keyboard") }
+                    Button { writing = true } label: { Label("Handwritten note", systemImage: "pencil.and.scribble") }
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("New note")
+            }
         }
         .sheet(isPresented: $creating) { KnowledgeEditor(note: nil, kind: kind ?? .note) }
+        .fullScreenCover(isPresented: $writing) { HandwritingEditor(note: nil) }
     }
 }
 
@@ -69,20 +85,25 @@ struct KnowledgeNoteDetail: View {
     @Environment(\.dismiss) private var dismiss
     let note: KnowledgeNote
     @State private var editing = false
+    @State private var writing = false
     @State private var confirmDelete = false
+    @State private var confirmRemoveHandwriting = false
     @State private var error: String?
 
     var body: some View {
         let _ = app.store.changes.revision
         let links = app.store.knowledge.links(from: note)
         let backlinks = app.store.knowledge.backlinks(to: note)
+        let handwriting = app.store.knowledge.drawing(forNote: note.id)
         List {
             Section {
                 VStack(alignment: .leading, spacing: StandardSpacing.s) {
                     Label(note.kind.title, systemImage: note.kind.symbol).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
                     Text(note.title).font(StandardFont.title)
                     if let author = note.author, !author.isEmpty { Text(author).foregroundStyle(StandardColor.textSecondary) }
-                    Text(note.body).font(StandardFont.journal(serif: app.preferences.journalSerif)).textSelection(.enabled)
+                    if !note.body.isEmpty {
+                        Text(note.body).font(StandardFont.journal(serif: app.preferences.journalSerif)).textSelection(.enabled)
+                    }
                     if let source = note.source, !source.isEmpty {
                         Text("Source: \(source)").font(StandardFont.footnote).foregroundStyle(StandardColor.textTertiary)
                     }
@@ -91,6 +112,20 @@ struct KnowledgeNoteDetail: View {
                     }
                 }
                 .padding(.vertical, StandardSpacing.xs)
+            }
+            if let handwriting {
+                Section {
+                    Button { writing = true } label: { HandwritingPreview(drawing: handwriting) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens the page to write on")
+                    if !handwriting.recognizedText.isEmpty {
+                        DisclosureGroup("Text in the handwriting") {
+                            Text(handwriting.recognizedText).font(StandardFont.footnote).textSelection(.enabled)
+                        }
+                    }
+                } header: { Text("Handwriting").sectionText() } footer: {
+                    Text("The text is recognised on this device so search finds it. Handwriting is not shared with Claude.").sectionText()
+                }
             }
             if !links.isEmpty {
                 Section {
@@ -101,6 +136,16 @@ struct KnowledgeNoteDetail: View {
                 Section {
                     ForEach(backlinks) { linked in NavigationLink(linked.title) { KnowledgeNoteDetail(note: linked) } }
                 } header: { Text("Linked from").sectionText() }
+            }
+            Section {
+                Button(handwriting == nil ? "Write by hand" : "Continue writing") { writing = true }
+                if let handwriting, let data = handwriting.drawingData {
+                    ShareLink(item: HandwritingImage(drawingData: data, pageWidth: handwriting.pageWidth, paper: handwriting.paper),
+                              preview: SharePreview(note.title, image: Image(systemName: "pencil.and.scribble"))) {
+                        Text("Share handwriting as a picture")
+                    }
+                    Button("Remove handwriting", role: .destructive) { confirmRemoveHandwriting = true }
+                }
             }
             Section {
                 Button(note.isFavorite ? "Remove from favourites" : "Add to favourites") {
@@ -115,6 +160,12 @@ struct KnowledgeNoteDetail: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Edit") { editing = true } } }
         .sheet(isPresented: $editing) { KnowledgeEditor(note: note, kind: note.kind) }
+        .fullScreenCover(isPresented: $writing) { HandwritingEditor(note: note) }
+        .confirmationDialog("Remove the handwriting?", isPresented: $confirmRemoveHandwriting, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { perform($error) { try app.store.knowledge.removeHandwriting(from: note) } }
+        } message: {
+            Text("The note stays; its handwriting is deleted on all your devices.")
+        }
         .confirmationDialog("Delete this note?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 perform($error) { try app.store.knowledge.delete(note) }

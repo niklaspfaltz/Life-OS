@@ -191,6 +191,12 @@ public final class EntityResolver {
             throw ToolWriteError("This item cannot be deleted from Life OS.")
         }
         guard let model else { throw ToolWriteError("The item no longer exists.") }
+        if ref.kind == .note {
+            // A note's handwriting goes with it.
+            let noteID = ref.id
+            let drawings = (try? context.fetch(FetchDescriptor<NoteDrawing>(predicate: #Predicate { $0.noteID == noteID }))) ?? []
+            for drawing in drawings { context.delete(drawing) }
+        }
         context.delete(model)
         let domain: DataDomain = switch ref.kind {
         case .task, .subtask, .taskList: .tasks

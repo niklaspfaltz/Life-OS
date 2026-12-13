@@ -41,6 +41,14 @@ threat model, the controls and where they are implemented.
   ephemeral `ASWebAuthenticationSession`; client IDs come from the xcconfig
   and the providers are hidden when none is set. Removing a mailbox asks first
   and deletes its credentials and preview.
+* Handwriting (Knowledge): the PencilKit drawing is stored with the note on
+  the device and in the user's iCloud. Its text is recognised on the device
+  with Vision; nothing is sent anywhere for that. The drawing and its text are
+  not part of the bridge records, so Claude never sees them (Claude sees the
+  note's title and typed text, as before), and like photos they are not in the
+  JSON export. Sharing a page as a picture happens only from the share sheet.
+  A drawing the device cannot read (written with a newer iOS) is shown as
+  unreadable and never overwritten.
 * Optional app lock with Face ID / passcode for the Journal (`JournalLock`).
 * No third-party analytics or tracking SDKs.
 

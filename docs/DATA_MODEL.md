@@ -39,6 +39,7 @@ exposes a `snapshot` (model → value) so logic stays testable on Linux.
 | `CustomEntry` | One recorded entry of a custom module | `date`, `valuesJSON` (field id → JSON value), `note` | `module` |
 | `TaskWindow` | A task's time frame: the day from which it may be planned (the latest day is the task's due date) | `taskID`, `notBefore` (start of day), `updatedAt` | — (refers to the task by id) |
 | `FreeTimeEntry` | What the user did in their free time on one day, and for how long (evening review or Free time) | `day` (start of day), `activity`, `minutes`, `createdAt`, `updatedAt` | — |
+| `NoteDrawing` | The handwriting of a knowledge note (Apple Pencil or finger) | `noteID`, `drawingData` (`PKDrawing` data, external storage), `pageWidth` (the width it was first written at; other screens scale it), `paperRaw` (blank/lined/grid/dotted), `recognizedText` (found on the device, for search), `createdAt`, `updatedAt` | — (refers to the note by id; deleted with the note) |
 | `AIActionLog` | Audit trail of every Claude action | `timestamp`, `sourceRaw` (external; `inApp` only on entries from earlier versions), `toolName`, `moduleRaw`, `accessRaw`, `statusRaw` (executed/proposed/approved/rejected/failed/pendingDeletion), `summary`, `entityRef`, `detailsJSON`, `clientName` | — |
 | `PendingDeletion` | Deletion requested by Claude, awaiting approval | `entityRef`, `entityTitle`, `requestedAt`, `sourceRaw`, `reason`, `statusRaw`, `resolvedAt`, `remoteCommandID` | — |
 
@@ -106,6 +107,7 @@ Claude bridge refer to any entity uniformly.
 | `EventClassifier`, `AvailabilityRule`, `TimeCategory`, `AvailabilityCalculator`, `DayAvailability` | What calendar entries mean (rules, then calendar names, keywords, free/busy marks) and a day's kind, busy and free time within the active hours |
 | `ActivityIdea`, `PlanningProfile`, `DaySuggestionEngine`, `DayOutlookBuilder`, `RefreshSchedule` | Ideas for free time, the planning preferences, suggestions from ideas, tasks, habits and goals, the 14-day outlook shared with Claude, and when the background refresh is asked for |
 | `FreeTimeLog`, `FreeTimeRating`, `FreeTimeProfile`, `FreeTimeTotals`, `FreeTimeWeek`, `AppCapabilities` | The free-time log (activity names, steps, recent activities), ratings and who made them, totals per rating, the week in review with the comparison to the week before, and which Apple services this install can use (read from its provisioning profile) |
+| `NotePaper`, `HandwritingLayout`, `HandwrittenNote` | Handwritten pages: the paper's lines, grid and dots, the page width and how it grows and scales, the text recognised in it and the title taken from it |
 | `ICalendar`, `ICSEvent`, `ICSRecurrence`, `CalendarSubscription`, `CalendarSubscriptionLink`, `CalendarProviderGuide` | Calendars subscribed to by link: parsing and expanding iCalendar feeds, the subscription list (preferences, device only; the link itself is in the Keychain), link checks, and how to connect each provider |
 | `MailAccount`, `MailProvider`, `IMAP`, `IMAPResponseReader`, `IMAPParser`, `IMAPFetchedMessage`, `MailHeaders`, `NeedsReply`, `MailWaitingMessage`, `OAuthConfiguration`, `PKCE`, `OAuthTokens` | Mail: mailbox settings (device-only preferences; credentials in the Keychain), providers and their servers, the read-only IMAP commands and response parsing, header decoding, the "waits for a reply" filter, OAuth with PKCE |
 | `WidgetSnapshot`, `WidgetIntentAction` | App ↔ widget contract (the snapshot also carries the accent, so widgets match the app) |
@@ -132,8 +134,8 @@ per module. Rules (`CustomModules.swift`, mirrored by the backend's
 
 `StandardSchemaV1` (23 models, frozen) → `StandardSchemaV2` (adds
 `CustomModule` and `CustomEntry`) → `StandardSchemaV3` (adds `TaskWindow`) →
-`StandardSchemaV4` (adds `FreeTimeEntry`), each with a lightweight stage in
-`StandardMigrationPlan`. New attributes and models must be optional or
+`StandardSchemaV4` (adds `FreeTimeEntry`) → `StandardSchemaV5` (adds
+`NoteDrawing`), each with a lightweight stage in `StandardMigrationPlan`. New attributes and models must be optional or
 defaulted (CloudKit cannot remove or rename fields once deployed to the
 production CloudKit environment — deprecate instead). `StoreTests`
 (`ios/Tests`, run in the Simulator) opens a store written with schema V1 and

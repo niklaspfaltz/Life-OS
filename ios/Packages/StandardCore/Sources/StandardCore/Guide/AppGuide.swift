@@ -6,7 +6,7 @@ import Foundation
 public enum AppGuide {
     /// Raised when the guide gains something worth showing to people who already saw it:
     /// Home then offers "What's new" once.
-    public static let version = 5
+    public static let version = 6
 
     public struct Feature: Hashable, Sendable {
         public let title: String
@@ -87,6 +87,7 @@ public enum AppGuide {
                 features: [
                     Feature(title: "Collector", detail: "Collections with photos, a wishlist and totals."),
                     Feature(title: "Knowledge", detail: "Notes, ideas, quotes and book notes with tags."),
+                    Feature(title: "Handwriting", detail: "Write with Apple Pencil or your finger on blank, lined, grid or dotted paper. The text is recognised on your device, so search finds it."),
                     Feature(title: "My modules", detail: "Track anything (water, reading, spending) with your own fields, charts and goals."),
                 ],
                 choice: nil, settingsPath: "More → My modules"),

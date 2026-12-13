@@ -857,8 +857,16 @@
 ### Sixth CI run (6a0bc66)
 * GitHub's billing block stopped the runs for 3625ccc, ac4f66b and 6a0bc66
   again. The repository was made public, and the failed jobs of 6a0bc66 were
-  re-run: backend, static checks and StandardCore passed; the Xcode build was
-  still running when this entry was written.
+  re-run: backend, static checks and StandardCore passed, and so did the
+  Xcode build and the device IPA (artifact `LifeOS-ipa`). The UI smoke test
+  was cancelled by the next push (the workflow cancels a running build of
+  the same branch); the IPA it had uploaded stays available.
+
+### Seventh CI run (71aa077)
+* Backend, static checks and StandardCore passed. The Xcode build failed on
+  one error: the rating closure in `FreeTimeView` returned the rating, so
+  Swift could not decide between it and `Void` for `updateFreeTime`'s
+  result. 21fab36 discards the result (`_ = try $0.rate(…)`).
 
 ### Free time: what you did with it, and how much was unproductive
 * The evening reflection asks what you did in your free time and for how
@@ -912,3 +920,33 @@
 * Not verified yet: the SwiftUI files (Free time screen and sheet, the Home
   card, the evening step, the hidden rows) compile only in CI; nothing of
   this has run on a device.
+
+### Handwritten notes
+* Knowledge: + offers a typed or a handwritten note. A handwritten page is
+  written with Apple Pencil or a finger, with the system's tools (pens,
+  marker, pencil, eraser, lasso, ruler, colours), undo and redo, and blank,
+  lined, grid or dotted paper; the paper last used is remembered. The page
+  keeps the width it was first written at and other screens scale it to
+  fit; it can be zoomed up to three times, and grows as you write, so there
+  is always room below the last line.
+* The text in the handwriting is recognised on the device (Vision, in the
+  background when the page is saved). Search finds it, the list shows it
+  when the note has no typed text, and a note still called "Handwritten
+  note" takes its first line as the title. The detail screen shows the page
+  (tap to continue writing), the recognised text, sharing the page as a
+  picture, and removing the handwriting after a confirmation.
+* Handwriting stays on the device and in the user's iCloud: it is not in the
+  bridge records (Claude sees the note's title and typed text, as before)
+  and, like photos, not in the JSON export. Deleting a note deletes its
+  handwriting, also when Claude's deletion is approved. A page this device
+  cannot read is shown as such and never overwritten.
+* Data: `NoteDrawing` (schema V5, a lightweight migration that only adds the
+  entity). The app guide mentions it (guide version 6), and so does "New in
+  Life OS" on Home.
+* Tests: StandardCore (paper lines, grid and dots, the page width for new
+  pages, the zoom that fits, how the page grows, the preview height, the
+  recognised text and the title taken from it): 301 tests in 63 suites
+  pass. `check-ios.sh`: type check of the Linux mirror, syntax of 136
+  files, no duplicate type names, Dynamic Type.
+* Not verified yet: the PencilKit and Vision code compiles only in CI, and
+  writing has not been tried on a device.
