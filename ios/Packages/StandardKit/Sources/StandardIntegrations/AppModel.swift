@@ -69,14 +69,14 @@ public final class AppModel {
                 liveActivity: FocusActivityPresenting, appleReminders: AppleRemindersProviding? = nil,
                 authenticator: DeviceAuthenticating? = nil, attester: AppAttesting? = nil,
                 mailReader: MailboxReading? = nil, oauthAuthorizer: OAuthAuthorizing? = nil,
-                oauthConfigurations: [OAuthConfiguration] = [],
+                oauthConfigurations: [OAuthConfiguration] = [], weatherLocator: WeatherLocating? = nil,
                 shared: SharedStore = .shared, stateDirectory: URL) {
         self.store = store
         self.preferences = preferences
         let subscriptions = CalendarSubscriptionStore(preferences: preferences, secrets: secrets,
                                                       directory: stateDirectory.appending(path: "CalendarSubscriptions"))
         calendarSubscriptions = subscriptions
-        weather = WeatherStore(preferences: preferences, directory: stateDirectory.appending(path: "Weather"))
+        weather = WeatherStore(preferences: preferences, directory: stateDirectory.appending(path: "Weather"), locator: weatherLocator)
         transit = TransitStore(preferences: preferences)
         self.stateDirectory = stateDirectory
         mail = MailStore(preferences: preferences, secrets: secrets, directory: stateDirectory.appending(path: "Mail"),

@@ -37,7 +37,7 @@ public final class PreferencesStore {
         case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
-        case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps, faith, photoOfDayReminder, screenTime
+        case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, weatherFollowsLocation, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps, faith, photoOfDayReminder, screenTime
 
         /// Synced through iCloud key-value storage.
         var isSynced: Bool {
@@ -116,6 +116,8 @@ public final class PreferencesStore {
     public var temperatureUnit: TemperatureUnit { didSet { store(temperatureUnit, .temperatureUnit); onWeatherSettingsChange?() } }
     /// Where the weather is for; nil means weather is off. Device only; only rounded coordinates are ever sent.
     public var weatherPlace: Place? { didSet { store(weatherPlace, .weatherPlace); onWeatherSettingsChange?() } }
+    /// The weather follows the device (`weatherPlace` then holds its last rounded position). Device only.
+    public var weatherFollowsLocation: Bool { didSet { store(weatherFollowsLocation, .weatherFollowsLocation) } }
     /// Standby screens: pages, night dimming, world clocks. Device only.
     public var standby: StandbySettings { didSet { store(standby, .standby) } }
     /// Calendar entries the user said do not concern them (device only: entry ids differ between devices).
@@ -187,6 +189,7 @@ public final class PreferencesStore {
         transitRoutes = load([TransitRoute].self, .transitRoutes) ?? []
         temperatureUnit = load(TemperatureUnit.self, .temperatureUnit) ?? (Locale.current.measurementSystem == .us ? .fahrenheit : .celsius)
         weatherPlace = load(Place?.self, .weatherPlace) ?? nil
+        weatherFollowsLocation = load(Bool.self, .weatherFollowsLocation) ?? false
         standby = load(StandbySettings.self, .standby) ?? StandbySettings()
         eventDismissals = load(EventDismissals.self, .eventDismissals) ?? EventDismissals()
         cloud?.onExternalChange = { [weak self] keys in
@@ -304,6 +307,7 @@ public final class PreferencesStore {
         transitRoutes = []
         temperatureUnit = (Locale.current.measurementSystem == .us ? .fahrenheit : .celsius)
         weatherPlace = nil
+        weatherFollowsLocation = false
         standby = StandbySettings()
         eventDismissals = EventDismissals()
     }

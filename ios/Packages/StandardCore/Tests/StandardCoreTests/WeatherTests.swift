@@ -78,4 +78,62 @@ import Testing
         let km = zurich.distance(to: bern) / 1000
         #expect(km > 90 && km < 100)
     }
+
+    // MARK: Weather where the user is
+
+    @Test func currentLocationIsRoundedAndNamed() {
+        let here = Place.currentLocation(latitude: 47.376_887, longitude: 8.541_694, name: " Zürich ", detail: "Switzerland")
+        #expect(here.isCurrentLocation)
+        #expect(here.id == "here:47.38,8.54")
+        #expect(here.latitude == 47.38 && here.longitude == 8.54)
+        #expect(here.name == "Zürich")
+        #expect(here.detail == "Switzerland")
+        // Without a town name it still says what it is.
+        #expect(Place.currentLocation(latitude: 1, longitude: 2).name == "Current location")
+        #expect(!zurich.isCurrentLocation)
+    }
+
+    @Test func currentLocationMovesOnlyAfterARealMove() {
+        let home = Place.currentLocation(latitude: 47.376, longitude: 8.541)
+        let acrossTheGrid = Place.currentLocation(latitude: 47.386, longitude: 8.548)
+        let bern = Place.currentLocation(latitude: 46.948, longitude: 7.447)
+        #expect(WeatherLocationPolicy.shouldMove(from: nil, to: home))
+        // A city chosen by name gives way to the device's position.
+        #expect(WeatherLocationPolicy.shouldMove(from: zurich, to: home))
+        #expect(!WeatherLocationPolicy.shouldMove(from: home, to: acrossTheGrid))
+        #expect(WeatherLocationPolicy.shouldMove(from: home, to: bern))
+    }
+
+    @Test func aNewFixAtMostEveryQuarterHour() {
+        let fix = Date(timeIntervalSince1970: 1_765_440_000)
+        #expect(WeatherLocationPolicy.isDue(lastFix: nil, now: fix))
+        #expect(!WeatherLocationPolicy.isDue(lastFix: fix, now: fix.addingTimeInterval(14 * 60)))
+        #expect(WeatherLocationPolicy.isDue(lastFix: fix, now: fix.addingTimeInterval(15 * 60)))
+        // A clock set back does not block a new fix.
+        #expect(WeatherLocationPolicy.isDue(lastFix: fix, now: fix.addingTimeInterval(-60)))
+    }
+
+    @Test func upcomingDaysSpanAndNextRain() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Zurich"))
+        let midnight = Date(timeIntervalSince1970: 1_765_407_600) // 11 Dec 2025, 00:00 in Zurich
+        let now = midnight.addingTimeInterval(10 * 3600)
+        func day(_ offset: Int, _ low: Double, _ high: Double) -> WeatherReport.Day {
+            .init(date: midnight.addingTimeInterval(Double(offset) * 86_400), code: 3, high: high, low: low)
+        }
+        func hour(_ offset: Int, code: Int, chance: Int?) -> WeatherReport.Hour {
+            .init(time: now.addingTimeInterval(Double(offset) * 3600), temperature: 4, code: code, precipitationChance: chance)
+        }
+        let report = WeatherReport(fetchedAt: now, unit: .celsius, temperature: 4, code: 3, isDay: true,
+                                   hours: [hour(0, code: 3, chance: 10), hour(1, code: 61, chance: 30), hour(2, code: 61, chance: 70),
+                                           hour(3, code: 63, chance: nil)],
+                                   days: [day(-1, -2, 3), day(0, 1, 6), day(1, -1, 8), day(2, 2, 5)])
+        let coming = report.upcomingDays(from: now, count: 2, calendar: calendar)
+        #expect(coming.map(\.high) == [6, 8])
+        #expect(WeatherReport.span(of: report.upcomingDays(from: now, calendar: calendar)) == -1...8)
+        #expect(WeatherReport.span(of: []) == nil)
+        // 30 % is not "likely"; 70 % in two hours is.
+        #expect(report.nextWetHour(from: now)?.time == now.addingTimeInterval(2 * 3600))
+        #expect(report.nextWetHour(from: now, within: 2) == nil)
+    }
 }

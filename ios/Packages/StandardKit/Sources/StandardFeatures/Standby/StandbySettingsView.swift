@@ -107,7 +107,7 @@ struct StandbySettingsView: View {
                 NavigationLink {
                     WeatherPlaceView()
                 } label: {
-                    LabeledContent("Weather place", value: app.weather.place?.name ?? "Off")
+                    LabeledContent("Weather place", value: app.weather.followsLocation ? "Where you are" : (app.weather.place?.name ?? "Off"))
                 }
                 Picker("Units", selection: $preferences.temperatureUnit) {
                     Text("Celsius").tag(TemperatureUnit.celsius)
@@ -217,33 +217,68 @@ struct TimeZonePicker: View {
     }
 }
 
-/// Choose the weather place by name. No location permission is needed.
+/// Where the weather is for: where the device is, or a city chosen by name (no location
+/// permission needed for that).
 struct WeatherPlaceView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var query = ""
     @State private var results: [Place] = []
     @State private var searching = false
     @State private var error: String?
 
     var body: some View {
+        let weather = app.weather
         List {
-            if let place = app.weather.place {
+            if weather.canFollowLocation {
+                Section {
+                    Button {
+                        Task { await weather.followLocation() }
+                    } label: {
+                        HStack(spacing: StandardSpacing.s) {
+                            Label("Where you are", systemImage: "location.fill")
+                                .foregroundStyle(StandardColor.textPrimary)
+                            Spacer(minLength: StandardSpacing.xs)
+                            if weather.isLocating {
+                                ProgressView()
+                            } else if weather.followsLocation, !weather.locationDenied {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(StandardColor.accent)
+                                    .accessibilityLabel("On")
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("weather.followLocation")
+                    if weather.locationDenied {
+                        Text("Life OS may not use your location. Allow it in the Settings app, or choose a city below.")
+                            .font(StandardFont.callout)
+                            .foregroundStyle(StandardColor.textSecondary)
+                        Button("Open Settings") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    }
+                } header: { Text("Location").sectionText() } footer: {
+                    Text("Life OS finds your position when you open it, rounds it to about a kilometre and sends only that to Open-Meteo.")
+                        .sectionText()
+                }
+            }
+            if let place = weather.place {
                 Section {
                     LabeledContent(place.name, value: place.detail ?? "")
-                    if let report = app.weather.report {
+                    if let report = weather.report {
                         LabeledContent("Now", value: "\(WeatherStandbyPage.degrees(report.temperature)) · \(report.condition.title)")
-                    } else if let message = app.weather.lastError {
+                    } else if let message = weather.lastError {
                         Text(message).font(StandardFont.caption).foregroundStyle(StandardColor.warning)
                     }
-                    Button("Turn weather off", role: .destructive) { app.preferences.weatherPlace = nil }
-                } header: { Text("Current place").sectionText() }
+                    Button("Turn weather off", role: .destructive) { weather.turnOff() }
+                } header: { Text(weather.followsLocation ? "Last position" : "Chosen city").sectionText() }
             }
             Section {
                 if searching { ProgressView() }
                 ForEach(results) { place in
                     Button {
-                        app.preferences.weatherPlace = place
+                        weather.choose(place)
                         dismiss()
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
@@ -255,7 +290,7 @@ struct WeatherPlaceView: View {
                 if !searching, results.isEmpty, query.count >= 2 {
                     Text("No places found.").foregroundStyle(StandardColor.textSecondary)
                 }
-            } header: { Text("Search").sectionText() } footer: {
+            } header: { Text("A city").sectionText() } footer: {
                 Text("Only the name you type is sent to Open-Meteo's place search.").sectionText()
             }
         }
@@ -271,7 +306,7 @@ struct WeatherPlaceView: View {
                 self.error = (error as? LocalizedError)?.errorDescription ?? "The search did not work. Check the connection."
             }
         }
-        .navigationTitle("Weather place")
+        .navigationTitle("Weather")
         .errorAlert($error)
     }
 }

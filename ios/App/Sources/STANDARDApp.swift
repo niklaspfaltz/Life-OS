@@ -93,6 +93,7 @@ enum AppLaunch {
                                  authenticator: LocalAuthenticator(), attester: uiTesting ? nil : DeviceCheckAttester(),
                                  mailReader: uiTesting ? nil : NetworkMailboxReader(), oauthAuthorizer: WebOAuthAuthorizer(),
                                  oauthConfigurations: MailOAuthSettings.fromBundle(),
+                                 weatherLocator: uiTesting ? nil : DeviceWeatherLocator(),
                                  stateDirectory: support)
             // Apple Calendar or Reminders changed outside STANDARD.
             calendarProvider.onChange = { [weak model] in model?.externalCalendarDidChange() }

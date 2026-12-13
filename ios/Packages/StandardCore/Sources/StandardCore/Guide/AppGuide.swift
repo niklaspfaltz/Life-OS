@@ -46,6 +46,7 @@ public enum AppGuide {
                 modules: [.home],
                 features: [
                     Feature(title: "Widgets you arrange", detail: "Touch and hold a card to edit Home: drag cards, remove them with −, add widgets like sleep, screen time, a focus timer or a flip clock with +, small or wide."),
+                    Feature(title: "Weather", detail: "The weather where you are, now and for the next hours, with rain on the way. Tap it for a full-screen forecast. Your position is rounded to about a kilometre before it is used."),
                     Feature(title: "Tab bar", detail: "Pick the three modules next to Home; the rest live under More."),
                     Feature(title: "Widgets and Siri", detail: "Today, tasks, habits, focus and journal on the Home Screen, plus shortcuts like “Add a task”."),
                 ],

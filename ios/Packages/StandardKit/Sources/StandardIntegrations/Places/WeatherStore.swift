@@ -3,23 +3,43 @@ import Observation
 import StandardCore
 import StandardData
 
-/// The forecast for the place chosen in Settings, from Open-Meteo. Off until a place is
-/// chosen. The last forecast is kept in a file so the standby screen shows it offline.
+/// Where the device is, for "weather where you are" (`DeviceWeatherLocator` on iPhone).
+@MainActor
+public protocol WeatherLocating: AnyObject {
+    /// iOS lets Life OS use the location while it is open.
+    var isAuthorized: Bool { get }
+    /// The user said no (or it is restricted); only the Settings app can change that.
+    var isDenied: Bool { get }
+    /// One fix as a place rounded to about a kilometre, named after the town when that is
+    /// known. Asks iOS for permission first if it never asked. nil when there is no fix.
+    func currentPlace() async -> Place?
+}
+
+/// The forecast where the user is, or for the place they chose, from Open-Meteo. Off until
+/// one of the two is chosen. The last forecast is kept in a file so Home and the standby
+/// screen show it offline.
 @MainActor
 @Observable
 public final class WeatherStore {
     public private(set) var report: WeatherReport?
     public private(set) var isLoading = false
+    public private(set) var isLocating = false
     public private(set) var lastError: String?
+    /// Following the device, but iOS does not allow the location.
+    public private(set) var locationDenied = false
 
     @ObservationIgnored private let preferences: PreferencesStore
     @ObservationIgnored private let fetcher: WebDataFetching
+    @ObservationIgnored private let locator: WeatherLocating?
     @ObservationIgnored private let file: URL
     @ObservationIgnored private var reportPlaceID: String?
+    @ObservationIgnored private var lastFix: Date?
 
-    public init(preferences: PreferencesStore, directory: URL, fetcher: WebDataFetching = URLSessionWebData()) {
+    public init(preferences: PreferencesStore, directory: URL, fetcher: WebDataFetching = URLSessionWebData(),
+                locator: WeatherLocating? = nil) {
         self.preferences = preferences
         self.fetcher = fetcher
+        self.locator = locator
         self.file = directory.appendingPathComponent("weather.json")
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.self, from: data),
@@ -30,10 +50,62 @@ public final class WeatherStore {
     }
 
     public var place: Place? { preferences.weatherPlace }
-    public var isEnabled: Bool { place != nil }
+    /// The weather follows the device rather than a chosen city.
+    public var followsLocation: Bool { preferences.weatherFollowsLocation && locator != nil }
+    /// This device can find its position (not in UI tests or previews).
+    public var canFollowLocation: Bool { locator != nil }
+    public var isEnabled: Bool { place != nil || followsLocation }
 
-    /// Fetches when the forecast is missing or older than 30 minutes (or always with `force`).
+    /// Turns on the weather where the device is. iOS asks for the location the first time.
+    public func followLocation() async {
+        guard locator != nil else { return }
+        preferences.weatherFollowsLocation = true
+        lastFix = nil
+        await refresh(force: true)
+    }
+
+    /// The weather for a city chosen by name, wherever the device is.
+    public func choose(_ place: Place) {
+        preferences.weatherFollowsLocation = false
+        locationDenied = false
+        preferences.weatherPlace = place
+    }
+
+    public func turnOff() {
+        preferences.weatherFollowsLocation = false
+        locationDenied = false
+        preferences.weatherPlace = nil
+    }
+
+    /// Finds the device again when the weather follows it (at most every 15 minutes unless
+    /// `force`), then fetches when the forecast is missing or older than 30 minutes (or always
+    /// with `force`).
     public func refresh(force: Bool = false, now: Date = Date()) async {
+        if followsLocation { await locate(force: force, now: now) }
+        await fetch(force: force, now: now)
+    }
+
+    private func locate(force: Bool, now: Date) async {
+        guard let locator, !isLocating else { return }
+        locationDenied = locator.isDenied
+        guard !locationDenied else { return }
+        if !force, place?.isCurrentLocation == true, !WeatherLocationPolicy.isDue(lastFix: lastFix, now: now) { return }
+        isLocating = true
+        defer { isLocating = false }
+        guard let fix = await locator.currentPlace() else {
+            locationDenied = locator.isDenied
+            return
+        }
+        lastFix = now
+        // Turned off or switched to a city while the fix was on its way.
+        guard preferences.weatherFollowsLocation else { return }
+        if WeatherLocationPolicy.shouldMove(from: place, to: fix) {
+            // The settings callback drops the old forecast; the fetch below gets the new one.
+            preferences.weatherPlace = fix
+        }
+    }
+
+    private func fetch(force: Bool, now: Date) async {
         guard let place else {
             report = nil
             lastError = nil
@@ -66,7 +138,7 @@ public final class WeatherStore {
             reportPlaceID = nil
             try? FileManager.default.removeItem(at: file)
         }
-        Task { await refresh(force: true) }
+        Task { await fetch(force: true, now: Date()) }
     }
 
     /// City search for Settings (Open-Meteo geocoding; only the typed name is sent).

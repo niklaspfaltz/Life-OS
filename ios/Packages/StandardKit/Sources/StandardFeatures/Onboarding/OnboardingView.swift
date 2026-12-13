@@ -246,6 +246,13 @@ struct AppGuideView: View {
                               state: notificationState) {
                     Task { notificationsAllowed = await app.reminders.requestAuthorization() }
                 }
+                if app.weather.canFollowLocation {
+                    ConnectionRow(symbol: "location", title: "Weather where you are",
+                                  detail: "Home and standby always show the weather where you are. Only your position, rounded to about a kilometre, goes to the free weather service Open-Meteo.",
+                                  state: weatherState, actionTitle: "Turn on") {
+                        Task { await app.weather.followLocation() }
+                    }
+                }
             }
         case .claude:
             StandardCard {
@@ -291,6 +298,13 @@ struct AppGuideView: View {
         case .denied: .done("Not allowed")
         case .notDetermined: .available
         }
+    }
+
+    private var weatherState: ConnectionRow.Status {
+        let weather = app.weather
+        if weather.locationDenied { return .done("Not allowed") }
+        if weather.isLocating { return .done("Finding you…") }
+        return weather.followsLocation ? .done("On") : .available
     }
 
     private var notificationState: ConnectionRow.Status {
@@ -340,6 +354,7 @@ private struct ConnectionRow: View {
     let title: String
     let detail: String
     let state: Status
+    var actionTitle = "Connect"
     let connect: () -> Void
 
     var body: some View {
@@ -356,7 +371,7 @@ private struct ConnectionRow: View {
                 Spacer(minLength: StandardSpacing.s)
                 switch state {
                 case .available:
-                    Button("Connect", action: connect)
+                    Button(actionTitle, action: connect)
                         .buttonStyle(SecondaryButtonStyle())
                 case .done(let label):
                     Text(label).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)

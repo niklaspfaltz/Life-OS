@@ -65,9 +65,11 @@ import Testing
         // A layout saved before "Ideas for today" existed.
         let saved = #"{"order":["tasks","agenda","todayOverview","quickActions","habits","myModules","dailyProgress","sleep","focus","goals","journalPrompt"],"hidden":["sleep"]}"#
         let layout = try JSONDecoder().decode(DashboardLayout.self, from: Data(saved.utf8))
-        #expect(layout.order == [.tasks, .replies, .agenda, .dayIdeas, .todayOverview, .quickActions, .habits, .myModules, .dailyProgress,
-                                 .sleep, .focus, .goals, .journalPrompt, .screenTime, .freeTime, .flipClock])
+        #expect(layout.order == [.tasks, .replies, .agenda, .dayIdeas, .todayOverview, .weather, .quickActions, .habits, .myModules,
+                                 .dailyProgress, .sleep, .focus, .goals, .journalPrompt, .screenTime, .freeTime, .flipClock])
         #expect(layout.isVisible(.dayIdeas) && !layout.isVisible(.sleep))
+        // The weather card arrives on Home with the update, under "Today", as wide as the cards around it.
+        #expect(layout.isVisible(.weather) && layout.size(of: .weather) == .wide)
         #expect(!layout.isVisible(.screenTime) && !layout.isVisible(.freeTime) && !layout.isVisible(.flipClock))
     }
 

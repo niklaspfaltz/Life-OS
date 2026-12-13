@@ -1066,3 +1066,49 @@
   Linux mirror, syntax of 137 files, no duplicate type names, Dynamic Type.
 * Not verified yet: none of this has compiled in Xcode or run on a device.
 
+
+### Tenth CI run (0f50af2)
+
+* The app, widgets, UI tests and the device build compiled; the IPA was
+  uploaded (run 49135795416). The UI tests were still running when this
+  was written.
+
+### Weather where you are (user report)
+
+The user asked for the weather where they are, asked for at the start, a
+weather widget on Home, and a nicer look.
+
+* **Where you are:**
+  * New preference `weatherFollowsLocation` (device only). When it is on,
+    `WeatherStore.refresh` takes one location fix (while in use only, at
+    most every 15 minutes unless forced) through `WeatherLocating`.
+  * On iPhone `DeviceWeatherLocator` creates its `LocationProvider` only
+    once the user turned this on. It rounds the fix to about 1 km on the
+    device and asks Apple's geocoder for the town's name with the rounded
+    point. Open-Meteo gets the rounded point only, as before.
+  * The place's id carries the rounded position (`here:47.38,8.54`), so a
+    forecast is never shown for a place it was not made for. Moves under
+    3 km keep the place, so the rounding grid does not flip back and forth.
+  * The rules live in StandardCore (`Place.currentLocation`,
+    `WeatherLocationPolicy`) with tests.
+  * The permission text now says what the location is used for.
+* **Asking:** the first-run guide's connections step has "Weather where you
+  are" (Turn on). The Home card offers "Use my location" and "Choose a
+  city". Settings → Standby → Weather has "Where you are" above the city
+  search, and explains how to allow the location when it was refused.
+* **Home card:** new `DashboardSection.weather`, on Home by default under
+  Today (an update adds it there too), small or wide. Wide shows the place,
+  temperature, condition, high and low, the next six hours and a note when
+  rain or snow is likely (`nextWetHour`) or the sun sets soon. A tap opens
+  the standby weather page. Claude's layout tool lists the new card.
+* **Standby weather:** rebuilt. A small clock line, the place, a large thin
+  temperature, condition, high/low and feels-like, sunrise, sunset and
+  wind; six hours with rain chances; up to five days, each with its range
+  on one shared scale (`WeatherReport.span`). Symbols are monochrome now,
+  so the red night mode tints them too.
+* Tests: 311 StandardCore tests in 64 suites pass (new: rounding and naming
+  the position, when it moves, how often it is taken, days, span, next
+  rain; the layout tests know the new card). `check-ios.sh`: type check of
+  the Linux mirror, syntax of 139 files, no duplicate type names, Dynamic
+  Type.
+* Not verified yet: none of this has compiled in Xcode or run on a device.

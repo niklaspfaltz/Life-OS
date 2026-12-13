@@ -2006,6 +2006,7 @@
               "type": "string",
               "enum": [
                 "todayOverview",
+                "weather",
                 "agenda",
                 "dayIdeas",
                 "tasks",
@@ -2024,7 +2025,7 @@
               ]
             },
             "minItems": 1,
-            "maxItems": 16,
+            "maxItems": 17,
             "description": "Cards Home shows, in order; cards not listed are hidden. Each card once."
           },
           "tabs": {

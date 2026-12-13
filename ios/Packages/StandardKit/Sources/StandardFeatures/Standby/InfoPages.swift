@@ -49,85 +49,186 @@ struct WeatherStandbyPage: View {
         let weather = app.weather
         GeometryReader { geo in
             let wide = geo.size.width > geo.size.height
-            let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 40)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 32))
-            layout {
-                VStack(alignment: .leading, spacing: 12) {
-                    StandbyClockHeader(now: now, size: wide ? 96 : 80)
-                    if let place = weather.place {
-                        Label(place.name, systemImage: "location").font(.title3).opacity(0.7)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: wide ? 18 : 28) {
+                clockLine
                 if let report = weather.report {
-                    current(report).frame(maxWidth: .infinity, alignment: .leading)
+                    let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 48))
+                        : AnyLayout(VStackLayout(alignment: .leading, spacing: 32))
+                    layout {
+                        current(report, place: weather.place, wide: wide)
+                            .frame(maxWidth: wide ? geo.size.width * 0.42 : .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: wide ? 18 : 24) {
+                            hourly(report)
+                            daily(report, rows: wide ? 4 : 5)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 } else {
-                    placeholder(weather).frame(maxWidth: .infinity, alignment: .leading)
+                    placeholder(weather).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 }
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .task(id: Int(now.timeIntervalSince1970 / 1800)) { await app.weather.refresh() }
     }
 
-    private func current(_ report: WeatherReport) -> some View {
+    /// The time, small: on this page the weather is the main thing.
+    private var clockLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(ClockText.time(now)).font(.system(size: 22, weight: .semibold, design: .rounded)).monospacedDigit()
+            Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.system(size: 17, weight: .medium, design: .rounded))
+                .foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func current(_ report: WeatherReport, place: Place?, wide: Bool) -> some View {
         let today = report.today(now)
-        return VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .center, spacing: 16) {
+        return VStack(alignment: .leading, spacing: 10) {
+            if let place {
+                Label(place.name, systemImage: place.isCurrentLocation ? "location.fill" : "mappin")
+                    .font(.system(size: 20, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            HStack(alignment: .center, spacing: 18) {
+                Text(Self.degrees(report.temperature))
+                    .font(.system(size: wide ? 112 : 104, weight: .thin, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 Image(systemName: report.condition.symbol(isDay: report.isDay))
-                    .symbolRenderingMode(.multicolor)
-                    .font(.system(size: 64))
+                    .symbolRenderingMode(.hierarchical)
+                    .font(.system(size: 56, weight: .light))
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Self.degrees(report.temperature))
-                        .font(.system(size: 64, weight: .semibold, design: .rounded))
-                    Text(report.condition.title).font(.title3).opacity(0.75)
+            }
+            Text(report.condition.title).font(.system(size: 26, weight: .medium, design: .rounded))
+            HStack(spacing: 16) {
+                if let today { Text("H \(Self.degrees(today.high))   L \(Self.degrees(today.low))") }
+                if let feels = report.feelsLike, Int(feels.rounded()) != Int(report.temperature.rounded()) {
+                    Text("Feels \(Self.degrees(feels))")
                 }
             }
-            .accessibilityElement(children: .combine)
+            .font(.system(size: 19, weight: .medium, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
             HStack(spacing: 18) {
-                if let today {
-                    Label("\(Self.degrees(today.high)) / \(Self.degrees(today.low))", systemImage: "thermometer.medium")
-                }
-                if let feels = report.feelsLike { Text("Feels \(Self.degrees(feels))") }
-                if let chance = today?.precipitationChance, chance > 0 { Label("\(chance)%", systemImage: "drop") }
+                if let sunrise = today?.sunrise { Label(sunrise.formatted(date: .omitted, time: .shortened), systemImage: "sunrise") }
+                if let sunset = today?.sunset { Label(sunset.formatted(date: .omitted, time: .shortened), systemImage: "sunset") }
+                if let wind = report.windSpeed { Label("\(Int(wind.rounded())) km/h", systemImage: "wind") }
             }
-            .font(.headline).opacity(0.8)
-            HStack(spacing: 14) {
-                ForEach(report.upcomingHours(from: now, count: 6), id: \.time) { hour in
-                    VStack(spacing: 6) {
-                        Text(hour.time.formatted(.dateTime.hour())).font(.caption).opacity(0.6)
-                        Image(systemName: WeatherCondition(code: hour.code).symbol()).symbolRenderingMode(.multicolor)
-                        Text(Self.degrees(hour.temperature)).font(.callout.weight(.medium))
-                    }
-                    .frame(minWidth: 40)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            if let today, let sunrise = today.sunrise, let sunset = today.sunset {
-                HStack(spacing: 18) {
-                    Label(sunrise.formatted(date: .omitted, time: .shortened), systemImage: "sunrise")
-                    Label(sunset.formatted(date: .omitted, time: .shortened), systemImage: "sunset")
-                }
-                .font(.callout).opacity(0.65)
-            }
+            .font(.system(size: 16, weight: .medium, design: .rounded))
+            .foregroundStyle(.tertiary)
+            .padding(.top, 4)
             if report.isStale(at: now) {
-                Text("Updated \(report.fetchedAt.formatted(.relative(presentation: .named)))").font(.caption).opacity(0.5)
+                Text("Updated \(report.fetchedAt.formatted(.relative(presentation: .named)))")
+                    .font(.system(size: 15)).foregroundStyle(.tertiary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func hourly(_ report: WeatherReport) -> some View {
+        let hours = report.upcomingHours(from: now, count: 6)
+        return HStack(spacing: 0) {
+            ForEach(Array(hours.enumerated()), id: \.element.time) { index, hour in
+                VStack(spacing: 8) {
+                    Text(index == 0 ? "Now" : hour.time.formatted(.dateTime.hour()))
+                        .font(.system(size: 15, weight: .medium, design: .rounded))
+                        .foregroundStyle(.secondary)
+                    Image(systemName: index == 0 ? report.condition.symbol(isDay: report.isDay) : WeatherCondition(code: hour.code).symbol())
+                        .symbolRenderingMode(.hierarchical)
+                        .font(.system(size: 22))
+                        .frame(height: 26)
+                    Text(Self.degrees(index == 0 ? report.temperature : hour.temperature))
+                        .font(.system(size: 19, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                    if let chance = hour.precipitationChance, chance >= 30 {
+                        Text("\(chance)%").font(.system(size: 13, weight: .medium)).foregroundStyle(.tertiary)
+                    } else {
+                        Text(" ").font(.system(size: 13)).accessibilityHidden(true)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    /// The coming days, each with its low-to-high range on one shared scale.
+    private func daily(_ report: WeatherReport, rows: Int) -> some View {
+        let days = report.upcomingDays(from: now, count: rows)
+        let span = WeatherReport.span(of: days)
+        return VStack(spacing: 10) {
+            ForEach(days, id: \.date) { day in
+                HStack(spacing: 14) {
+                    Text(Calendar.current.isDate(day.date, inSameDayAs: now) ? "Today" : day.date.formatted(.dateTime.weekday(.abbreviated)))
+                        .font(.system(size: 18, weight: .medium, design: .rounded))
+                        .frame(width: 64, alignment: .leading)
+                    Image(systemName: WeatherCondition(code: day.code).symbol())
+                        .symbolRenderingMode(.hierarchical)
+                        .font(.system(size: 19))
+                        .frame(width: 30)
+                    Text(Self.degrees(day.low))
+                        .font(.system(size: 18, weight: .medium, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                    RangeBar(low: day.low, high: day.high, span: span)
+                        .frame(height: 6)
+                    Text(Self.degrees(day.high))
+                        .font(.system(size: 18, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .frame(width: 44, alignment: .leading)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(day.date.formatted(.dateTime.weekday(.wide))), \(WeatherCondition(code: day.code).title), \(Self.degrees(day.low)) to \(Self.degrees(day.high))")
             }
         }
     }
 
     @ViewBuilder
     private func placeholder(_ weather: WeatherStore) -> some View {
-        if !weather.isEnabled {
-            Text("Choose a place in standby settings to see the weather here.").font(.title3).opacity(0.6)
-        } else if weather.isLoading {
-            ProgressView().tint(.white)
-        } else {
-            Text(weather.lastError ?? "No forecast yet.").font(.title3).opacity(0.6)
+        VStack(alignment: .leading, spacing: 14) {
+            Image(systemName: "cloud.sun").symbolRenderingMode(.hierarchical).font(.system(size: 48, weight: .light))
+                .accessibilityHidden(true)
+            if weather.locationDenied {
+                Text("Life OS may not use your location. Choose a city in standby settings.").font(.title3).foregroundStyle(.secondary)
+            } else if !weather.isEnabled {
+                Text("Turn on the weather on Home or in standby settings.").font(.title3).foregroundStyle(.secondary)
+            } else if weather.isLocating || weather.isLoading {
+                ProgressView().tint(.white)
+            } else {
+                Text(weather.lastError ?? "No forecast yet.").font(.title3).foregroundStyle(.secondary)
+            }
         }
     }
 
     static func degrees(_ value: Double) -> String { "\(Int(value.rounded()))°" }
+}
+
+/// One day's low-to-high range on the scale of all the days shown.
+private struct RangeBar: View {
+    let low: Double
+    let high: Double
+    let span: ClosedRange<Double>?
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = geo.size.width
+            let range = span.map { max($0.upperBound - $0.lowerBound, 1) } ?? 1
+            let start = span.map { min(max((low - $0.lowerBound) / range, 0), 1) } ?? 0
+            let end = span.map { min(max((high - $0.lowerBound) / range, 0), 1) } ?? 1
+            let bar = min(width, max(geo.size.height, width * (end - start)))
+            ZStack(alignment: .leading) {
+                Capsule().fill(.quaternary)
+                Capsule().fill(.secondary)
+                    .frame(width: bar)
+                    .offset(x: min(width * start, width - bar))
+            }
+        }
+        .accessibilityHidden(true)
+    }
 }
 
 // MARK: Today
@@ -148,7 +249,7 @@ struct TodayStandbyPage: View {
                     StandbyClockHeader(now: now, size: wide ? 88 : 72)
                     if let report = app.weather.report {
                         Label(WeatherStandbyPage.degrees(report.temperature), systemImage: report.condition.symbol(isDay: report.isDay))
-                            .font(.title2).symbolRenderingMode(.multicolor).opacity(0.85)
+                            .font(.title2).symbolRenderingMode(.hierarchical).opacity(0.85)
                     }
                     ForEach(allDay) { event in
                         Text(event.title).font(.headline).lineLimit(1)

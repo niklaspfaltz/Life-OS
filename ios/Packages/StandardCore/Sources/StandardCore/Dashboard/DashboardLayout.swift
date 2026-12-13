@@ -3,6 +3,8 @@ import Foundation
 /// Sections of the Home dashboard.
 public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifiable {
     case todayOverview
+    /// The weather where the user is (or for the place they chose), now and the next hours.
+    case weather
     case agenda
     /// The day planner's suggestions for free time today.
     case dayIdeas
@@ -29,6 +31,7 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
     public var title: String {
         switch self {
         case .todayOverview: "Today"
+        case .weather: "Weather"
         case .agenda: "Agenda"
         case .dayIdeas: "Ideas for today"
         case .tasks: "Tasks"
@@ -51,6 +54,7 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
     public var summary: String {
         switch self {
         case .todayOverview: "Open tasks and what is next."
+        case .weather: "The weather where you are, now and in the next hours."
         case .agenda: "Today's appointments and time blocks."
         case .dayIdeas: "Ideas for the free time in your day."
         case .tasks: "What is due today."
@@ -72,6 +76,7 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
     public var symbol: String {
         switch self {
         case .todayOverview: "sun.max"
+        case .weather: "cloud.sun"
         case .agenda: "calendar"
         case .dayIdeas: "lightbulb"
         case .tasks: "checklist"
@@ -93,7 +98,7 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
     /// The sizes the card comes in on Home.
     public var sizes: [HomeCardSize] {
         switch self {
-        case .todayOverview, .habits, .sleep, .focus, .dailyProgress, .screenTime, .freeTime, .flipClock: [.small, .wide]
+        case .todayOverview, .weather, .habits, .sleep, .focus, .dailyProgress, .screenTime, .freeTime, .flipClock: [.small, .wide]
         case .agenda, .dayIdeas, .tasks, .replies, .myModules, .goals, .quickActions, .journalPrompt: [.wide]
         }
     }
@@ -156,7 +161,7 @@ public struct DashboardLayout: Codable, Hashable, Sendable {
     public private(set) var sizes: [DashboardSection: HomeCardSize]
 
     static let defaultOrder: [DashboardSection] = [
-        .todayOverview, .quickActions, .agenda, .dayIdeas, .tasks, .replies, .habits, .myModules, .dailyProgress, .sleep, .focus, .goals,
+        .todayOverview, .weather, .quickActions, .agenda, .dayIdeas, .tasks, .replies, .habits, .myModules, .dailyProgress, .sleep, .focus, .goals,
         .journalPrompt, .screenTime, .freeTime, .flipClock,
     ]
 

@@ -105,6 +105,25 @@ public struct WeatherReport: Codable, Hashable, Sendable {
 
     public func isFresh(at now: Date) -> Bool { now.timeIntervalSince(fetchedAt) < Self.freshFor }
     public func isStale(at now: Date) -> Bool { now.timeIntervalSince(fetchedAt) > Self.staleAfter }
+
+    /// Today and the days after it, at most `count`.
+    public func upcomingDays(from now: Date, count: Int = 5, calendar: Calendar = .current) -> [Day] {
+        Array(days.filter { calendar.isDate($0.date, inSameDayAs: now) || $0.date > now }.prefix(count))
+    }
+
+    /// The lowest low and the highest high of `days`, for drawing each day's range on one scale.
+    public static func span(of days: [Day]) -> ClosedRange<Double>? {
+        guard let low = days.map(\.low).min(), let high = days.map(\.high).max(), low <= high else { return nil }
+        return low...high
+    }
+
+    /// The first of the coming hours (within `hours`) when rain or snow is likely: a wet sky
+    /// code with a chance of at least 50 %, or no chance given.
+    public func nextWetHour(from now: Date, within hours: Int = 12) -> Hour? {
+        upcomingHours(from: now, count: hours).first { hour in
+            WeatherCondition(code: hour.code).isWet && (hour.precipitationChance ?? 100) >= 50
+        }
+    }
 }
 
 /// Open-Meteo (open-meteo.com): free, no key, no account. Only rounded coordinates are sent.

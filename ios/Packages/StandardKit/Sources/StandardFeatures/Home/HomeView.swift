@@ -247,6 +247,7 @@ struct HomeView: View {
     private func sectionView(_ section: DashboardSection, now: Date, calendar: Calendar) -> some View {
         switch section {
         case .todayOverview: overview(now: now, calendar: calendar)
+        case .weather: WeatherCard(size: .wide, now: now)
         case .agenda: agenda(now: now, calendar: calendar)
         case .tasks: tasks(now: now)
         case .habits: habits(now: now, calendar: calendar)
@@ -271,6 +272,7 @@ struct HomeView: View {
     private func smallCard(_ section: DashboardSection, now: Date, calendar: Calendar) -> some View {
         switch section {
         case .todayOverview: smallToday(now: now, calendar: calendar)
+        case .weather: WeatherCard(size: .small, now: now)
         case .habits: smallHabits(now: now, calendar: calendar)
         case .sleep: smallSleep
         case .focus: smallFocus(now: now, calendar: calendar)
