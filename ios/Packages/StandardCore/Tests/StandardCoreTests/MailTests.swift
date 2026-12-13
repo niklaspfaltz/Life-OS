@@ -110,6 +110,13 @@ import Testing
         #expect(MailProvider.provider(forAddress: "Jane@GMX.de")?.id == "gmx")
         #expect(MailProvider.provider(forAddress: "jane@web.de")?.host == "imap.web.de")
         #expect(MailProvider.provider(forAddress: "jane@company.example") == nil)
+        #expect(MailProvider.provider(forAddress: "jane@bluewin.ch")?.host == "imaps.bluewin.ch")
+        #expect(MailProvider.provider(forAddress: "jane@sunrise.ch")?.host == "imap.sunrise.ch")
+        #expect(MailProvider.provider(forAddress: "jane@freenet.de")?.host == "mx.freenet.de")
+        #expect(MailProvider.provider(forAddress: "jane@mail.de")?.host == "imap.mail.de")
+        let domains = MailProvider.all.flatMap(\.domains)
+        #expect(Set(domains).count == domains.count, "a domain picks one provider")
+        #expect(MailProvider.all.last?.id == "custom")
         #expect(Set(MailProvider.all.map(\.id)).count == MailProvider.all.count)
         for provider in MailProvider.all {
             #expect(!provider.steps.isEmpty && provider.port == 993, "\(provider.name)")

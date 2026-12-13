@@ -950,3 +950,28 @@
   files, no duplicate type names, Dynamic Type.
 * Not verified yet: the PencilKit and Vision code compiles only in CI, and
   writing has not been tried on a device.
+
+### Everything you can connect, in one place
+* Settings → Connections lists what this install can use: Apple Calendar,
+  calendar subscriptions, Apple Reminders, mail, Apple Health, Screen Time,
+  location, notifications, iCloud sync (only with iCloud) and Claude. Each
+  row says what it brings and how it stands ("2 mailboxes", "Add only",
+  "Off in the Settings app", "3 modules shared"). A tap asks iOS for the
+  permission, opens the Life OS page that manages it, or opens the Settings
+  app when only iOS can change a refusal; the page reads the permissions
+  again when you come back. The top says how many are connected.
+* Screen Time is honest about its limits: iOS gives the totals to apps only
+  with Apple's Family Controls permission, which a self-installed app does
+  not get, so it is listed as logged by you, with the goal, pauses,
+  phone-free times and reminders Life OS adds.
+* Mail: six more providers with their IMAP servers checked against the
+  providers' own help pages: freenet (IMAP access must be switched on there
+  first), mail.de, Bluewin (Swisscom; the email password from My Swisscom),
+  Sunrise, Infomaniak and Hostpoint (19 in all, plus any IMAP server). No
+  domain picks two providers.
+* Tests: StandardCore (permissions to states and actions, reminders that
+  count once shown in the planner, mail, subscriptions, Claude and iCloud
+  states, Screen Time not counted, ordering, grouping and counting, the new
+  mail domains): 307 tests in 64 suites pass. `check-ios.sh`: 137 files.
+* Not verified yet: the Connections page compiles only in CI and has not run
+  on a device.

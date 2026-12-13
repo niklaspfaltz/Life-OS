@@ -204,6 +204,7 @@ final class SmokeTests: XCTestCase {
     @MainActor
     private func openSettingsPages(_ app: XCUIApplication) {
         let pages: [(XCUIElement, String)] = [
+            (app.buttons["settings.connections"].firstMatch, "Connections"),
             (app.buttons["settings.look"].firstMatch, "Look"),
             (app.buttons["settings.layout"].firstMatch, "Home & tab bar"),
             (app.buttons["settings.journal"].firstMatch, "Journal"),
@@ -214,6 +215,7 @@ final class SmokeTests: XCTestCase {
             (app.buttons["settings.claude"].firstMatch, "Claude"),
         ]
         for (index, page) in pages.enumerated() {
+            reveal(app, page.0)
             open(app, page.0, expecting: page.1, name: String(format: "%02d Settings %@", index + 20, page.1))
             goBack(app, to: "Settings")
         }

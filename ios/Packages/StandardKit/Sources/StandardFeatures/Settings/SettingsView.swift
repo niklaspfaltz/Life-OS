@@ -6,8 +6,9 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Settings, grouped so each page holds one topic: Profile · Personalize (look, Home and tab
-/// bar, journal) · Plan and remind (planner and calendars, notifications, Apple Health) ·
+/// Settings, grouped so each page holds one topic: Profile · Connections (everything Life OS
+/// can connect to) · Personalize (look, Home and tab bar, journal) · Plan and remind (planner
+/// and calendars, notifications, Apple Health) ·
 /// Claude (access, account) · Privacy and data (iCloud, export and delete) · Help (app guide,
 /// about).
 struct SettingsView: View {
@@ -21,6 +22,15 @@ struct SettingsView: View {
                 TextField("Your name", text: $preferences.displayName)
                     .textContentType(.givenName)
             } header: { Text("Profile").sectionText() }
+
+            Section {
+                SettingsRow("Connections", symbol: "link", tint: StandardColor.accent, id: "connections") {
+                    ConnectionsView()
+                }
+            } footer: {
+                Text("Calendars, mail, Apple Health, Screen Time, Claude and more, in one place.")
+                    .sectionText()
+            }
 
             Section {
                 SettingsRow("Look", symbol: "paintpalette", tint: StandardColor.accent, value: lookSummary, id: "look") {

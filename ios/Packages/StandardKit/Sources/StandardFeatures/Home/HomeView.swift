@@ -130,7 +130,7 @@ struct HomeView: View {
                     Image(systemName: "sparkles").foregroundStyle(StandardColor.accent).accessibilityHidden(true)
                     Text("New in Life OS").font(StandardFont.headline)
                 }
-                Text("Write by hand in Knowledge with Apple Pencil or your finger. Log your free time in the evening and see each week how much of it was unproductive; your Claude can rate it. Also: directions with the right bus or train, Home widgets you arrange, new map designs and eight app icons.")
+                Text("Write by hand in Knowledge with Apple Pencil or your finger, and see everything you can connect in Settings → Connections. Log your free time in the evening and see each week how much of it was unproductive; your Claude can rate it. Also: directions with the right bus or train, Home widgets you arrange, new map designs and eight app icons.")
                     .font(StandardFont.callout)
                     .foregroundStyle(StandardColor.textSecondary)
                 HStack(spacing: StandardSpacing.s) {

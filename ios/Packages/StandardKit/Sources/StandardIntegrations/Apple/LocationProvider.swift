@@ -28,6 +28,12 @@ public final class LocationProvider: NSObject, CLLocationManagerDelegate {
     public var isAuthorized: Bool { authorization == .authorizedWhenInUse || authorization == .authorizedAlways }
     public var isDenied: Bool { authorization == .denied || authorization == .restricted }
 
+    /// Asks iOS for permission to use the location while the app is in use. iOS asks only once;
+    /// after that the answer can be changed only in the Settings app.
+    public func requestPermission() {
+        if authorization == .notDetermined { manager.requestWhenInUseAuthorization() }
+    }
+
     /// Asks for permission if needed, then for one location fix.
     public func currentLocation() async -> CLLocation? {
         if authorization == .notDetermined { manager.requestWhenInUseAuthorization() }

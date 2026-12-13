@@ -75,12 +75,13 @@ widgets or Live Activity at runtime.
 | Free time: what you did and how long (evening reflection or Free time), week in review with the unproductive share and the week before, Home card | ✅ logic and migration rules (tested) · 🟡 compile (next CI run) · 🟡 on device |
 | Hide what this install cannot use (iCloud sync, Sign in with Apple, instant delivery when the app is signed without those entitlements, e.g. a free Apple ID) | ✅ profile reading (tested) · 🟡 compile (next CI run) · 🟡 on device |
 | Handwriting in Knowledge (Apple Pencil or finger, PencilKit tools, blank/lined/grid/dotted paper, page that grows, zoom, undo/redo, text recognised on the device for search and the title, share as a picture) | ✅ page, paper and title rules (tested) · 🟡 compile (next CI run) · 🟡 on device |
+| Settings → Connections: every connection this install can use (Apple Calendar, calendar subscriptions, Apple Reminders, mail, Apple Health, Screen Time, location, notifications, iCloud, Claude) with its state; a tap connects, opens its page, or opens the Settings app after a refusal; Screen Time explained honestly (logged by hand: iOS shares it only with Family Controls) | ✅ states, actions and counts (tested) · 🟡 compile (next CI run) · 🟡 on device |
 
 ## Phase 4 — Apple integrations
 | Item | Status |
 |---|---|
 | EventKit calendars (read, create, edit one occurrence with confirmation, hide calendars, default calendar) | 🟡 |
-| Mail: 13 providers (iCloud, Gmail, Outlook/Microsoft 365, Yahoo, AOL, GMX, WEB.DE, T-Online, mailbox.org, IONOS, Posteo, Fastmail, Zoho) and any IMAP server; password/app password or OAuth with PKCE (when client IDs are configured); "Waiting for your reply" on Home (unanswered mail from people, last 14 days; set aside; opens Apple Mail) | ✅ IMAP parsing, headers, filter, OAuth (tested) · 🟡 store tests, network client and UI (next CI run / device) |
+| Mail: 19 providers (iCloud, Gmail, Outlook/Microsoft 365, Yahoo, AOL, GMX, WEB.DE, T-Online, freenet, mail.de, mailbox.org, IONOS, Posteo, Bluewin, Sunrise, Infomaniak, Hostpoint, Fastmail, Zoho) and any IMAP server; password/app password or OAuth with PKCE (when client IDs are configured); "Waiting for your reply" on Home (unanswered mail from people, last 14 days; set aside; opens Apple Mail) | ✅ IMAP parsing, headers, filter, OAuth (tested) · 🟡 store tests, network client and UI (next CI run / device) |
 | Calendar accounts overview (Google, Outlook, Exchange, Yahoo, iCloud, CalDAV through Apple Calendar), setup help for 13 providers, subscriptions by link (iCalendar parser with recurrence, exceptions, time zones; hourly refresh, offline copy, read only) | ✅ parser and models (tested) · 🟡 store tests and UI (next CI run) |
 | Apple Reminders in the planner (optional, read only) | 🟡 |
 | HealthKit (sleep, steps, distance, energy, heart rate, workouts; read only) | ✅ sleep maths · 🟡 integration |
