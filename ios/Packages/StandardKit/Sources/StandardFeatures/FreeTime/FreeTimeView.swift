@@ -190,7 +190,7 @@ struct FreeTimeView: View {
 
     private func rate(_ activity: String, as rating: FreeTimeRating) {
         perform($error) {
-            try app.preferences.updateFreeTime { try $0.rate(activity, as: rating, origin: .user, now: Date()) }
+            try app.preferences.updateFreeTime { _ = try $0.rate(activity, as: rating, origin: .user, now: Date()) }
         }
     }
 
