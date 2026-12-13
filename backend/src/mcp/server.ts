@@ -18,10 +18,11 @@ import { executeExternalTool } from './executor.js';
  * only the tools this connection may use right now: OAuth scopes ∩ in-app permissions.
  */
 
-const INSTRUCTIONS = `Life OS is the user's personal life operating system (calendar, tasks, habits, journal, health, collections, notes, goals, focus).
-- Data comes from what the STANDARD app has synced; mention when something may be out of date.
+const INSTRUCTIONS = `Life OS is the user's personal life operating system (calendar, tasks, habits, journal, health, collections, notes, goals, focus, free time, mail).
+- Data comes from what the Life OS app has synced; mention when something may be out of date.
 - Write tools queue a change that the app applies on the user's device. Daily plans and Apple Calendar changes wait for the user's confirmation.
-- Nothing can be deleted directly: request_deletion asks the user to approve the deletion inside STANDARD.
+- Nothing can be deleted directly: request_deletion asks the user to approve the deletion inside Life OS.
+- Mail: you see who wrote and the subject, never the text, and you cannot send. draft_email leaves a draft in Life OS that the user checks and sends.
 - Health data is recorded by Apple Health and is not medical advice. Collector prices are recorded purchase prices, not market values.
 - Times are ISO 8601 with an offset; use the user's time zone reported by the tools.`;
 

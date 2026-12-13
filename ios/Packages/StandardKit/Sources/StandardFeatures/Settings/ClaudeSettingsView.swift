@@ -320,6 +320,27 @@ struct ClaudeConnectionsView: View {
             Text("When Claude opens the Life OS approval page, enter this code and choose what the app may do.")
                 .sectionText()
         }
+
+        Section {
+            NavigationLink {
+                ClaudeRoutineView()
+            } label: {
+                InfoRow("Automatic routine", value: routineState)
+            }
+            .accessibilityIdentifier("claude.routine")
+        } header: {
+            Text("3 · Let Claude check in twice a day")
+                .sectionText()
+        } footer: {
+            Text("In the morning and in the evening your Claude can plan your day, draft replies to mail and rate your free time on its own. You approve and send.")
+                .sectionText()
+        }
+    }
+
+    private var routineState: String {
+        let routine = app.preferences.claudeRoutine
+        guard routine.copiedMessage != nil else { return "Not set up" }
+        return routine.copiedMessageIsCurrent(timeZone: .current) ? "Copied" : "Changed"
     }
 
     @ViewBuilder private var clientsSection: some View {

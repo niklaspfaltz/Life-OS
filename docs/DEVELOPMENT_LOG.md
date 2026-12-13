@@ -1414,3 +1414,69 @@ They now say that Claude sees mail only with Mail allowed.
   * Claude's drafts replace only Claude's untouched drafts.
 * Not verified yet: the Xcode build, and sending from a real mailbox on a
   device.
+
+### Claude twice a day on its own (user request)
+
+The user asked for Claude to fetch the new app data by itself about twice a
+day, set up together with Claude, and then do what it usually does, such as
+fitting things into the day.
+
+* **How it works:**
+  * Life OS cannot start Claude. The user's Claude account can, with
+    scheduled tasks that run in the cloud and use the account's connectors.
+    These need a paid Claude plan.
+  * Life OS writes the message that sets the tasks up, and the user pastes
+    it into Claude.
+* **Settings → Claude → Claude apps → "3 · Let Claude check in twice a
+  day" → Automatic routine.** The page appears only where Claude apps can
+  connect.
+* **Times:** morning 07:00 and evening 21:30 by default, after the evening
+  reflection where free time is logged.
+* **Steps for each run:**
+  * Morning: Plan my day, and Draft replies to mail.
+  * Evening: Draft replies, Rate my free time, and Plan tomorrow (off by
+    default).
+  * A step whose module is not on Read & write says so.
+* **Setting it up:**
+  * "Copy message for Claude" asks Claude for one scheduled task per run,
+    "Life OS morning" and "Life OS evening", at the chosen times in the
+    device's time zone. Each task gets its full instructions, because every
+    run starts without memory.
+  * "Open Claude".
+  * The message can be read before copying it.
+  * Each run's instructions can be copied on their own, to set the task up
+    by hand under Scheduled in Claude.
+  * The page shows when the message was copied, and says so when the
+    times, the steps or the time zone have changed since then.
+* **What a run may do:**
+  * The instructions use only Life OS tools and never ask the user
+    anything.
+  * Every step only proposes, drafts or rates:
+    * day plans with `create_daily_plan`, which wait for approval;
+    * at most 5 mail drafts with `draft_email`, only where the sender and
+      subject are enough, never inventing facts;
+    * ratings with `rate_free_time`, never over the user's own.
+  * Runs never delete, never ask for deletions, and never change Apple
+    Calendar entries.
+  * A step whose tools are not available, because access was turned off,
+    is left out.
+* The MCP server's instructions now say "Life OS" instead of the code name,
+  and explain mail: Claude sees the sender and subject, never the text, and
+  cannot send.
+* App Guide version 10, with a new feature in the Claude chapter: "Twice a
+  day on its own".
+* **Tests:** `ClaudeRoutineTests` (StandardCore) check:
+  * the defaults;
+  * that steps stay in their runs and times in their ranges;
+  * one task per run in the message;
+  * that only chosen steps are named;
+  * that every tool named exists, and that each step writes only to its
+    own module;
+  * missing access;
+  * that a copied message goes out of date;
+  * saved settings, old and new.
+* **Not verified yet:**
+  * compiling in Xcode;
+  * a scheduled task created in a real Claude account. Whether a custom
+    connector's tools run without asking depends on the user's Claude
+    settings, and the page says so.

@@ -7,7 +7,7 @@ import Foundation
 public enum AppGuide {
     /// Raised when the guide gains something worth showing to people who already saw it:
     /// Home then offers "What's new" once.
-    public static let version = 9
+    public static let version = 10
 
     public struct Feature: Hashable, Sendable {
         public let title: String
@@ -138,6 +138,7 @@ public enum AppGuide {
                 features: [
                     Feature(title: "You decide", detail: "Turn access on per module. Journal, Health and Mail stay off unless you turn them on."),
                     Feature(title: "Drafts for you", detail: "With Mail on, ask Claude to answer a mail or write one. The draft waits on Home under Drafts to check; you change it if you like and send it. Claude never sends mail and never sees what a mail says."),
+                    Feature(title: "Twice a day on its own", detail: "In Settings → Claude → Claude apps → Automatic routine, choose times and what Claude does, then copy the message into Claude. Claude sets up scheduled tasks that plan your day, draft replies and rate your free time; you approve and send."),
                     Feature(title: "Nothing silent", detail: "Claude never deletes without your approval, and every action is in the activity log."),
                     Feature(title: "Look and layout", detail: "Claude can suggest a new look or Home layout; it changes only after you approve, and you can undo it."),
                 ],

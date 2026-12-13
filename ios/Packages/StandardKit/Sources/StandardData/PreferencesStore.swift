@@ -36,7 +36,7 @@ public final class PreferencesStore {
         case planning, morningPlannerShownDay, freeTime
         case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed, mailSettings
         case notifications
-        case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
+        case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, claudeRoutine, healthConnected, calendarConnected
         case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, weatherFollowsLocation, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps, faith, photoOfDayReminder, screenTime
 
         /// Synced through iCloud key-value storage.
@@ -93,6 +93,8 @@ public final class PreferencesStore {
     /// Whether this device applies commands from external Claude clients. Only one device
     /// should; it is set when external access is turned on here.
     public var handlesClaudeRequests: Bool { didSet { store(handlesClaudeRequests, .handlesClaudeRequests) } }
+    /// Times and steps of the routine the user's Claude runs as scheduled tasks (device only).
+    public var claudeRoutine: ClaudeRoutine { didSet { store(claudeRoutine, .claudeRoutine) } }
     /// The user connected Apple Health in STANDARD (read authorisation itself is not observable).
     public var healthConnected: Bool { didSet { store(healthConnected, .healthConnected) } }
     public var calendarConnected: Bool { didSet { store(calendarConnected, .calendarConnected) } }
@@ -179,6 +181,7 @@ public final class PreferencesStore {
         onboardingCompleted = load(Bool.self, .onboardingCompleted) ?? false
         claudePermissions = load(ClaudePermissions.self, .claudePermissions) ?? .default
         handlesClaudeRequests = load(Bool.self, .handlesClaudeRequests) ?? false
+        claudeRoutine = load(ClaudeRoutine.self, .claudeRoutine) ?? ClaudeRoutine()
         healthConnected = load(Bool.self, .healthConnected) ?? false
         calendarConnected = load(Bool.self, .calendarConnected) ?? false
         journalLockEnabled = load(Bool.self, .journalLockEnabled) ?? false
@@ -298,6 +301,7 @@ public final class PreferencesStore {
         onboardingCompleted = false
         claudePermissions = .default
         handlesClaudeRequests = false
+        claudeRoutine = ClaudeRoutine()
         healthConnected = false
         calendarConnected = false
         journalLockEnabled = false
