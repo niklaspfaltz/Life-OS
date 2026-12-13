@@ -24,7 +24,7 @@ struct SettingsView: View {
             } header: { Text("Profile").sectionText() }
 
             Section {
-                SettingsRow("Connections", symbol: "link", tint: StandardColor.accent, id: "connections") {
+                SettingsRow("Connections", symbol: "link", id: "connections") {
                     ConnectionsView()
                 }
             } footer: {
@@ -33,47 +33,47 @@ struct SettingsView: View {
             }
 
             Section {
-                SettingsRow("Look", symbol: "paintpalette", tint: StandardColor.accent, value: lookSummary, id: "look") {
+                SettingsRow("Look", symbol: "paintpalette", value: lookSummary, id: "look") {
                     LookSettingsPage()
                 }
-                SettingsRow("Home & tab bar", symbol: "square.grid.2x2", tint: AppModule.home.tint, id: "layout") {
+                SettingsRow("Home & tab bar", symbol: "square.grid.2x2", id: "layout") {
                     LayoutSettingsView()
                 }
-                SettingsRow("Journal", symbol: AppModule.journal.symbol, tint: AppModule.journal.tint,
+                SettingsRow("Journal", symbol: AppModule.journal.symbol,
                             value: preferences.journalStyle.title, id: "journal") {
                     JournalSettingsView()
                 }
-                SettingsRow("Standby", symbol: "display", tint: StandardColor.informative,
+                SettingsRow("Standby", symbol: "display",
                             value: preferences.weatherPlace?.name, id: "standby") {
                     StandbySettingsView()
                 }
-                SettingsRow("Faith", symbol: "sun.horizon", tint: StandardColor.warning,
+                SettingsRow("Faith", symbol: "sun.horizon",
                             value: preferences.faith.faith == .notSaying ? nil : preferences.faith.faith.title, id: "faith") {
                     FaithSettingsView()
                 }
             } header: { Text("Personalize").sectionText() }
 
             Section {
-                SettingsRow("Planner & calendars", symbol: AppModule.planner.symbol, tint: AppModule.planner.tint, id: "planner") {
+                SettingsRow("Planner & calendars", symbol: AppModule.planner.symbol, id: "planner") {
                     PlannerSettingsView()
                 }
-                SettingsRow("Mail", symbol: "envelope", tint: StandardColor.informative, value: mailSummary, id: "mail") {
+                SettingsRow("Mail", symbol: "envelope", value: mailSummary, id: "mail") {
                     MailSettingsView()
                 }
-                SettingsRow("Notifications", symbol: "bell", tint: StandardColor.warning, id: "notifications") {
+                SettingsRow("Notifications", symbol: "bell", id: "notifications") {
                     NotificationSettingsView()
                 }
-                SettingsRow("Apple Health", symbol: AppModule.health.symbol, tint: AppModule.health.tint,
+                SettingsRow("Apple Health", symbol: AppModule.health.symbol,
                             value: preferences.healthConnected ? "Connected" : nil, id: "health") {
                     HealthSettingsView()
                 }
             } header: { Text("Plan & remind").sectionText() }
 
             Section {
-                SettingsRow("Claude", symbol: "sparkle", tint: StandardColor.accent, value: claudeSummary, id: "claude") {
+                SettingsRow("Claude", symbol: "sparkle", value: claudeSummary, id: "claude") {
                     ClaudeSettingsView()
                 }
-                SettingsRow("Account", symbol: "person.crop.circle", tint: StandardColor.informative, value: accountSummary, id: "account") {
+                SettingsRow("Account", symbol: "person.crop.circle", value: accountSummary, id: "account") {
                     AccountSettingsView()
                 }
             } header: {
@@ -86,12 +86,12 @@ struct SettingsView: View {
 
             Section {
                 if app.capabilities.iCloud {
-                    SettingsRow("iCloud sync", symbol: "icloud", tint: StandardColor.informative,
+                    SettingsRow("iCloud sync", symbol: "icloud",
                                 value: preferences.iCloudSync ? "On" : "Off", id: "sync") {
                         SyncSettingsView()
                     }
                 }
-                SettingsRow("Your data", symbol: "tray.full", tint: StandardColor.positive, id: "data") {
+                SettingsRow("Your data", symbol: "tray.full", id: "data") {
                     DataSettingsView()
                 }
             } header: { Text("Privacy & data").sectionText() }
@@ -99,7 +99,7 @@ struct SettingsView: View {
             Section {
                 Button { showsGuide = true } label: {
                     Label { Text("App guide").foregroundStyle(StandardColor.textPrimary) } icon: {
-                        SettingsIcon(symbol: "questionmark.circle", tint: StandardColor.accent)
+                        SettingsIcon(symbol: "questionmark.circle")
                     }
                 }
                 .accessibilityIdentifier("settings.guide")
@@ -155,16 +155,14 @@ struct SettingsView: View {
 struct SettingsRow<Destination: View>: View {
     let title: String
     let symbol: String
-    let tint: Color
     let value: String?
     let id: String
     let destination: () -> Destination
 
-    init(_ title: String, symbol: String, tint: Color, value: String? = nil, id: String,
+    init(_ title: String, symbol: String, value: String? = nil, id: String,
          @ViewBuilder destination: @escaping () -> Destination) {
         self.title = title
         self.symbol = symbol
-        self.tint = tint
         self.value = value
         self.id = id
         self.destination = destination
@@ -181,16 +179,17 @@ struct SettingsRow<Destination: View>: View {
                     Text(title)
                 }
             } icon: {
-                SettingsIcon(symbol: symbol, tint: tint)
+                SettingsIcon(symbol: symbol)
             }
         }
         .accessibilityIdentifier("settings.\(id)")
     }
 }
 
+/// A settings icon. Every row uses the accent, so no colour seems to mean more than another.
 struct SettingsIcon: View {
     let symbol: String
-    let tint: Color
+    var tint: Color = StandardColor.accent
 
     var body: some View {
         Image(systemName: symbol)
@@ -209,17 +208,24 @@ struct LookSettingsPage: View {
     var body: some View {
         @Bindable var preferences = app.preferences
         Form {
+            // Segments, not menus: a menu was still closing while the whole app changed to
+            // light or dark, which showed as a flash.
             Section {
-                Picker("Appearance", selection: $preferences.appearance) {
-                    ForEach(AppearancePreference.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
+                LabeledSegments("Appearance", selection: $preferences.appearance, options: AppearancePreference.allCases) { $0.title }
                 AccentPicker(selection: $preferences.accent)
-                Picker("Spacing", selection: $preferences.density) {
-                    ForEach(LayoutDensity.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
+                LabeledSegments("Spacing", selection: $preferences.density, options: LayoutDensity.allCases) { $0.title }
             } footer: {
                 Text("Widgets and the focus Live Activity use the accent too. The journal has its own designs in Settings → Journal.")
                     .sectionText()
+            }
+            Section {
+                DensityPreview()
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+            } header: {
+                Text("Preview").sectionText()
+            } footer: {
+                Text("Compact fits more on Home and in the planner; Comfortable gives everything more room.").sectionText()
             }
             Section {
                 AppIconPicker()
@@ -232,6 +238,58 @@ struct LookSettingsPage: View {
         .scrollContentBackground(.hidden)
         .standardScreen()
         .navigationTitle("Look")
+    }
+}
+
+/// A label above a segmented picker (a segmented picker alone shows no label).
+private struct LabeledSegments<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [Value]
+    let label: (Value) -> String
+
+    init(_ title: String, selection: Binding<Value>, options: [Value], label: @escaping (Value) -> String) {
+        self.title = title
+        _selection = selection
+        self.options = options
+        self.label = label
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: StandardSpacing.xs) {
+            Text(title).font(StandardFont.body)
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.self) { Text(label($0)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel(title)
+        }
+        .padding(.vertical, StandardSpacing.xxs)
+    }
+}
+
+/// Two sample Home cards in the spacing chosen above, so a change shows right away.
+private struct DensityPreview: View {
+    @Environment(\.standardDensity) private var density
+
+    var body: some View {
+        VStack(spacing: density.sectionSpacing) {
+            sample(caption: "Next up", text: "Team call at 10:00")
+            sample(caption: "Today", text: "3 tasks left")
+        }
+        .animation(StandardMotion.spring, value: density)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Preview: two cards in the \(density.title) spacing")
+    }
+
+    private func sample(caption: String, text: String) -> some View {
+        StandardCard {
+            VStack(alignment: .leading, spacing: StandardSpacing.xxs) {
+                Text(caption.uppercased()).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                Text(text).font(StandardFont.headline).foregroundStyle(StandardColor.textPrimary)
+            }
+        }
     }
 }
 

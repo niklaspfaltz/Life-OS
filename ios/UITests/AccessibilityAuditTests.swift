@@ -142,6 +142,10 @@ final class AccessibilityAuditTests: XCTestCase {
         // the run before did not, with the same code. So their findings count when a second audit
         // of the settled screen reports them again; the others are listed, not failing.
         if types.isSubset(of: Self.largestSizeTypes), !failures.isEmpty {
+            // The first audit changes the text size and back; lists measure their rows again a
+            // moment later. 5bf3b17 flagged Habits, My modules and Travel in both audits taken
+            // right after one another, while 21fab36 flagged none of them with the same code.
+            Thread.sleep(forTimeInterval: 2)
             waitForSettledScreen(app)
             let again = Set(auditOnce(app, screen: screen, bars: bars, types: types).failures)
             findings.notReproduced += failures.filter { !again.contains($0) }

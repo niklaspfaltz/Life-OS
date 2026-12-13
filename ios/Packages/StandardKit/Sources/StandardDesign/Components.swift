@@ -472,6 +472,18 @@ public struct FilterChip: View {
     }
 }
 
+/// Every switch in the accent. Before, a switch took whatever tint was nearest: the accent on
+/// screens with `standardScreen()`, charcoal under the tab bar's tint, the system green in sheets.
+public struct StandardToggleStyle: ToggleStyle {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration)
+            .toggleStyle(.switch)
+            .tint(StandardColor.accent)
+    }
+}
+
 /// Screen background + standard list styling.
 public struct StandardScreen: ViewModifier {
     @Environment(\.standardDensity) private var density

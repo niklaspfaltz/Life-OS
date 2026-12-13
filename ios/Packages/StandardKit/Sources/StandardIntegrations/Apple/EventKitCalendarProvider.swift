@@ -47,6 +47,12 @@ public final class EventKitCalendarProvider: CalendarProviding, AppleRemindersPr
         return access
     }
 
+    public func refreshSources() {
+        guard access.canRead else { return }
+        known = [:]
+        store.refreshSourcesIfNecessary()
+    }
+
     public func calendars() -> [CalendarInfo] {
         guard access.canRead else { return [] }
         return store.calendars(for: .event)

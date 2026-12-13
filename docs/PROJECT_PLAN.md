@@ -73,9 +73,12 @@ widgets or Live Activity at runtime.
 | Screen time: log + goal + trend, mindful pause (Shortcuts), phone-free times, bedtime, weekly check-in | ✅ logic (tested) · 🟡 Shortcuts flow on device · ❌ app blocking (needs Family Controls entitlement) |
 | Standby from the charger: Open Standby shortcut action (per screen), ShortcutsLink + automation steps, links per screen, open/close with the charger in the app, standby above open sheets | ✅ links and power logic (tested) · 🟡 automation and presentation on device |
 | Free time: what you did and how long (evening reflection or Free time), week in review with the unproductive share and the week before, Home card | ✅ logic and migration rules (tested) · ✅ compiles (21fab36) · 🟡 on device |
-| Hide what this install cannot use (iCloud sync, Sign in with Apple, instant delivery when the app is signed without those entitlements, e.g. a free Apple ID) | ✅ profile reading (tested) · 🟡 compile (next CI run) · 🟡 on device |
+| Hide what this install cannot use (iCloud sync, Sign in with Apple, instant delivery when the app is signed without those entitlements, e.g. a free Apple ID) | ✅ profile reading (tested) · ✅ compiles (21fab36) · 🟡 on device |
 | Handwriting in Knowledge (Apple Pencil or finger, PencilKit tools, blank/lined/grid/dotted paper, page that grows, zoom, undo/redo, text recognised on the device for search and the title, share as a picture) | ✅ page, paper and title rules (tested) · ✅ compiles (17feb73) · 🟡 on device |
 | Settings → Connections: every connection this install can use (Apple Calendar, calendar subscriptions, Apple Reminders, mail, Apple Health, Screen Time, location, notifications, iCloud, Claude) with its state; a tap connects, opens its page, or opens the Settings app after a refusal; Screen Time explained honestly (logged by hand: iOS shares it only with Family Controls) | ✅ states, actions and counts (tested) · ✅ compiles (17feb73) · 🟡 on device |
+| Fixes from the 17feb73 build: the name keyboard closes in onboarding, its page dots sit below the page; switching Light/Dark fades instead of flashing and standby no longer leaves the app dark; Look uses segments and previews the spacing; every icon and switch in the accent | 🟡 compile (next CI run) · 🟡 on device |
+| Pull to refresh (Home, planner): calendar accounts sync, subscriptions download again, Home's entries are read again before the spinner ends; weather and mail come along on Home | 🟡 compile (next CI run) · 🟡 on device |
+| Standby always landscape on iPhone, also with Portrait Orientation Lock (Settings → Standby → Display, on by default) | ✅ setting (tested) · 🟡 compile (next CI run) · 🟡 on device |
 
 ## Phase 4 — Apple integrations
 | Item | Status |

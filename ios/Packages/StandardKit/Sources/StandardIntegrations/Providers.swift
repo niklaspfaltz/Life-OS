@@ -46,10 +46,14 @@ public protocol CalendarProviding: AnyObject {
     func createEvent(_ draft: EventDraft, calendarID: String?) throws -> AgendaEvent
     /// Changes one occurrence. Callers must have the user's confirmation.
     func updateEvent(externalID: String, patch: EventPatch) throws
+    /// Asks the calendar accounts to fetch what changed on their servers (pull to refresh).
+    /// What they bring arrives later, as a change.
+    func refreshSources()
 }
 
 public extension CalendarProviding {
     var providesEvents: Bool { access.canRead }
+    func refreshSources() {}
 }
 
 /// Apple Health through HealthKit (read only).

@@ -61,11 +61,13 @@ public struct StandbySettings: Codable, Hashable, Sendable {
     public var openWhenCharging: Bool
     /// Closes standby again when the device is taken off the charger.
     public var closeWhenUnplugged: Bool
+    /// iPhone shows standby sideways, also with Portrait Orientation Lock on.
+    public var alwaysLandscape: Bool
 
     public init(pages: [StandbyPage] = StandbyPage.defaultPages, showsSeconds: Bool = false, nightDim: Bool = true,
                 nightStartHour: Int = 22, nightEndHour: Int = 7,
                 worldClockZones: [String] = ["Europe/London", "America/New_York", "Asia/Tokyo"],
-                openWhenCharging: Bool = false, closeWhenUnplugged: Bool = true) {
+                openWhenCharging: Bool = false, closeWhenUnplugged: Bool = true, alwaysLandscape: Bool = true) {
         self.pages = pages
         self.showsSeconds = showsSeconds
         self.nightDim = nightDim
@@ -74,6 +76,7 @@ public struct StandbySettings: Codable, Hashable, Sendable {
         self.worldClockZones = worldClockZones
         self.openWhenCharging = openWhenCharging
         self.closeWhenUnplugged = closeWhenUnplugged
+        self.alwaysLandscape = alwaysLandscape
     }
 
     public init(from decoder: Decoder) throws {
@@ -90,6 +93,7 @@ public struct StandbySettings: Codable, Hashable, Sendable {
             .filter { TimeZone(identifier: $0) != nil }
         openWhenCharging = (try? c.decodeIfPresent(Bool.self, forKey: .openWhenCharging)) ?? nil ?? d.openWhenCharging
         closeWhenUnplugged = (try? c.decodeIfPresent(Bool.self, forKey: .closeWhenUnplugged)) ?? nil ?? d.closeWhenUnplugged
+        alwaysLandscape = (try? c.decodeIfPresent(Bool.self, forKey: .alwaysLandscape)) ?? nil ?? d.alwaysLandscape
     }
 
     /// The pages standby shows when opened at `requested`: the enabled pages, plus the

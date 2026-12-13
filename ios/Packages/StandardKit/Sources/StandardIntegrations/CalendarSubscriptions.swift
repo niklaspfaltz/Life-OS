@@ -223,6 +223,7 @@ public final class SubscribedCalendarProvider: CalendarProviding {
     public var providesEvents: Bool { base.providesEvents || subscriptions.hasEnabledSubscriptions }
     public func requestAccess() async -> CalendarAccess { await base.requestAccess() }
     public func calendars() -> [CalendarInfo] { base.calendars() }
+    public func refreshSources() { base.refreshSources() }
 
     public func events(in range: DateInterval) -> [AgendaEvent] {
         dismissals().partition(allEvents(in: range)).kept

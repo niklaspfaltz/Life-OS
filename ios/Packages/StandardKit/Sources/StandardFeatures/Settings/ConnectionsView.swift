@@ -243,8 +243,10 @@ private struct ConnectionLabel: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The accent like every other settings icon; grey while not connected (the state line
+    /// below says how it stands).
     private var tint: Color {
-        item.state.isConnected ? StandardColor.positive : StandardColor.textSecondary
+        item.state.isConnected ? StandardColor.accent : StandardColor.textSecondary
     }
 
     private var stateColor: Color {

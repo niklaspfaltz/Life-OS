@@ -177,6 +177,8 @@ public final class AppModel {
         openEveningReflectionIfDue()
         refreshSnapshot()
         account.refresh()
+        // Calendar accounts fetch what changed while the app was away (only if their copy is old).
+        calendarProvider.refreshSources()
         Task { await calendarSubscriptions.refreshStale() }
         Task { await mail.checkIfNeeded() }
         Task { await weather.refresh() }
@@ -215,6 +217,27 @@ public final class AppModel {
         externalChangeCount &+= 1
         refreshSnapshot()
         bridge.markDirty()
+    }
+
+    /// Pull to refresh (Home, the planner). The calendar accounts are asked for what changed on
+    /// their servers, subscribed calendars are downloaded again, and Home's entries are read
+    /// again before the spinner goes away (before, the refresh only queued a rebuild and ended
+    /// at once, and nothing asked the accounts to sync). Weather and mail come along on Home.
+    public func refreshCalendars() async {
+        calendarProvider.refreshSources()
+        await calendarSubscriptions.refreshAll()
+        externalChangeCount &+= 1
+        bridge.markDirty()
+        snapshotTask?.cancel()
+        await writeSnapshot()
+    }
+
+    /// Everything Home shows from outside the app: calendars, weather and mail.
+    public func refreshHome() async {
+        async let weatherDone: Void = weather.refresh(force: true)
+        async let mailDone: Void = mail.checkIfNeeded()
+        await refreshCalendars()
+        _ = await (weatherDone, mailDone)
     }
 
     public func open(_ url: URL) {

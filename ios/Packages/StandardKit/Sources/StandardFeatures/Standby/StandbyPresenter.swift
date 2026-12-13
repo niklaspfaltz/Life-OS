@@ -5,6 +5,7 @@ import StandardCore
 import StandardData
 import StandardDesign
 import StandardIntegrations
+import StandardShared
 
 /// Shows standby above everything on screen, open sheets and editors included, so nothing
 /// the user had open is closed or lost: closing standby returns to it. Home, Settings, links
@@ -64,7 +65,11 @@ final class StandbyPresenter {
         let view = StandbyView(start: page, firstPage: first, route: route, onClose: { [weak self] in self?.close() })
             .environment(app)
             .environment(\.standardDensity, app.preferences.density)
+            .toggleStyle(StandardToggleStyle())
             .tint(StandardColor.textPrimary)
+        // Set before presenting, so the screen turns as it appears (StandbyView keeps it).
+        OrientationPolicy.allowsLandscape = true
+        OrientationPolicy.landscapeOnly = app.preferences.standby.alwaysLandscape
         let host = StandbyHostingController(rootView: AnyView(view))
         host.modalPresentationStyle = .fullScreen
         host.modalTransitionStyle = .crossDissolve
@@ -83,6 +88,8 @@ final class StandbyPresenter {
             guard let self, self.presentation == id, self.host == nil else { return }
             self.presentation = nil
             app.isStandbyShowing = false
+            // Not showing after all: the app must not stay sideways.
+            Self.resetOrientation()
             if attempt < 8 { self.present(page: page, app: app, overOtherScreens: overOtherScreens, attempt: attempt + 1) }
         }
     }
@@ -93,8 +100,23 @@ final class StandbyPresenter {
         presentation = nil
         host?.onGone = nil
         host = nil
+        Self.resetOrientation()
+        // The app's own appearance again, in case anything carried standby's dark over.
+        app?.preferences.appearance.applyToWindows(animated: false)
         app?.standbyDidClose(openDue: next == nil && !coversOtherScreen)
         next?()
+    }
+
+    /// Upright again (StandbyView does the same when it goes; this covers a standby that never appeared).
+    private static func resetOrientation() {
+        guard OrientationPolicy.allowsLandscape || OrientationPolicy.landscapeOnly else { return }
+        OrientationPolicy.allowsLandscape = false
+        OrientationPolicy.landscapeOnly = false
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        scene.windows.first?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in }
+        }
     }
 
     /// The view controller at the top of the foreground window's presentation chain, or nil
@@ -126,6 +148,13 @@ final class StandbyHostingController: UIHostingController<AnyView> {
         super.viewDidLoad()
         // Dark whatever the app's appearance, which is set on the window.
         overrideUserInterfaceStyle = .dark
+    }
+
+    // Sideways from the moment it appears when standby is set to always landscape.
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { OrientationPolicy.mask }
+
+    override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation {
+        OrientationPolicy.landscapeOnly ? .landscapeRight : super.preferredInterfaceOrientationForPresentation
     }
 
     override func viewDidDisappear(_ animated: Bool) {

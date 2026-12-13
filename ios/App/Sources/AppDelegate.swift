@@ -19,8 +19,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     /// iPhone stays upright except on the standby screen; iPad turns freely.
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        if UIDevice.current.userInterfaceIdiom == .pad { return .all }
-        return MainActor.assumeIsolated { OrientationPolicy.allowsLandscape } ? .allButUpsideDown : .portrait
+        MainActor.assumeIsolated { OrientationPolicy.mask }
     }
 
     @MainActor

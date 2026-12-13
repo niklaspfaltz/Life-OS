@@ -57,13 +57,16 @@ struct StandbyView: View {
             .contentShape(Rectangle())
             .onTapGesture { toggleControls() }
         }
-        .preferredColorScheme(.dark)
+        // Dark here only: `preferredColorScheme` would reach the window below and leave the
+        // whole app dark after standby closed. The hosting controller is dark too.
+        .environment(\.colorScheme, .dark)
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .onAppear {
             if !pages.contains(page) { page = pages[0] }
             UIApplication.shared.isIdleTimerDisabled = true
             OrientationPolicy.allowsLandscape = true
+            OrientationPolicy.landscapeOnly = settings.alwaysLandscape
             updateOrientation()
             scheduleHide()
             Task { await app.weather.refresh() }
@@ -71,8 +74,14 @@ struct StandbyView: View {
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             OrientationPolicy.allowsLandscape = false
+            OrientationPolicy.landscapeOnly = false
             updateOrientation(portrait: true)
             hideTask?.cancel()
+        }
+        // Switched in standby's own settings sheet.
+        .onChange(of: settings.alwaysLandscape) { _, sideways in
+            OrientationPolicy.landscapeOnly = sideways
+            updateOrientation()
         }
         // Standby is hosted outside the app's scene, so the app's own notifications say when
         // it comes back (the screen stays on only while STANDARD is in front).
@@ -155,8 +164,13 @@ struct StandbyView: View {
             current.setNeedsUpdateOfSupportedInterfaceOrientations()
             controller = current.presentedViewController
         }
-        if portrait, UIDevice.current.userInterfaceIdiom == .phone {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        // Asked for outright, the turn happens with Portrait Orientation Lock on too (the way
+        // video players go full screen).
+        if portrait {
             scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in }
+        } else if OrientationPolicy.landscapeOnly {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape)) { _ in }
         }
     }
 }

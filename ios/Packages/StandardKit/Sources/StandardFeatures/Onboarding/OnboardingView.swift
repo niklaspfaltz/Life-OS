@@ -22,6 +22,7 @@ struct AppGuideView: View {
     let mode: Mode
     @State private var step = 0
     @State private var name = ""
+    @FocusState private var nameFocused: Bool
     @State private var calendarAccess: CalendarAccess?
     @State private var choosingCalendars = false
     @State private var healthRequested = false
@@ -56,10 +57,12 @@ struct AppGuideView: View {
                     page(pages[index]).tag(index)
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: .always))
-            .indexViewStyle(.page(backgroundDisplayMode: .always))
+            // The system's page dots sit on top of the page and covered its last lines; these sit
+            // below it instead.
+            .tabViewStyle(.page(indexDisplayMode: .never))
 
             VStack(spacing: StandardSpacing.s) {
+                PageDots(count: pages.count, current: step)
                 Button(step == last ? (mode == .firstRun ? "Start" : "Done") : "Continue") { advance(last: last) }
                     .buttonStyle(PrimaryButtonStyle())
                 if mode == .firstRun && step < last {
@@ -76,6 +79,8 @@ struct AppGuideView: View {
             .padding(StandardSpacing.screenMargin)
         }
         .standardScreen()
+        // Moving on, by button or by swiping, puts the keyboard away.
+        .onChange(of: step) { _, _ in nameFocused = false }
         .sheet(isPresented: $choosingCalendars) {
             NavigationStack { CalendarChoiceView(showsDone: true) }
         }
@@ -113,8 +118,12 @@ struct AppGuideView: View {
                         .font(StandardFont.headline)
                         .padding(StandardSpacing.m)
                         .background(StandardColor.surface, in: RoundedRectangle(cornerRadius: StandardRadius.medium))
-                        .submitLabel(.continue)
-                        .onSubmit { advance(last: pages.count - 1) }
+                        .focused($nameFocused)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            nameFocused = false
+                            saveName()
+                        }
                 }
                 Text("The next pages show what Life OS can do. Pick a look and how you like to journal on the way, or skip and do it later in Settings.")
                     .font(StandardFont.footnote)
@@ -123,6 +132,7 @@ struct AppGuideView: View {
             .padding(StandardSpacing.screenMargin)
             .padding(.top, StandardSpacing.xxl)
         }
+        .scrollDismissesKeyboard(.immediately)
     }
 
     private func chapterPage(_ chapter: AppGuide.Chapter) -> some View {
@@ -292,6 +302,7 @@ struct AppGuideView: View {
     }
 
     private func advance(last: Int) {
+        nameFocused = false
         if step == 0, mode == .firstRun { saveName() }
         if step < last {
             withAnimation { step += 1 }
@@ -352,6 +363,26 @@ private struct ConnectionRow: View {
                 }
             }
         }
+    }
+}
+
+/// Where the guide is: one dot per page, the current one in the accent colour.
+private struct PageDots: View {
+    let count: Int
+    let current: Int
+
+    var body: some View {
+        HStack(spacing: 7) {
+            ForEach(0..<count, id: \.self) { index in
+                Circle()
+                    .fill(index == current ? StandardColor.accent : StandardColor.separator)
+                    .frame(width: index == current ? 8 : 6, height: index == current ? 8 : 6)
+            }
+        }
+        .frame(minHeight: 12)
+        .animation(StandardMotion.spring, value: current)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Page \(current + 1) of \(count)")
     }
 }
 

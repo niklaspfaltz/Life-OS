@@ -74,8 +74,9 @@ public struct RootView: View {
         .tint(StandardColor.textPrimary)
         // Light, Dark or System for every window. `preferredColorScheme(nil)` does not go back to
         // the system setting once Light or Dark was chosen, so the windows carry the choice.
-        .onChange(of: app.preferences.appearance, initial: true) { _, appearance in appearance.applyToWindows() }
-        .environment(\.standardDensity, app.preferences.density)
+        .onChange(of: app.preferences.appearance, initial: true) { old, appearance in
+            appearance.applyToWindows(animated: old != appearance)
+        }
         .onChange(of: app.preferences.accent, initial: true) { _, accent in StandardTheme.shared.accent = accent }
         .sheet(item: $sheet, onDismiss: {
             app.showsDayPlanner = false
@@ -132,6 +133,10 @@ public struct RootView: View {
             guard phase == .active, watchesPower else { return }
             powerChanged(to: .current, active: true, opens: false)
         }
+        // Last, so the sheets and covers above get them too (an environment set inside a
+        // `.sheet` does not reach the sheet): the spacing, and every switch in the accent.
+        .environment(\.standardDensity, app.preferences.density)
+        .toggleStyle(StandardToggleStyle())
     }
 
     /// Battery monitoring is on only while it is needed: to open standby when plugged in, or
@@ -218,9 +223,44 @@ extension AppearancePreference {
 
     /// Sets the style on every window of the app, sheets and covers included; `.unspecified`
     /// follows the system again. Standby stays dark on its own (`StandbyHostingController`).
-    @MainActor func applyToWindows() {
-        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
-            for window in scene.windows { window.overrideUserInterfaceStyle = userInterfaceStyle }
+    ///
+    /// It runs after the current update, not inside it: switching the windows while SwiftUI is
+    /// still drawing the change (or a picker is still closing) left parts of the screen in the
+    /// old style. With `animated` the switch fades instead of flashing.
+    @MainActor func applyToWindows(animated: Bool = false) {
+        let style = userInterfaceStyle
+        DispatchQueue.main.async {
+            for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+                for window in scene.windows where window.overrideUserInterfaceStyle != style {
+                    if animated, !UIAccessibility.isReduceMotionEnabled, !window.isHidden {
+                        UIView.transition(with: window, duration: 0.3, options: [.transitionCrossDissolve, .allowUserInteraction]) {
+                            window.overrideUserInterfaceStyle = style
+                        }
+                    } else {
+                        window.overrideUserInterfaceStyle = style
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A module in a list: its icon in the accent colour (every module the same, so no colour seems
+/// to mean more than another) and its name. At the accessibility text sizes the name stands
+/// alone: next to the icon, words like "Knowledge" broke in the middle.
+struct ModuleRowLabel: View {
+    let module: AppModule
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            Text(module.title)
+        } else {
+            Label {
+                Text(module.title)
+            } icon: {
+                Image(systemName: module.symbol).foregroundStyle(StandardColor.accent)
+            }
         }
     }
 }
@@ -260,23 +300,11 @@ struct MoreView: View {
             }
             Section {
                 ForEach(modules) { module in
-                    NavigationLink(value: module) {
-                        Label {
-                            Text(module.title)
-                        } icon: {
-                            Image(systemName: module.symbol).foregroundStyle(module.tint)
-                        }
-                    }
+                    NavigationLink(value: module) { ModuleRowLabel(module: module) }
                 }
             }
             Section {
-                NavigationLink(value: AppModule.settings) {
-                    Label {
-                        Text(AppModule.settings.title)
-                    } icon: {
-                        Image(systemName: AppModule.settings.symbol).foregroundStyle(AppModule.settings.tint)
-                    }
-                }
+                NavigationLink(value: AppModule.settings) { ModuleRowLabel(module: .settings) }
             }
         }
         .listStyle(.insetGrouped)

@@ -106,8 +106,8 @@ public enum StandardSpacing {
 }
 
 public extension LayoutDensity {
-    /// Space between the sections of a screen.
-    var sectionSpacing: CGFloat { self == .compact ? StandardSpacing.m : StandardSpacing.xl }
+    /// Space between the sections of a screen (half as much when compact, so the choice shows).
+    var sectionSpacing: CGFloat { self == .compact ? StandardSpacing.s : StandardSpacing.xl }
     /// Padding inside a card.
     var cardPadding: CGFloat { self == .compact ? StandardSpacing.s : StandardSpacing.m }
 }
@@ -147,14 +147,3 @@ public enum Haptics {
     public static func warning() { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
 }
 
-public extension AppModule {
-    /// Accent used for a module's icon in lists.
-    var tint: Color {
-        switch self {
-        case .planner: StandardColor.slateBlue
-        case .habits, .health: StandardColor.olive
-        case .goals, .focus, .insights: StandardColor.accent
-        default: StandardColor.charcoal
-        }
-    }
-}

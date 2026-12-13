@@ -63,6 +63,8 @@ struct PlannerView: View {
                         onEvent: { editor = .existing($0) }, onBlock: { editingBlock = $0 })
         }
         .background(StandardColor.background.ignoresSafeArea())
+        // Pull down on the timeline: the calendar accounts sync and the day is read again.
+        .refreshable { await app.refreshCalendars() }
         .navigationTitle(day.formatted(.dateTime.month(.wide).year()))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

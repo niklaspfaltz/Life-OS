@@ -102,7 +102,7 @@ struct HomeView: View {
         .sheet(isPresented: $showingJournal) { JournalEditor(entry: nil, day: Date()) }
         .sheet(item: $addingEntryTo) { module in CustomEntryEditor(module: module, entry: nil) }
         .errorAlert($error)
-        .refreshable { app.refreshSnapshot(immediately: true) }
+        .refreshable { await app.refreshHome() }
     }
 
     // MARK: Header

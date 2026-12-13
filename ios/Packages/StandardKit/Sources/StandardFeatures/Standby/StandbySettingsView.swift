@@ -26,7 +26,7 @@ struct StandbySettingsView: View {
                 }
                 .accessibilityIdentifier("standby.start")
             } footer: {
-                Text("Leave your iPhone or iPad on a stand. The screen stays on while standby is open. Swipe between pages, tap for controls. On iPhone, turn it sideways for the wide layout.")
+                Text("Leave your iPhone or iPad on a stand. The screen stays on while standby is open. Swipe between pages, tap for controls. On iPhone it opens sideways (see Display below).")
                     .sectionText()
             }
             }
@@ -87,6 +87,8 @@ struct StandbySettingsView: View {
             }
 
             Section {
+                Toggle("Always landscape", isOn: $preferences.standby.alwaysLandscape)
+                    .accessibilityIdentifier("standby.alwaysLandscape")
                 Toggle("Show seconds", isOn: $preferences.standby.showsSeconds)
                 Toggle("Dim at night", isOn: $preferences.standby.nightDim)
                 if preferences.standby.nightDim {
@@ -98,7 +100,7 @@ struct StandbySettingsView: View {
                     }
                 }
             } header: { Text("Display").sectionText() } footer: {
-                Text("At night the screen turns dim red so it does not light up the room.").sectionText()
+                Text("Always landscape turns iPhone sideways for standby, also with Portrait Orientation Lock on. At night the screen turns dim red so it does not light up the room.").sectionText()
             }
 
             Section {

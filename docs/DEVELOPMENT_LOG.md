@@ -1001,3 +1001,68 @@
   mail domains): 307 tests in 64 suites pass. `check-ios.sh`: 137 files.
 * Not verified yet: the Connections page compiles only in CI and has not run
   on a device.
+
+### Ninth CI run (5bf3b17)
+* Built, and uploaded the app (IPA) for sideloading. The UI smoke tests, the
+  main accessibility audit (Home's tap targets, fixed in e699f8a) and the
+  free-time journal test passed. Free time is now opened in the UI tests.
+* Still failing: the largest-text audit.
+  * More: "Text clipped" again, with no element. The element tree the audit now
+    prints shows the More list at that size. Next to their icons, "Collector"
+    and "Knowledge" broke mid-word, and Free time, the row added in
+    21fab36, sat cut off at the bottom edge.
+  * Also flagged: "Dynamic Type partially unsupported" on Habits, My modules
+    and Travel (empty states, the habit header, a footer). All of them use
+    text styles. 21fab36 flagged none of them with the same code, and in this
+    run Health, Goals, Free time and Insights were flagged once and not
+    reproduced.
+* Changes:
+  * At the accessibility text sizes, a More row shows the module's name
+    alone, so no word breaks.
+  * The second audit waits 2 seconds for lists to measure their rows again
+    after the first audit changed the text size; it was taken right after
+    the first. A finding still counts when the second audit reports it again.
+
+### Fixes from the 17feb73 build (user report)
+* **Onboarding:**
+  * The name field closes the keyboard on Done, on scrolling and when the
+    page changes.
+  * The page dots sit below the page: the system dots were drawn over the
+    text.
+* **Light and dark:**
+  * Standby forced dark with `preferredColorScheme`, which reaches the window
+    below, so the app could stay dark after standby. Standby is now dark on
+    its own, and the app's choice is applied again when it closes.
+  * The windows change after the current update and fade instead of
+    flashing.
+  * Look uses segments instead of menus (a menu was still closing during the
+    switch). It shows a preview of the spacing.
+  * Compact spacing is now half of Comfortable (12 instead of 16 points
+    between sections), so the choice shows.
+* **Colours:**
+  * More and Settings mixed blue, olive, black and orange icons. Every icon
+    now uses the accent; a connection's icon is grey until it is connected.
+  * Switches took whatever tint was nearest: the accent, charcoal, or the
+    system green in sheets. `StandardToggleStyle` puts every switch in the
+    accent.
+  * The spacing and the switch style are set outside the root's sheets, so
+    sheets get them too.
+* **Calendar refresh:**
+  * Before, pull to refresh on Home only queued a rebuild and ended at once,
+    and nothing asked the calendar accounts to sync.
+  * Now `refreshCalendars()` asks EventKit to fetch from the accounts
+    (`refreshSourcesIfNecessary`), downloads subscribed calendars again and
+    reads Home's entries again before the spinner ends. Home also refreshes
+    weather and mail.
+  * The planner has pull to refresh too.
+  * Opening the app asks the accounts to sync when their copy is old.
+* **Standby sideways:**
+  * Settings → Standby → Display → Always landscape is on by default. On
+    iPhone, standby asks for landscape outright, which works with Portrait
+    Orientation Lock on too, the way video players go full screen.
+  * The app returns upright when standby closes, or when it never appeared.
+* Tests: StandardCore, now including the new standby setting's default and
+  decoding: 307 tests in 64 suites pass. `check-ios.sh`: type check of the
+  Linux mirror, syntax of 137 files, no duplicate type names, Dynamic Type.
+* Not verified yet: none of this has compiled in Xcode or run on a device.
+
