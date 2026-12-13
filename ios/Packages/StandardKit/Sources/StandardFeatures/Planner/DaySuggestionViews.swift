@@ -95,6 +95,7 @@ struct DaySuggestionList: View {
 /// One suggestion: what, when and why, and what to do with it.
 struct DaySuggestionRow: View {
     static let textInset: CGFloat = 28 + StandardSpacing.s
+    @Environment(\.openURL) private var openURL
 
     let suggestion: DaySuggestion
     let plan: () -> Void
@@ -130,6 +131,16 @@ struct DaySuggestionRow: View {
                 }
                 .buttonStyle(SuggestionButtonStyle(prominent: false))
                 .accessibilityLabel("Add \(suggestion.title) to your calendar")
+                if suggestion.kind == .mail {
+                    // Straight to the answers: Apple Mail, where the mailboxes are.
+                    Button {
+                        openURL(URL(string: "message://")!)
+                    } label: {
+                        Label("Mail", systemImage: "envelope.open")
+                    }
+                    .buttonStyle(SuggestionButtonStyle(prominent: false))
+                    .accessibilityLabel("Open Mail")
+                }
                 Button("Not today", action: skip)
                     .buttonStyle(SuggestionButtonStyle(prominent: false))
                     .accessibilityLabel("Not today: \(suggestion.title)")

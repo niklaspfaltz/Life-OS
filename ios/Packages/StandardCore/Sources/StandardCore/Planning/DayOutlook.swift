@@ -28,10 +28,13 @@ public struct DayOutlookInput: Sendable {
     public var profile: PlanningProfile
     /// The forecast, when there is one: outdoor ideas stay out of the rain.
     public var weather: IdeaWeather?
+    /// Mail waiting for a reply now: a suggestion for the first day only. Left out of
+    /// everything shared with Claude.
+    public var mail: MailReplies?
 
     public init(events: [AgendaEvent] = [], plannedBlocks: [PlannedBlock] = [], tasks: [TaskSnapshot] = [],
                 habits: [HabitSnapshot] = [], goals: [GoalSnapshot] = [], profile: PlanningProfile = PlanningProfile(),
-                weather: IdeaWeather? = nil) {
+                weather: IdeaWeather? = nil, mail: MailReplies? = nil) {
         self.events = events
         self.plannedBlocks = plannedBlocks
         self.tasks = tasks
@@ -39,6 +42,7 @@ public struct DayOutlookInput: Sendable {
         self.goals = goals
         self.profile = profile
         self.weather = weather
+        self.mail = mail
     }
 }
 
@@ -70,7 +74,7 @@ public enum DayOutlookBuilder {
             let suggestions: [DaySuggestion]? = offset < suggestionDays
                 ? DaySuggestionEngine.suggest(for: availability, tasks: input.tasks, habits: input.habits, goals: input.goals,
                                               plannedTaskIDs: plannedTaskIDs, plannedTitles: plannedTitles, profile: input.profile,
-                                              weather: input.weather, calendar: calendar)
+                                              weather: input.weather, mail: offset == 0 ? input.mail : nil, calendar: calendar)
                 : nil
             result.append(DayOutlook(availability: availability, suggestions: suggestions))
         }
@@ -80,7 +84,7 @@ public enum DayOutlookBuilder {
     /// A suggestion as a block of the day's plan ("Plan" in the day planner).
     public static func block(for suggestion: DaySuggestion) -> PlannedBlock {
         let kind: TimeBlockKind = switch suggestion.kind {
-        case .task: .task
+        case .task, .mail: .task
         case .goal: .focus
         case .habit, .activity: .personal
         }

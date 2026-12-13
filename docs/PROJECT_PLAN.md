@@ -84,6 +84,7 @@ widgets or Live Activity at runtime.
 | 76 built-in ideas; nothing already in the calendar is suggested again; outdoor ideas stay out of rainy hours and come first on mild days | ✅ (tested) · 🟡 compile (next CI run) · 🟡 on device |
 | Into the calendar from the day planner: Calendar button on every suggestion, + for a new entry, move a time block into the calendar; warns about an entry with the same title at about that time ("Add anyway"); remembers the last calendar | ✅ duplicate rule (tested) · 🟡 compile (next CI run) · 🟡 on device |
 | Journal: 40 evening and 24 morning questions, "Another question", 12 templates | ✅ rotation and templates (tested) · 🟡 compile (next CI run) · 🟡 on device |
+| Mail in the day planner: "Answer your mail" when someone waits for a reply (today, in free time, longer for more messages), Mail button, switch in Settings → Day planner, never shared with Claude. Mail easier to find: Connect mail on the Home card and in the first-run guide | ✅ suggestion, switch, kept from Claude (tested) · 🟡 compile (next CI run) · 🟡 on device |
 
 ## Phase 4 — Apple integrations
 | Item | Status |

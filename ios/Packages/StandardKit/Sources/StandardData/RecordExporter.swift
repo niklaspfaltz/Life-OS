@@ -154,7 +154,7 @@ public final class RecordExporter {
     ///   - sources: suggestions use tasks, habits and goals only when their module is in here.
     public func dayOutlook(from start: Date, days: Int, appleEvents: [AgendaEvent], profile: PlanningProfile,
                            sources: Set<AIModule> = Set(AIModule.allCases), suggestionDays: Int, weather: IdeaWeather? = nil,
-                           now: Date = Date()) -> [DayOutlook] {
+                           mail: MailReplies? = nil, now: Date = Date()) -> [DayOutlook] {
         let first = calendar.startOfDay(for: start)
         let window = DateInterval(start: first, end: DayMath.addDays(max(days, 1), to: first, calendar: calendar))
         var events: [AgendaEvent] = []
@@ -169,7 +169,8 @@ public final class RecordExporter {
             habits: sources.contains(.habits) ? fetch(Habit.self).filter { !$0.isArchived }.map(\.snapshot) : [],
             goals: sources.contains(.goals) ? fetch(Goal.self).filter { !$0.isArchived }.map(\.snapshot) : [],
             profile: profile,
-            weather: weather)
+            weather: weather,
+            mail: mail)
         return DayOutlookBuilder.build(from: first, days: days, input: input, suggestionDays: suggestionDays, now: now, calendar: calendar)
     }
 

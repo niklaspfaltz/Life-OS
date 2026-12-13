@@ -47,10 +47,15 @@ struct DayPlannerSettingsView: View {
                     get: { profile.activeHours.endMinutes == 24 * 60 ? 24 * 60 - 1 : profile.activeHours.endMinutes },
                     set: { value in app.preferences.updatePlanning { $0.activeHours = ActiveHours(startMinutes: $0.activeHours.startMinutes, endMinutes: value) } }))
                 Toggle("Suggest open tasks", isOn: binding(\.suggestTasks))
+                if app.mail.hasAccounts {
+                    Toggle("Suggest time for mail", isOn: binding(\.suggestMail))
+                }
             } header: {
                 Text("Free time").sectionText()
             } footer: {
-                Text("Free time and suggestions stay within these hours. Open tasks are suggested when they are overdue, due soon or important.")
+                Text(app.mail.hasAccounts
+                     ? "Free time and suggestions stay within these hours. Open tasks are suggested when they are overdue, due soon or important; mail when someone waits for your reply (on this device only, never shared with Claude)."
+                     : "Free time and suggestions stay within these hours. Open tasks are suggested when they are overdue, due soon or important.")
                     .sectionText()
             }
 

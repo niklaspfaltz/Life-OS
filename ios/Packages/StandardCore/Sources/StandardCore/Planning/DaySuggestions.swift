@@ -1,10 +1,12 @@
 import Foundation
 
-/// Something to do in free time, placed at a concrete time: an idea, a task, a habit or a goal.
+/// Something to do in free time, placed at a concrete time: an idea, a task, a habit, a goal,
+/// or time to answer mail.
 public struct DaySuggestion: Identifiable, Hashable, Sendable {
-    public enum Kind: String, Codable, CaseIterable, Sendable { case activity, task, habit, goal }
+    /// `mail` is made on the device only and never shared with Claude.
+    public enum Kind: String, Codable, CaseIterable, Sendable { case activity, task, habit, goal, mail }
 
-    /// "activity:run", "task:<uuid>", "habit:<uuid>", "goal:<uuid>".
+    /// "activity:run", "task:<uuid>", "habit:<uuid>", "goal:<uuid>", "mail:replies".
     public var id: String
     public var kind: Kind
     /// The idea id, or the UUID of the task, habit or goal.
@@ -20,6 +22,11 @@ public struct DaySuggestion: Identifiable, Hashable, Sendable {
     public var canMarkNotInterested: Bool { kind == .activity }
 
     public static func id(_ kind: Kind, _ refID: String) -> String { "\(kind.rawValue):\(refID)" }
+
+    /// The one mail suggestion of a day: the same id and title whatever waits, so "Not today"
+    /// and a planned block still count when a message comes or goes.
+    public static let mailRefID = "replies"
+    public static let mailTitle = "Answer your mail"
 }
 
 /// Fills free time with things worth doing. Deterministic: the same inputs give the same
@@ -32,8 +39,8 @@ public enum DaySuggestionEngine {
 
     public static func suggest(for availability: DayAvailability, tasks: [TaskSnapshot] = [], habits: [HabitSnapshot] = [],
                                goals: [GoalSnapshot] = [], plannedTaskIDs: Set<UUID> = [], plannedTitles: Set<String> = [],
-                               profile: PlanningProfile, weather: IdeaWeather? = nil, calendar: Calendar,
-                               limit: Int = maxSuggestions) -> [DaySuggestion] {
+                               profile: PlanningProfile, weather: IdeaWeather? = nil, mail: MailReplies? = nil,
+                               calendar: Calendar, limit: Int = maxSuggestions) -> [DaySuggestion] {
         let day = availability.day
         let dayKey = DayMath.dayKey(day, calendar: calendar)
         var slots = availability.free
@@ -67,7 +74,14 @@ public enum DaySuggestionEngine {
             }
         }
 
-        // 2. Habits due today and not done yet.
+        // 2. Time to answer mail that waits for a reply.
+        if profile.suggestMail, let mail, !mail.isEmpty, !skipped(.mail, DaySuggestion.mailRefID), !planned(DaySuggestion.mailTitle),
+           let interval = place(minutes: mail.minutes, times: [], notBefore: nil, in: &slots, calendar: calendar) {
+            result.append(DaySuggestion(id: DaySuggestion.id(.mail, DaySuggestion.mailRefID), kind: .mail, refID: DaySuggestion.mailRefID,
+                                        title: DaySuggestion.mailTitle, symbol: "envelope", interval: interval, reason: mail.reason))
+        }
+
+        // 3. Habits due today and not done yet.
         var placedHabits = 0
         for habit in habits.sorted(by: { $0.name < $1.name }) where placedHabits < 2 {
             guard !habit.isArchived, habit.schedule.isScheduled(on: day, calendar: calendar),
@@ -89,7 +103,7 @@ public enum DaySuggestionEngine {
             placedHabits += 1
         }
 
-        // 3. One step towards a goal, when there is time for it.
+        // 4. One step towards a goal, when there is time for it.
         let unplannedGoals = goals.filter { !planned(goalTitle($0)) }
         if availability.freeMinutes >= 60, let goal = nextGoal(unplannedGoals, day: day, calendar: calendar, skipped: { skipped(.goal, $0) }),
            let interval = place(minutes: 30, times: [], notBefore: lateStart, in: &slots, calendar: calendar) {
@@ -104,7 +118,7 @@ public enum DaySuggestionEngine {
                                         title: goalTitle(goal), symbol: "target", interval: interval, reason: reason))
         }
 
-        // 4. Ideas for the rest of the free time, at most one per category.
+        // 5. Ideas for the rest of the free time, at most one per category.
         let weekday = calendar.component(.weekday, from: day)
         var ideas: [(idea: ActivityIdea, score: Int)] = []
         for idea in profile.allIdeas where !profile.notInterested.contains(idea.id) && !skipped(.activity, idea.id) && !planned(idea.title) {

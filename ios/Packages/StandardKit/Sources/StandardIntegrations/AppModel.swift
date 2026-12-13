@@ -131,6 +131,8 @@ public final class AppModel {
             self?.rescheduleReminders()
         }
         weather.onReport = { [weak self] in self?.refreshDayOutlook() }
+        // Mail checked, set aside or a mailbox changed: the day planner's "Answer your mail".
+        mail.onChange = { [weak self] in self?.refreshDayOutlook() }
         preferences.onTimedRemindersChange = { [weak self] in self?.rescheduleReminders() }
     }
 
@@ -267,7 +269,13 @@ public final class AppModel {
     /// not read again here; that happens with the widget snapshot).
     public func refreshDayOutlook(now: Date = Date()) {
         dayOutlook = store.exporter.dayOutlook(from: now, days: 2, appleEvents: todayAppleEvents, profile: preferences.planning,
-                                               suggestionDays: 2, weather: ideaWeather, now: now)
+                                               suggestionDays: 2, weather: ideaWeather, mail: mailReplies, now: now)
+    }
+
+    /// Mail that waits for a reply, for the day planner on this device. The copy shared with
+    /// Claude is built elsewhere and never has it.
+    private var mailReplies: MailReplies? {
+        mail.hasAccounts ? MailReplies(mail.waiting) : nil
     }
 
     /// The forecast as the day planner uses it (nil without weather).

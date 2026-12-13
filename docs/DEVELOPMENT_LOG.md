@@ -1070,8 +1070,15 @@
 ### Tenth CI run (0f50af2)
 
 * The app, widgets, UI tests and the device build compiled; the IPA was
-  uploaded (run 49135795416). The UI tests were still running when this
-  was written.
+  uploaded (run 49135795416).
+* Passed: the app's unit tests, every UI smoke test, the screenshot tour in
+  light and dark, and the largest-text audit (failing since 21fab36; the
+  More rows and the 2-second wait fixed it).
+* Failed: the main accessibility audit, once: "Hit area is too small" on the
+  new onboarding page dots (164 × 8 points), which were one accessibility
+  element with "Page 1 of 13".
+  * Fix: the dots are only drawn now. The Continue button carries "Page 1 of
+    13" as its value for VoiceOver, and swiping still moves between pages.
 
 ### Weather where you are (user report)
 
@@ -1174,6 +1181,42 @@ the day planner, and more variety in the journal.
   already in the calendar, focus scoring and order, the Home layout per
   focus, Claude's payload, wet and mild hours including °F, outdoor ideas
   out of the rain, every question reachable, and templates.
+  `check-ios.sh`: type check of the Linux mirror, syntax of 140 files, no
+  duplicate type names, Dynamic Type.
+* Not verified yet: none of this has compiled in Xcode or run on a device.
+
+### Mail: time to answer it, and easier to find (user report)
+
+The user asked for answering mail to be suggested like a task, and could not
+find mail in the app.
+
+* **In the day planner:**
+  * When mail waits for a reply, today gets one suggestion, "Answer your
+    mail". It is placed in free time like a task, 10 minutes for one
+    message and five more for each further one (at most 30).
+  * The reason names who waits, for example "Anna and Ben are waiting for
+    your reply".
+  * Its id and title stay the same as messages come and go, so Not today
+    and a planned block still count.
+  * The row has an extra Mail button that opens Apple Mail.
+  * Settings → Day planner → "Suggest time for mail" turns it off. The
+    switch shows only with a mailbox connected.
+  * It is built on the device from the mail card. Claude's copy of the day
+    is built without mail, and `dayContext` drops any mail suggestion too:
+    mail is never shared with Claude.
+  * A new mail check, a mailbox set aside, or a mailbox changing rebuilds
+    the suggestions.
+* **Finding it:**
+  * Without a mailbox, Home's "Waiting for your reply" card now offers
+    Connect mail (Settings → Mail in a sheet) and Not now (takes the card
+    off Home). Before, the card showed nothing at all.
+  * The first-run guide's connections step has Mail.
+  * The guide text says where to connect it and what the day planner does
+    with it.
+* Tests: 329 StandardCore tests in 69 suites pass. New: who is named and how
+  long it takes, today only, planned blocks, no mail, the switch, Not today
+  while messages change, older stored profiles keep it on, and that Claude's
+  day context and planning profile carry nothing about mail.
   `check-ios.sh`: type check of the Linux mirror, syntax of 140 files, no
   duplicate type names, Dynamic Type.
 * Not verified yet: none of this has compiled in Xcode or run on a device.

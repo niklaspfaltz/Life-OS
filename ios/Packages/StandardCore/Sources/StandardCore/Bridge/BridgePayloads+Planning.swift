@@ -43,7 +43,8 @@ public extension BridgePayloadBuilder {
         p["free"] = .array(day.free.map { span($0, minutes: true) })
         p["freeMinutes"] = .number(Double(day.freeMinutes))
         if let suggestions {
-            p["suggestions"] = .array(suggestions.map { s in
+            // Mail stays on the device: its suggestion names who wrote.
+            p["suggestions"] = .array(suggestions.filter { $0.kind != .mail }.map { s in
                 var o = Fields()
                 o["id"] = .string(s.id)
                 o["kind"] = .string(s.kind.rawValue)

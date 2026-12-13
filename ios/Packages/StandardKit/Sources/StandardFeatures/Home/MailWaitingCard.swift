@@ -3,16 +3,21 @@ import StandardDesign
 import StandardIntegrations
 import SwiftUI
 
-/// Home: mail that waits for the user's reply. Shown only when a mailbox is connected.
+/// Home: mail that waits for the user's reply. Without a mailbox it offers to connect one, so
+/// mail can be found at all; "Not now" takes the card off Home (the widget gallery has it).
 struct MailWaitingCard: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     let now: Date
     @State private var showsAll = false
+    @State private var connecting = false
 
     var body: some View {
         let mail = app.mail
-        if mail.hasAccounts {
+        if !mail.hasAccounts {
+            if mail.isAvailable { connect }
+        } else {
             let items = mail.waiting
             let shown = showsAll ? Array(items.prefix(15)) : Array(items.prefix(4))
             VStack(alignment: .leading, spacing: StandardSpacing.s) {
@@ -36,6 +41,46 @@ struct MailWaitingCard: View {
                 }
             }
             .task { await mail.checkIfNeeded() }
+        }
+    }
+
+    private var connect: some View {
+        VStack(alignment: .leading, spacing: StandardSpacing.s) {
+            SectionHeader("Waiting for your reply")
+            StandardCard {
+                VStack(alignment: .leading, spacing: StandardSpacing.s) {
+                    Text("Connect your mailbox to see mail from people you have not answered yet, and get time to answer it in your day plan.")
+                        .font(StandardFont.callout)
+                        .foregroundStyle(StandardColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    let layout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: StandardSpacing.xs))
+                        : AnyLayout(HStackLayout(spacing: StandardSpacing.xs))
+                    layout {
+                        Button {
+                            connecting = true
+                        } label: {
+                            Label("Connect mail", systemImage: "envelope")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .accessibilityIdentifier("home.mail.connect")
+                        Button("Not now") {
+                            withAnimation(.snappy) { app.preferences.dashboardLayout.setVisible(.replies, false) }
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .accessibilityHint("Takes this card off Home. Edit Home to add it again.")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .sheet(isPresented: $connecting) {
+            NavigationStack {
+                MailSettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { connecting = false } }
+                    }
+            }
         }
     }
 

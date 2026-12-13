@@ -24,13 +24,16 @@ public struct PlanningProfile: Codable, Hashable, Sendable {
     public var morningPlannerUntil: Int
     /// Suggest open tasks for free time.
     public var suggestTasks: Bool
+    /// Suggest time to answer mail that waits for a reply (only with a mailbox connected; on
+    /// the device only, never shared with Claude).
+    public var suggestMail: Bool
     /// What the user's days should be about (`LifeFocus`); ideas of those kinds come first.
     public var focuses: [LifeFocus]
 
     public init(rules: [AvailabilityRule] = [], customIdeas: [ActivityIdea] = [], notInterested: Set<String> = [],
                 notToday: [String: String] = [:], planned: [String: Int] = [:], activeHours: ActiveHours = .standard,
                 morningPlanner: Bool = true, morningPlannerUntil: Int = 12 * 60, suggestTasks: Bool = true,
-                focuses: [LifeFocus] = []) {
+                suggestMail: Bool = true, focuses: [LifeFocus] = []) {
         self.rules = rules
         self.customIdeas = customIdeas
         self.notInterested = notInterested
@@ -40,6 +43,7 @@ public struct PlanningProfile: Codable, Hashable, Sendable {
         self.morningPlanner = morningPlanner
         self.morningPlannerUntil = min(max(morningPlannerUntil, 5 * 60), 23 * 60)
         self.suggestTasks = suggestTasks
+        self.suggestMail = suggestMail
         var seen = Set<LifeFocus>()
         self.focuses = Array(focuses.filter { seen.insert($0).inserted }.prefix(LifeFocus.limit))
     }
@@ -130,7 +134,7 @@ public struct PlanningProfile: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case rules, customIdeas, notInterested, notToday, planned, activeHours, morningPlanner, morningPlannerUntil, suggestTasks
-        case focuses
+        case focuses, suggestMail
     }
 
     public init(from decoder: Decoder) throws {
@@ -147,7 +151,8 @@ public struct PlanningProfile: Codable, Hashable, Sendable {
                   notToday: value(.notToday, defaults.notToday), planned: value(.planned, defaults.planned),
                   activeHours: value(.activeHours, defaults.activeHours), morningPlanner: value(.morningPlanner, defaults.morningPlanner),
                   morningPlannerUntil: value(.morningPlannerUntil, defaults.morningPlannerUntil),
-                  suggestTasks: value(.suggestTasks, defaults.suggestTasks), focuses: focuses)
+                  suggestTasks: value(.suggestTasks, defaults.suggestTasks), suggestMail: value(.suggestMail, defaults.suggestMail),
+                  focuses: focuses)
     }
 }
 

@@ -25,6 +25,7 @@ struct AppGuideView: View {
     @FocusState private var nameFocused: Bool
     @State private var calendarAccess: CalendarAccess?
     @State private var choosingCalendars = false
+    @State private var connectingMail = false
     @State private var healthRequested = false
     @State private var notificationsAllowed: Bool?
     @State private var cloudStatus: CloudAccountStatus?
@@ -68,6 +69,8 @@ struct AppGuideView: View {
                 PageDots(count: pages.count, current: step)
                 Button(step == last ? (mode == .firstRun ? "Start" : "Done") : "Continue") { advance(last: last) }
                     .buttonStyle(PrimaryButtonStyle())
+                    // The dots are too small to touch; VoiceOver hears the page here instead.
+                    .accessibilityValue("Page \(step + 1) of \(pages.count)")
                 if mode == .firstRun && step < last {
                     Button { finish() } label: {
                         Text("Skip")
@@ -86,6 +89,14 @@ struct AppGuideView: View {
         .onChange(of: step) { _, _ in nameFocused = false }
         .sheet(isPresented: $choosingCalendars) {
             NavigationStack { CalendarChoiceView(showsDone: true) }
+        }
+        .sheet(isPresented: $connectingMail) {
+            NavigationStack {
+                MailSettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { connectingMail = false } }
+                    }
+            }
         }
         .task {
             name = app.preferences.displayName
@@ -272,6 +283,13 @@ struct AppGuideView: View {
                               state: notificationState) {
                     Task { notificationsAllowed = await app.reminders.requestAuthorization() }
                 }
+                if app.mail.isAvailable {
+                    ConnectionRow(symbol: "envelope", title: "Mail",
+                                  detail: "See who waits for your reply, and get time to answer in your day plan. Read only, and never shared with Claude.",
+                                  state: app.mail.hasAccounts ? .done("Connected") : .available) {
+                        connectingMail = true
+                    }
+                }
                 if app.weather.canFollowLocation {
                     ConnectionRow(symbol: "location", title: "Weather where you are",
                                   detail: "Home and standby always show the weather where you are. Only your position, rounded to about a kilometre, goes to the free weather service Open-Meteo.",
@@ -407,7 +425,8 @@ private struct ConnectionRow: View {
     }
 }
 
-/// Where the guide is: one dot per page, the current one in the accent colour.
+/// Where the guide is: one dot per page, the current one in the accent colour. Only drawn: the
+/// Continue button tells VoiceOver the page, and swiping moves between pages.
 private struct PageDots: View {
     let count: Int
     let current: Int
@@ -422,8 +441,7 @@ private struct PageDots: View {
         }
         .frame(minHeight: 12)
         .animation(StandardMotion.spring, value: current)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Page \(current + 1) of \(count)")
+        .accessibilityHidden(true)
     }
 }
 

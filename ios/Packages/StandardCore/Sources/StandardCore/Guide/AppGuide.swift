@@ -59,7 +59,7 @@ public enum AppGuide {
                     Feature(title: "Day planner", detail: "Free and busy time, the kind of day (workday, weekend, holiday) and ideas for the gaps that fit your focus and the weather. Plan one, or put it straight into your calendar. Tap an entry to say what it means."),
                     Feature(title: "Tasks", detail: "Lists, due dates, priorities, subtasks, repeats and smart views."),
                     Feature(title: "Faith (optional)", detail: "Choose a faith, none, or prefer not to say. Prayer times, reminders and a moment in the morning plan. Kept on this device only. Settings → Faith."),
-                    Feature(title: "Waiting for your reply", detail: "Connect iCloud, Gmail, Yahoo, GMX, WEB.DE, T-Online, Bluewin, Sunrise and other mailboxes in Settings → Mail; Home lists mail from people you have not answered yet. Read only, and never shared with Claude."),
+                    Feature(title: "Waiting for your reply", detail: "Connect iCloud, Gmail, Yahoo, GMX, WEB.DE, T-Online, Bluewin, Sunrise and other mailboxes on Home or in Settings → Mail. Home lists mail from people you have not answered yet, and the day planner finds time to answer it. Read only, and never shared with Claude."),
                     Feature(title: "Connections", detail: "Settings → Connections shows everything Life OS can connect to (calendars, reminders, mail, Apple Health, Screen Time, location, notifications and Claude), how each stands, and connects it with a tap."),
                 ],
                 choice: .dayPlanner, settingsPath: "Settings → Planner & calendars"),
