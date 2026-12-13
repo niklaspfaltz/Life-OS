@@ -1285,3 +1285,21 @@ says for example "touch and hold your screen" and then shows what that does.
   Today card, Edit Home from its menu, Done, Skip, Next, then the Planner
   tab and a jump to Journal, End tour.
 * Not verified yet: it has not compiled in Xcode or run on a device.
+
+### Twelfth CI run (53256d8)
+* Passed:
+  * Backend.
+  * StandardCore on Linux.
+  * Dynamic Type check.
+  * Xcode build of app, widgets and UI tests, so the hands-on tour and the
+    segmented pickers compile.
+  * Device IPA (artifact sent to the user) and the screenshot tour.
+* Failed: the UI smoke test step. No test ran: `simctl bootstatus` returned
+  while the Simulator was still settling after its first-boot data
+  migration, and xcodebuild found no device with that ID. A moment later
+  the Simulator was booted.
+* Fix in CI:
+  * The step now waits until the Simulator is listed as booted.
+  * If xcodebuild still reports no matching device, which means no test ran,
+    the step boots the Simulator again and runs the tests once more.
+  * A test that fails is never run again.

@@ -143,14 +143,36 @@ jobs:
         # Boot the Simulator and wait until it has finished booting: when xcodebuild boots it
         # itself, the first app launches can time out while the system is still starting up
         # ("Timed out while acquiring background assertion").
+        # bootstatus can return while the Simulator is still settling after its first-boot data
+        # migration; xcodebuild then finds no device with this ID and runs no test at all. So
+        # wait until the Simulator is listed as booted, and if xcodebuild still finds no
+        # device, boot it again and run the tests once more.
         run: |
           status=0
-          xcrun simctl boot "$SIMULATOR_ID" || true
-          xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD \
-            -destination "id=$SIMULATOR_ID" -resultBundlePath TestResults.xcresult \
-            -skip-testing:STANDARDUITests/ScreenshotTourTests \
-            CODE_SIGNING_ALLOWED=NO test-without-building > test.log 2>&1 || status=$?
+          boot() {
+            xcrun simctl boot "$SIMULATOR_ID" || true
+            xcrun simctl bootstatus "$SIMULATOR_ID" -b || true
+            for i in $(seq 1 60); do
+              xcrun simctl list devices | grep -q "$SIMULATOR_ID) (Booted)" && return 0
+              sleep 5
+            done
+            echo "The Simulator is not listed as booted"
+          }
+          run_tests() {
+            rm -rf TestResults.xcresult
+            xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD \
+              -destination "id=$SIMULATOR_ID" -resultBundlePath TestResults.xcresult \
+              -skip-testing:STANDARDUITests/ScreenshotTourTests \
+              CODE_SIGNING_ALLOWED=NO test-without-building > test.log 2>&1
+          }
+          boot
+          run_tests || status=$?
+          if grep -q "Unable to find a device matching the provided destination specifier" test.log; then
+            echo "xcodebuild found no Simulator and ran no test; booting it again"
+            boot
+            status=0
+            run_tests || status=$?
+          fi
           grep -E "Test (Case|Suite)|error:|XCTAssert|failed|passed|ACCESSIBILITY|SCREENSHOT|DIAGNOSTIC" test.log | head -2500
           xcrun xcresulttool get test-results summary --path TestResults.xcresult || true
           exit $status
