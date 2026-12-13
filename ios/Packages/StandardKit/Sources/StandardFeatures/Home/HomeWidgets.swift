@@ -352,11 +352,9 @@ struct HomeWidgetGallery: View {
     @ViewBuilder
     private func sizePicker(_ section: DashboardSection, size: HomeCardSize) -> some View {
         if section.sizes.count > 1 {
-            Picker("Size", selection: Binding(get: { size }, set: { chosen[section] = $0 })) {
-                ForEach(section.sizes, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .fixedSize()
+            SegmentedPicker("Size", selection: Binding(get: { size }, set: { chosen[section] = $0 }),
+                            options: section.sizes.map { ($0, $0.title) })
+                .fixedSize()
         }
     }
 

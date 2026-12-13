@@ -25,11 +25,7 @@ struct InsightsView: View {
             : InsightsCalculator.monthly(containing: anchor, input: input, calendar: calendar, now: Date())
         ScrollView {
             VStack(alignment: .leading, spacing: StandardSpacing.xl) {
-                Picker("Period", selection: $period) {
-                    Text("Week").tag(Period.week)
-                    Text("Month").tag(Period.month)
-                }
-                .pickerStyle(.segmented)
+                SegmentedPicker("Period", selection: $period, options: [(.week, "Week"), (.month, "Month")])
                 HStack {
                     Button { shift(-1, calendar: calendar) } label: {
                         Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle())

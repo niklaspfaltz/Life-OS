@@ -112,6 +112,11 @@ struct ModuleScreen: View {
     let module: AppModule
 
     var body: some View {
+        screen.tourOverlay(.module(module))
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         switch module {
         case .home: HomeView()
         case .planner: PlannerView()

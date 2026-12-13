@@ -11,6 +11,15 @@ enum RootTab: Hashable {
     case home
     case module(AppModule)
     case more
+
+    /// The same place for the hands-on tour.
+    var tourScreen: TourScreen {
+        switch self {
+        case .home: .home
+        case .module(let module): .module(module)
+        case .more: .more
+        }
+    }
 }
 
 /// Sheets opened from deep links (widgets, notifications, App Intents).
@@ -45,6 +54,8 @@ public struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab: RootTab = .home
+    @State private var homePath = NavigationPath()
+    @State private var modulePaths: [AppModule: NavigationPath] = [:]
     @State private var morePath = NavigationPath()
     @State private var sheet: RootSheet?
     /// The charging state last seen, to notice plugging in and unplugging.
@@ -55,11 +66,11 @@ public struct RootView: View {
     public var body: some View {
         let primary = app.preferences.tabConfiguration.primary
         TabView(selection: $tab) {
-            NavigationStack { HomeView() }
+            NavigationStack(path: $homePath) { HomeView() }
                 .tabItem { Label("Home", systemImage: AppModule.home.symbol) }
                 .tag(RootTab.home)
             ForEach(primary) { module in
-                NavigationStack { ModuleScreen(module: module) }
+                NavigationStack(path: modulePath(module)) { ModuleScreen(module: module) }
                     .tabItem { Label(module.title, systemImage: module.symbol) }
                     .tag(RootTab.module(module))
             }
@@ -78,6 +89,16 @@ public struct RootView: View {
             appearance.applyToWindows(animated: old != appearance)
         }
         .onChange(of: app.preferences.accent, initial: true) { _, accent in StandardTheme.shared.accent = accent }
+        // The hands-on tour starts on Home with every tab at its first screen, and follows the
+        // tabs the user opens.
+        .onChange(of: app.tour.isActive) { _, active in
+            guard active else { return }
+            homePath = NavigationPath()
+            modulePaths = [:]
+            morePath = NavigationPath()
+            tab = .home
+        }
+        .onChange(of: tab) { _, tab in app.tour.opened(tab.tourScreen) }
         .sheet(item: $sheet, onDismiss: {
             app.showsDayPlanner = false
             app.showsEveningReflection = false
@@ -137,6 +158,10 @@ public struct RootView: View {
         // `.sheet` does not reach the sheet): the spacing, and every switch in the accent.
         .environment(\.standardDensity, app.preferences.density)
         .toggleStyle(StandardToggleStyle())
+    }
+
+    private func modulePath(_ module: AppModule) -> Binding<NavigationPath> {
+        Binding(get: { modulePaths[module] ?? NavigationPath() }, set: { modulePaths[module] = $0 })
     }
 
     /// Battery monitoring is on only while it is needed: to open standby when plugged in, or
@@ -308,6 +333,7 @@ struct MoreView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .tourOverlay(.more)
         .standardScreen()
         .navigationTitle("More")
     }

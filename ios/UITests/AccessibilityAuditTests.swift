@@ -150,6 +150,17 @@ final class AccessibilityAuditTests: XCTestCase {
             let again = Set(auditOnce(app, screen: screen, bars: bars, types: types).failures)
             findings.notReproduced += failures.filter { !again.contains($0) }
             failures = failures.filter { again.contains($0) }
+            // 1e67865 (run 49140641209): both audits, 2 s apart, flagged text styles on Insights
+            // ("Tasks completed", the week) as not scaling, while the screenshot shows them at the
+            // largest size; 0f50af2 with the same code flagged nothing there. A third look after a
+            // longer pause: text that does not scale is flagged every time.
+            if !failures.isEmpty {
+                Thread.sleep(forTimeInterval: 6)
+                waitForSettledScreen(app)
+                let third = Set(auditOnce(app, screen: screen, bars: bars, types: types).failures)
+                findings.notReproduced += failures.filter { !third.contains($0) }
+                failures = failures.filter { third.contains($0) }
+            }
         }
         findings.failures += failures
         findings.underSystemBars += first.underBars

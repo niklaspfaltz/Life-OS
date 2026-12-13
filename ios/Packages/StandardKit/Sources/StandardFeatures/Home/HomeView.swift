@@ -26,46 +26,55 @@ struct HomeView: View {
         let _ = app.store.changes.revision
         let now = Date()
         let calendar = app.store.tasks.calendar
-        ScrollView {
-            VStack(alignment: .leading, spacing: density.sectionSpacing) {
-                header(now: now, calendar: calendar)
-                    // One element: the "Edit Home" action on the date line alone made a 14 pt
-                    // tap target (accessibility audit, hit area).
-                    .accessibilityElement(children: .combine)
-                    .contentShape(Rectangle())
-                    .onLongPressGesture { beginEditing() }
-                    .accessibilityAction(named: "Edit Home") { beginEditing() }
-                if editing {
-                    Text("Drag cards to move them. Tap − to remove one, + to add widgets.")
-                        .font(StandardFont.footnote)
-                        .foregroundStyle(StandardColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    if app.claudeRequestCount > 0 { claudeBanner }
-                    NextPrayerLine(now: now)
-                    if !app.transit.routes.isEmpty { TransitHomeCard(now: now) }
-                    if AppGuide.offersWhatsNew(seenVersion: app.preferences.guideVersionSeen,
-                                               onboardingCompleted: app.preferences.onboardingCompleted) { whatsNew }
-                }
-                cards(now: now, calendar: calendar)
-                if editing {
-                    HStack(spacing: StandardSpacing.s) {
-                        Button("Add widget") { showingGallery = true }
-                            .buttonStyle(PrimaryButtonStyle())
-                            .accessibilityIdentifier("home.addWidget")
-                        Button("Done") { endEditing() }
-                            .buttonStyle(SecondaryButtonStyle())
+        ScrollViewReader { scroller in
+            ScrollView {
+                VStack(alignment: .leading, spacing: density.sectionSpacing) {
+                    header(now: now, calendar: calendar)
+                        // One element: the "Edit Home" action on the date line alone made a 14 pt
+                        // tap target (accessibility audit, hit area).
+                        .accessibilityElement(children: .combine)
+                        .contentShape(Rectangle())
+                        .onLongPressGesture { beginEditing() }
+                        .accessibilityAction(named: "Edit Home") { beginEditing() }
+                    if editing {
+                        Text("Drag cards to move them. Tap − to remove one, + to add widgets.")
+                            .font(StandardFont.footnote)
+                            .foregroundStyle(StandardColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        if app.claudeRequestCount > 0 { claudeBanner }
+                        NextPrayerLine(now: now)
+                        if !app.transit.routes.isEmpty { TransitHomeCard(now: now) }
+                        if AppGuide.offersWhatsNew(seenVersion: app.preferences.guideVersionSeen,
+                                                   onboardingCompleted: app.preferences.onboardingCompleted) { whatsNew }
                     }
-                    .frame(maxWidth: .infinity)
-                } else {
-                    Button("Edit Home") { beginEditing() }
-                        .buttonStyle(SecondaryButtonStyle())
+                    cards(now: now, calendar: calendar)
+                    if editing {
+                        HStack(spacing: StandardSpacing.s) {
+                            Button("Add widget") { showingGallery = true }
+                                .buttonStyle(PrimaryButtonStyle())
+                                .accessibilityIdentifier("home.addWidget")
+                            Button("Done") { endEditing() }
+                                .buttonStyle(SecondaryButtonStyle())
+                        }
                         .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("home.edit")
+                    } else {
+                        Button("Edit Home") { beginEditing() }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("home.edit")
+                    }
                 }
+                .padding(.horizontal, StandardSpacing.screenMargin)
+                .padding(.vertical, StandardSpacing.m)
             }
-            .padding(.horizontal, StandardSpacing.screenMargin)
-            .padding(.vertical, StandardSpacing.m)
+            .tourOverlay(.home)
+            // The hands-on tour points at a card further down: it scrolls into view.
+            .onChange(of: app.tour.current?.id) { _, _ in
+                guard app.tour.current?.anchor == HandsOnTour.dayIdeasAnchor,
+                      app.preferences.dashboardLayout.visibleSections.contains(.dayIdeas) else { return }
+                withAnimation(StandardMotion.spring) { scroller.scrollTo(DashboardSection.dayIdeas, anchor: .center) }
+            }
         }
         .standardScreen()
         .navigationTitle("")
@@ -97,12 +106,15 @@ struct HomeView: View {
         .sheet(isPresented: $showingGallery) { HomeWidgetGallery() }
         .sheet(isPresented: $loggingScreenTime) { ScreenTimeLogSheet() }
         .sheet(isPresented: $loggingFreeTime) { FreeTimeEntrySheet(entry: nil) }
-        .fullScreenCover(isPresented: $showingGuide) { AppGuideView(mode: .tour) }
+        .fullScreenCover(isPresented: $showingGuide) { AppGuideView(mode: .tour, startsHandsOnTour: true) }
         .sheet(isPresented: $showingNewTask) { TaskEditor(task: nil) }
         .sheet(isPresented: $showingJournal) { JournalEditor(entry: nil, day: Date()) }
         .sheet(item: $addingEntryTo) { module in CustomEntryEditor(module: module, entry: nil) }
         .errorAlert($error)
-        .refreshable { await app.refreshHome() }
+        .refreshable {
+            await app.refreshHome()
+            app.tour.record(.homeRefreshed)
+        }
     }
 
     // MARK: Header
@@ -133,7 +145,7 @@ struct HomeView: View {
                     Image(systemName: "sparkles").foregroundStyle(StandardColor.accent).accessibilityHidden(true)
                     Text("New in Life OS").font(StandardFont.headline)
                 }
-                Text("Write by hand in Knowledge with Apple Pencil or your finger, and see everything you can connect in Settings → Connections. Log your free time in the evening and see each week how much of it was unproductive; your Claude can rate it. Also: directions with the right bus or train, Home widgets you arrange, new map designs and eight app icons.")
+                Text("The weather where you are, on Home. Ideas for your free time that fit what matters to you and the weather, straight into your calendar. Time in your day plan to answer mail, and new journal questions and templates. After the guide, a hands-on tour shows each gesture on the real screens.")
                     .font(StandardFont.callout)
                     .foregroundStyle(StandardColor.textSecondary)
                 HStack(spacing: StandardSpacing.s) {
@@ -191,6 +203,8 @@ struct HomeView: View {
                         withAnimation(.snappy) { app.preferences.dashboardLayout.move(moving, to: target) }
                     })
                     .accessibilityIdentifier("home.card.\(section.rawValue)")
+                    .tourAnchor(tourAnchor(for: section, in: layout))
+                    .id(section)
                     .layoutValue(key: HomeCardSizeKey.self, value: size)
             }
         }
@@ -222,15 +236,24 @@ struct HomeView: View {
         }
     }
 
+    /// The card the hands-on tour points at: the first one (touch and hold, pull down) and the
+    /// day's ideas.
+    private func tourAnchor(for section: DashboardSection, in layout: DashboardLayout) -> String? {
+        if section == layout.visibleSections.first { return HandsOnTour.firstCardAnchor }
+        return section == .dayIdeas ? HandsOnTour.dayIdeasAnchor : nil
+    }
+
     private func beginEditing() {
         guard !editing else { return }
         Haptics.selection()
         withAnimation(.snappy) { editing = true }
+        app.tour.record(.homeEditStarted)
     }
 
     private func endEditing() {
         dragging = nil
         withAnimation(.snappy) { editing = false }
+        app.tour.record(.homeEditEnded)
     }
 
     private func remove(_ section: DashboardSection) {

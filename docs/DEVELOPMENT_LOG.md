@@ -1220,3 +1220,68 @@ find mail in the app.
   `check-ios.sh`: type check of the Linux mirror, syntax of 140 files, no
   duplicate type names, Dynamic Type.
 * Not verified yet: none of this has compiled in Xcode or run on a device.
+
+### Eleventh CI run (1e67865)
+
+* The app, widgets, UI tests and the device build compiled; the IPA was
+  uploaded (run 49140641209). So the weather, the focus choice, the new ideas,
+  the day planner's calendar buttons, the journal questions and templates and
+  mail in the day planner all compile.
+* Passed: the app's unit tests, the main accessibility audit (the onboarding
+  page dots fix works), every UI smoke test, and the screenshot tour in light
+  and dark.
+* Failed: the largest-text audit. It reported "Dynamic Type font sizes are
+  partially unsupported" on Focus and Insights in both of its looks, 2 seconds
+  apart. 0f50af2 passed with the same code on those screens.
+  * Real: on Focus the finding was a UILabel without a frame. The screenshots
+    show why: the system segmented control keeps its labels (Timer,
+    Pomodoro, Week, Month) small at the largest text size. All ten segmented
+    pickers now use `SegmentedPicker` (StandardDesign). Its labels are text
+    styles, and its choices stack at the accessibility sizes. Each choice is
+    44 points high and is marked selected for VoiceOver.
+  * Not real: on Insights it flagged text styles ("Tasks completed", the
+    week) that the screenshot shows at the largest size. A finding now has to
+    show up in a third audit too, after a 6-second pause. Text that does not
+    scale is flagged every time.
+
+### Hands-on tour (user report)
+
+The user asked for a tour of every feature when the app first opens, one that
+says for example "touch and hold your screen" and then shows what that does.
+
+* **Where it starts:**
+  * After the first-run guide's Start (not Skip).
+  * After "What's new" on Home. The guide version is now 8, so it shows
+    again.
+  * From Settings → Help → Hands-on tour. That returns to Home with every
+    tab at its first screen.
+* **What it does:**
+  * A card on the real screen says what to try. For a step that points at
+    something, a soft dim with a ring shows where.
+  * Touches go through everything but the card, so the gesture works on
+    the real screen.
+* **The steps:**
+  * Touch and hold a card, then tap Edit Home.
+  * Arrange Home: drag, −, the size arrows, + and Done.
+  * Pull down to refresh.
+  * The day's ideas: Home scrolls to that card.
+  * Then each tab next to Home, with what to try there, and More.
+* **Moving on:**
+  * A step moves on when the user does what it asks: Edit Home, Done,
+    refresh, opening the tab.
+  * Next or Skip this step always work, so nobody gets stuck. End tour
+    stops it.
+  * Opening a tab the tour has not reached yet skips ahead to that tab,
+    never back.
+  * The morning day planner and the evening reflection do not open during
+    the tour.
+* `HandsOnTour` and `TourProgress` (StandardCore) hold the steps and rules.
+  `TourController` lives on `AppModel`. `TourOverlay` draws it on Home, each
+  module screen and More.
+* Tests: 334 StandardCore tests in 70 suites. New tests cover the first step,
+  every tab and More in order (with other tabs too), unique ids and texts,
+  events and Next, and skipping ahead but never back.
+* New UI smoke test: Settings → Help → Hands-on tour, touch and hold the
+  Today card, Edit Home from its menu, Done, Skip, Next, then the Planner
+  tab and a jump to Journal, End tour.
+* Not verified yet: it has not compiled in Xcode or run on a device.

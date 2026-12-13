@@ -82,11 +82,7 @@ struct FocusView: View {
     private var setup: some View {
         @Bindable var preferences = app.preferences
         VStack(spacing: StandardSpacing.l) {
-            Picker("Mode", selection: $preferences.focus.mode) {
-                Text("Timer").tag(FocusConfiguration.Mode.timer)
-                Text("Pomodoro").tag(FocusConfiguration.Mode.pomodoro)
-            }
-            .pickerStyle(.segmented)
+            SegmentedPicker("Mode", selection: $preferences.focus.mode, options: [(.timer, "Timer"), (.pomodoro, "Pomodoro")])
             Text("\(preferences.focus.focusMinutes)").font(StandardFont.metricLarge(size: timerSize)) + Text(" min").font(StandardFont.title).foregroundStyle(StandardColor.textSecondary)
             // Wraps to a second row at large text sizes instead of squeezing the numbers.
             FlowLayout(spacing: StandardSpacing.s) {

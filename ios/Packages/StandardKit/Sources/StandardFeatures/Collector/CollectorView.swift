@@ -24,12 +24,8 @@ struct CollectorView: View {
                 }
                 StatTile("Recorded value", value: stats.recordedPurchaseTotals.first.map(MoneyText.format) ?? "—",
                          footnote: stats.itemsWithoutPrice > 0 ? "\(stats.itemsWithoutPrice) without price" : nil)
-                Picker("Show", selection: $filter.ownership) {
-                    Text("Collection").tag(CollectorFilter.Ownership.owned)
-                    Text("Wishlist").tag(CollectorFilter.Ownership.wishlist)
-                    Text("All").tag(CollectorFilter.Ownership.all)
-                }
-                .pickerStyle(.segmented)
+                SegmentedPicker("Show", selection: $filter.ownership,
+                                options: [(.owned, "Collection"), (.wishlist, "Wishlist"), (.all, "All")])
                 FlowLayout {
                     FilterChip("All", selected: filter.category == nil) { filter.category = nil }
                     ForEach(app.store.collector.categories()) { category in

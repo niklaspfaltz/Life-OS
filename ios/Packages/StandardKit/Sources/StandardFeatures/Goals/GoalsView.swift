@@ -19,14 +19,10 @@ struct GoalsView: View {
         let archived = app.store.goals.goals(includeArchived: true).filter { $0.isArchived && (horizon == nil || $0.horizon == horizon) }
         List {
             Section {
-                Picker("Horizon", selection: $horizon) {
-                    Text("All").tag(GoalHorizon?.none)
-                    Text("Short term").tag(GoalHorizon?.some(.short))
-                    Text("Long term").tag(GoalHorizon?.some(.long))
-                }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
+                SegmentedPicker("Horizon", selection: $horizon,
+                                options: [(nil, "All"), (.short, "Short term"), (.long, "Long term")])
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
             }
             QuickGoalSection(error: $error) { template = $0 }
             if active.isEmpty {

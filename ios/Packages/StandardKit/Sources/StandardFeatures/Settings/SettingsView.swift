@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 /// can connect to) · Personalize (look, Home and tab bar, journal) · Plan and remind (planner
 /// and calendars, notifications, Apple Health) ·
 /// Claude (access, account) · Privacy and data (iCloud, export and delete) · Help (app guide,
-/// about).
+/// hands-on tour, about).
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var showsGuide = false
@@ -103,6 +103,13 @@ struct SettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("settings.guide")
+                // Back to Home, where the tour shows each gesture on the real screens.
+                Button { app.tour.start(tabs: app.preferences.tabConfiguration.primary) } label: {
+                    Label { Text("Hands-on tour").foregroundStyle(StandardColor.textPrimary) } icon: {
+                        SettingsIcon(symbol: "hand.tap")
+                    }
+                }
+                .accessibilityIdentifier("settings.handsOnTour")
                 InfoRow("Version", value: Self.versionString)
             } header: { Text("Help").sectionText() } footer: {
                 Text(app.capabilities.iCloud
@@ -258,12 +265,7 @@ private struct LabeledSegments<Value: Hashable>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: StandardSpacing.xs) {
             Text(title).font(StandardFont.body)
-            Picker(title, selection: $selection) {
-                ForEach(options, id: \.self) { Text(label($0)).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityLabel(title)
+            SegmentedPicker(title, selection: $selection, options: options.map { ($0, label($0)) })
         }
         .padding(.vertical, StandardSpacing.xxs)
     }

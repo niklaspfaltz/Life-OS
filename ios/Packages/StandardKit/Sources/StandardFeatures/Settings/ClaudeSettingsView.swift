@@ -429,11 +429,8 @@ struct ClaudeActivityView: View {
     var body: some View {
         let _ = app.store.changes.revision
         List {
-            Picker("Log", selection: $scope) {
-                ForEach(Scope.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .listRowBackground(Color.clear)
+            SegmentedPicker("Log", selection: $scope, options: Scope.allCases.map { ($0, $0.rawValue) })
+                .listRowBackground(Color.clear)
 
             switch scope {
             case .device: deviceLog

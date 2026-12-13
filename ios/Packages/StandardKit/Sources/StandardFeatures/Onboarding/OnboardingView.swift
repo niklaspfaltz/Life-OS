@@ -20,6 +20,9 @@ struct AppGuideView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     let mode: Mode
+    /// The hands-on tour follows the last page (Start or Done; not Skip or Close). Always after
+    /// the first launch; from "What's new" too.
+    var startsHandsOnTour = false
     @State private var step = 0
     @State private var name = ""
     @FocusState private var nameFocused: Bool
@@ -209,15 +212,11 @@ struct AppGuideView: View {
         case .look:
             StandardCard {
                 VStack(alignment: .leading, spacing: StandardSpacing.s) {
-                    Picker("Appearance", selection: $preferences.appearance) {
-                        ForEach(AppearancePreference.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    SegmentedPicker("Appearance", selection: $preferences.appearance,
+                                    options: AppearancePreference.allCases.map { ($0, $0.title) })
                     AccentPicker(selection: $preferences.accent)
-                    Picker("Spacing", selection: $preferences.density) {
-                        ForEach(LayoutDensity.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    SegmentedPicker("Spacing", selection: $preferences.density,
+                                    options: LayoutDensity.allCases.map { ($0, $0.title) })
                 }
             }
         case .journal:
@@ -365,7 +364,7 @@ struct AppGuideView: View {
         if step < last {
             withAnimation { step += 1 }
         } else {
-            finish()
+            finish(startingTour: mode == .firstRun || startsHandsOnTour)
         }
     }
 
@@ -374,7 +373,7 @@ struct AppGuideView: View {
         if !trimmed.isEmpty { app.preferences.displayName = trimmed }
     }
 
-    private func finish() {
+    private func finish(startingTour: Bool = false) {
         app.preferences.guideVersionSeen = AppGuide.version
         switch mode {
         case .firstRun:
@@ -385,6 +384,7 @@ struct AppGuideView: View {
             app.preferencesDidChange()
             dismiss()
         }
+        if startingTour { app.tour.start(tabs: app.preferences.tabConfiguration.primary) }
     }
 }
 

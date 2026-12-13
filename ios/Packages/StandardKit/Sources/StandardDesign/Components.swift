@@ -446,6 +446,62 @@ public struct ColumnsLayout: Layout {
 }
 
 /// Capsule filter chip: cream, or charcoal when selected. 44 pt tall.
+/// Two to four choices side by side, like the system's segmented control, but with labels that
+/// follow Dynamic Type: the system control keeps its labels small at the largest text sizes.
+/// At the accessibility sizes the choices stack, so long labels stay whole.
+public struct SegmentedPicker<Value: Hashable>: View {
+    private let title: String
+    @Binding private var selection: Value
+    private let options: [(value: Value, label: String)]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    public init(_ title: String, selection: Binding<Value>, options: [(Value, String)]) {
+        self.title = title
+        _selection = selection
+        self.options = options.map { (value: $0.0, label: $0.1) }
+    }
+
+    public var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 2))
+        layout {
+            ForEach(options.indices, id: \.self) { index in
+                segment(options[index])
+            }
+        }
+        .padding(2)
+        .background(StandardColor.surface, in: RoundedRectangle(cornerRadius: StandardRadius.medium, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+
+    private func segment(_ option: (value: Value, label: String)) -> some View {
+        let selected = option.value == selection
+        return Button {
+            selection = option.value
+        } label: {
+            Text(option.label)
+                .font(StandardFont.footnote.weight(selected ? .semibold : .medium))
+                .foregroundStyle(selected ? StandardColor.textPrimary : StandardColor.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, StandardSpacing.xs)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: StandardRadius.medium - 2, style: .continuous)
+                            .fill(StandardColor.surfaceElevated)
+                            .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
 public struct FilterChip: View {
     private let title: String
     private let selected: Bool

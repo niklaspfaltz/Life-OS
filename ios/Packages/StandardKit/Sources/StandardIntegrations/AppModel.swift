@@ -34,6 +34,8 @@ public final class AppModel {
     public let runner: ClaudeToolRunner
     public let shared: SharedStore
     public let journalLock: JournalLock
+    /// The hands-on tour on the real screens (after the first-run guide, or Settings → Help).
+    public let tour = TourController()
     /// What this install may use; features it cannot are hidden (AppCapabilities).
     public let capabilities = AppCapabilities.from(
         provisioningProfile: Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) })
@@ -288,7 +290,7 @@ public final class AppModel {
     public func openMorningPlannerIfDue(now: Date = Date()) {
         let profile = preferences.planning
         guard opensMorningPlanner, profile.morningPlanner, preferences.onboardingCompleted, pendingDeepLink == nil,
-              !isStandbyShowing else { return }
+              !isStandbyShowing, !tour.isActive else { return }
         let calendar = store.planner.calendar
         let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
         let day = DayMath.dayKey(now, calendar: calendar)
@@ -304,7 +306,7 @@ public final class AppModel {
     /// journal time, once per day across devices, unless today already has an evening entry.
     public func openEveningReflectionIfDue(now: Date = Date()) {
         guard opensEveningReflection, preferences.onboardingCompleted, pendingDeepLink == nil, !showsDayPlanner,
-              !isStandbyShowing else { return }
+              !isStandbyShowing, !tour.isActive else { return }
         let calendar = store.journal.calendar
         let times = store.journal.entries(on: now).map(\.createdAt)
         guard preferences.journalSchedule.eveningReflectionIsDue(now: now, shownDay: preferences.eveningReflectionShownDay,

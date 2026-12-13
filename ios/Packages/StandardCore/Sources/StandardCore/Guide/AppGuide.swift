@@ -3,10 +3,11 @@ import Foundation
 /// The app guide: what STANDARD can do, chapter by chapter. Shown after the first launch
 /// (with choices for the look, the journal and the day planner along the way) and at any
 /// time from Settings → Help → App guide. Every module is explained in a chapter (tested).
+/// After the first launch the hands-on tour (`HandsOnTour`) shows the gestures on the real screens.
 public enum AppGuide {
     /// Raised when the guide gains something worth showing to people who already saw it:
     /// Home then offers "What's new" once.
-    public static let version = 7
+    public static let version = 8
 
     public struct Feature: Hashable, Sendable {
         public let title: String
@@ -45,7 +46,7 @@ public enum AppGuide {
                 summary: "Your day at a glance: what's next, open tasks, habits, ideas for free time and your journal prompt.",
                 modules: [.home],
                 features: [
-                    Feature(title: "Widgets you arrange", detail: "Touch and hold a card to edit Home: drag cards, remove them with −, add widgets like sleep, screen time, a focus timer or a flip clock with +, small or wide."),
+                    Feature(title: "Widgets you arrange", detail: "Touch and hold a card and tap Edit Home: drag cards, remove them with −, add widgets like sleep, screen time, a focus timer or a flip clock with +, small or wide."),
                     Feature(title: "Weather", detail: "The weather where you are, now and for the next hours, with rain on the way. Tap it for a full-screen forecast. Your position is rounded to about a kilometre before it is used."),
                     Feature(title: "Tab bar", detail: "Pick the three modules next to Home; the rest live under More."),
                     Feature(title: "Widgets and Siri", detail: "Today, tasks, habits, focus and journal on the Home Screen, plus shortcuts like “Add a task”."),

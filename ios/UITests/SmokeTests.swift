@@ -203,6 +203,57 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["New task"].firstMatch.waitForExistence(timeout: 5), "List sheet did not close")
     }
 
+    /// Settings → Help → Hands-on tour: the tour starts on Home, moves on when the user does what
+    /// a step asks (Edit Home from a card's menu, then Done), follows the tab bar and ends.
+    @MainActor
+    func testHandsOnTourFollowsTheGestures() throws {
+        let app = launchForUITests()
+        let skip = app.buttons["Skip"]
+        if skip.waitForExistence(timeout: 30) { skip.tap() }
+
+        let settings = app.navigationBars.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "No Settings button on Home")
+        settings.tap()
+        let start = app.buttons["settings.handsOnTour"].firstMatch
+        reveal(app, start)
+        XCTAssertTrue(start.exists, "No Hands-on tour under Settings → Help")
+        start.tap()
+
+        // Back on Home, the first step asks to touch and hold a card.
+        XCTAssertTrue(app.staticTexts["Touch and hold a card"].waitForExistence(timeout: 10), "The tour did not start on Home")
+        printScreenshot(app, "Tour, touch and hold")
+        let card = app.descendants(matching: .any).matching(identifier: "home.card.todayOverview").firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "No Today card on Home")
+        card.press(forDuration: 1.2)
+        // The card's menu, not the Edit Home button at the end of Home.
+        let edit = app.buttons.matching(NSPredicate(format: "label == 'Edit Home' AND identifier != 'home.edit'")).firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5), "The card's menu did not open")
+        edit.tap()
+        XCTAssertTrue(app.staticTexts["Arrange Home"].waitForExistence(timeout: 5), "Edit Home did not move the tour on")
+        printScreenshot(app, "Tour, arrange Home")
+        app.buttons["home.doneEditing"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Pull down to refresh"].waitForExistence(timeout: 5), "Done did not move the tour on")
+        app.buttons["tour.next"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Ideas for your free time"].waitForExistence(timeout: 5), "Skip this step did not move the tour on")
+        printScreenshot(app, "Tour, ideas")
+        app.buttons["tour.next"].firstMatch.tap()
+
+        // Then the tabs: the tour asks for the first one and follows the tab bar.
+        XCTAssertTrue(app.staticTexts["Open Planner"].waitForExistence(timeout: 5), "No step for the first tab")
+        let tabBar = app.tabBars.firstMatch
+        tabBar.buttons["Planner"].tap()
+        let planner = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'the wand to plan your day'")).firstMatch
+        XCTAssertTrue(planner.waitForExistence(timeout: 5), "The tour did not follow to Planner")
+        printScreenshot(app, "Tour, Planner")
+        tabBar.buttons["Journal"].tap()
+        let journal = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Template starts you off'")).firstMatch
+        XCTAssertTrue(journal.waitForExistence(timeout: 5), "The tour did not skip ahead to Journal")
+
+        app.buttons["tour.end"].firstMatch.tap()
+        let tourCard = app.descendants(matching: .any).matching(identifier: "tour.card").firstMatch
+        wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: tourCard)], timeout: 5)
+    }
+
     @MainActor
     private func openSettingsPages(_ app: XCUIApplication) {
         let pages: [(XCUIElement, String)] = [

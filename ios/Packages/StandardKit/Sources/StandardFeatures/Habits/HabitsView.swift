@@ -195,12 +195,8 @@ struct HabitEditor: View {
                     }
                 }
                 Section {
-                    Picker("Repeat", selection: $scheduleKind) {
-                        Text("Every day").tag(ScheduleKind.daily)
-                        Text("On days").tag(ScheduleKind.weekdays)
-                        Text("Times a week").tag(ScheduleKind.perWeek)
-                    }
-                    .pickerStyle(.segmented)
+                    SegmentedPicker("Repeat", selection: $scheduleKind,
+                                    options: [(.daily, "Every day"), (.weekdays, "On days"), (.perWeek, "Times a week")])
                     switch scheduleKind {
                     case .daily: EmptyView()
                     case .weekdays: WeekdayPicker(selection: $weekdays)
