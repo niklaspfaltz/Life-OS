@@ -34,6 +34,9 @@ public final class AppModel {
     public let runner: ClaudeToolRunner
     public let shared: SharedStore
     public let journalLock: JournalLock
+    /// What this install may use; features it cannot are hidden (AppCapabilities).
+    public let capabilities = AppCapabilities.from(
+        provisioningProfile: Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) })
 
     /// A link to open (widgets, notifications, App Intents); RootView consumes it.
     public var pendingDeepLink: DeepLink?
@@ -121,6 +124,7 @@ public final class AppModel {
         subscriptions.onChange = { [weak self] in self?.externalCalendarDidChange() }
         preferences.onLayoutChange = { [weak self] in self?.layoutDidChange() }
         preferences.onPlanningChange = { [weak self] in self?.planningDidChange() }
+        preferences.onFreeTimeChange = { [weak self] in self?.bridge.markDirty() }
         preferences.onEventDismissalsChange = { [weak self] in self?.externalCalendarDidChange() }
         preferences.onWeatherSettingsChange = { [weak self] in
             self?.weather.settingsDidChange()
@@ -276,12 +280,18 @@ public final class AppModel {
         store.exporter.eveningReview(day: day, appleEvents: todayAppleEvents, profile: preferences.planning)
     }
 
-    /// Saves the reflection as the day's evening entry, then ticks off what the user did:
-    /// planned tasks are completed, habits checked, and ideas they did come up more often.
+    /// Saves the reflection as the day's evening entry and the free time with how long it took,
+    /// then ticks off what the user did: planned tasks are completed, habits checked, and ideas
+    /// they did come up more often.
+    /// - Parameter freeTimePrefilled: keys of the free time already logged when the reflection
+    ///   opened; it is not counted again for the ideas.
     @discardableResult
-    public func saveEveningReflection(_ review: EveningReview, _ answers: EveningReviewAnswers, now: Date = Date()) throws -> JournalEntry {
-        let entry = try store.saveEveningReflection(review, answers, now: now)
-        let ideas = EveningReviewComposer.ideasDone(answers, profile: preferences.planning)
+    public func saveEveningReflection(_ review: EveningReview, _ answers: EveningReviewAnswers, freeTimePrefilled: Set<String> = [],
+                                      now: Date = Date()) throws -> JournalEntry {
+        let entry = try store.saveEveningReflection(review, answers, freeTimePrefilled: freeTimePrefilled, now: now)
+        var fresh = answers
+        fresh.freeTime.removeAll { freeTimePrefilled.contains(FreeTimeLog.key($0)) }
+        let ideas = EveningReviewComposer.ideasDone(fresh, profile: preferences.planning)
         if !ideas.isEmpty { preferences.updatePlanning { profile in ideas.forEach { profile.notePlanned($0) } } }
         return entry
     }

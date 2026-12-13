@@ -16,15 +16,19 @@ public struct ExternalData: Sendable {
     public var layoutHistory: AppLayoutHistory
     /// The day-planning preferences; nil leaves the day planner's records out.
     public var planning: PlanningProfile?
+    /// Which free-time activities count as productive; nil leaves the ratings record out.
+    public var freeTime: FreeTimeProfile?
 
     public init(appleEvents: [AgendaEvent] = [], healthDays: [HealthDaySummary] = [], sleepNights: [SleepNight]? = nil,
-                appLayout: AppLayout? = nil, layoutHistory: AppLayoutHistory = AppLayoutHistory(), planning: PlanningProfile? = nil) {
+                appLayout: AppLayout? = nil, layoutHistory: AppLayoutHistory = AppLayoutHistory(), planning: PlanningProfile? = nil,
+                freeTime: FreeTimeProfile? = nil) {
         self.appleEvents = appleEvents
         self.healthDays = healthDays
         self.sleepNights = sleepNights
         self.appLayout = appLayout
         self.layoutHistory = layoutHistory
         self.planning = planning
+        self.freeTime = freeTime
     }
 
     public static let none = ExternalData()
@@ -108,6 +112,14 @@ public final class RecordExporter {
             for module in fetch(CustomModule.self) {
                 records.append(builder.customModule(id: module.id, module.definition, createdAt: module.createdAt, updatedAt: module.updatedAt))
                 records += (module.entries ?? []).filter { $0.date >= cutoff }.map { builder.customEntry($0.snapshot(moduleID: module.id)) }
+            }
+        }
+        if modules.contains(.freeTime) {
+            // Twelve weeks: enough for a weekly review and the weeks before it.
+            let cutoff = DayMath.addDays(-FreeTimeLog.sharedDays, to: calendar.startOfDay(for: now), calendar: calendar)
+            records += fetch(FreeTimeEntry.self).filter { $0.day >= cutoff }.map { builder.freeTimeEntry($0.snapshot) }
+            if let profile = external.freeTime {
+                records.append(builder.freeTimeProfile(profile, updatedAt: now))
             }
         }
         if modules.contains(.health), includeHealth {

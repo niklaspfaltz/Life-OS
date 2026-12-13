@@ -77,32 +77,80 @@ public struct EveningReviewAnswers: Hashable, Sendable {
     public var habitsDone: Set<UUID>
     /// What they did in their free time: titles of ideas or their own words, in order.
     public var freeTime: [String]
+    /// How long they did it: `FreeTimeLog.key` of the activity → minutes.
+    public var freeTimeMinutes: [String: Int]
     public var highlight: String
     public var change: String
     public var mood: Mood?
     public var gratitude: [String]
 
     public init(done: Set<UUID> = [], notDone: Set<UUID> = [], habitsDone: Set<UUID> = [], freeTime: [String] = [],
-                highlight: String = "", change: String = "", mood: Mood? = nil, gratitude: [String] = []) {
+                freeTimeMinutes: [String: Int] = [:], highlight: String = "", change: String = "", mood: Mood? = nil,
+                gratitude: [String] = []) {
         self.done = done
         self.notDone = notDone
         self.habitsDone = habitsDone
         self.freeTime = freeTime
+        self.freeTimeMinutes = freeTimeMinutes
         self.highlight = highlight
         self.change = change
         self.mood = mood
         self.gratitude = gratitude
     }
 
-    /// Adds an activity once, ignoring case, accents and blank input.
-    public mutating func addFreeTime(_ title: String) {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !freeTime.contains(where: { EventClassifier.fold($0) == EventClassifier.fold(trimmed) }) else { return }
-        freeTime.append(trimmed)
+    /// Time a new activity starts with.
+    public static let defaultFreeTimeMinutes = 30
+
+    /// Adds an activity once, ignoring case, accents, extra spaces and blank or too long input.
+    public mutating func addFreeTime(_ title: String, minutes: Int = defaultFreeTimeMinutes) {
+        guard let activity = try? FreeTimeLog.validatedActivity(title) else { return }
+        let key = FreeTimeLog.key(activity)
+        guard !freeTime.contains(where: { FreeTimeLog.key($0) == key }) else { return }
+        freeTime.append(activity)
+        freeTimeMinutes[key] = min(max(minutes, FreeTimeLog.minutesRange.lowerBound), FreeTimeLog.minutesRange.upperBound)
     }
 
     public mutating func removeFreeTime(_ title: String) {
-        freeTime.removeAll { EventClassifier.fold($0) == EventClassifier.fold(title) }
+        let key = FreeTimeLog.key(title)
+        freeTime.removeAll { FreeTimeLog.key($0) == key }
+        freeTimeMinutes[key] = nil
+    }
+
+    public func freeTimeMinutes(for title: String) -> Int {
+        freeTimeMinutes[FreeTimeLog.key(title)] ?? Self.defaultFreeTimeMinutes
+    }
+
+    public mutating func setFreeTimeMinutes(_ minutes: Int, for title: String) {
+        let key = FreeTimeLog.key(title)
+        guard freeTime.contains(where: { FreeTimeLog.key($0) == key }) else { return }
+        freeTimeMinutes[key] = min(max(minutes, FreeTimeLog.minutesRange.lowerBound), FreeTimeLog.minutesRange.upperBound)
+    }
+
+    /// The activities with their time, in the order they were added.
+    public var freeTimeItems: [(activity: String, minutes: Int)] {
+        freeTime.map { ($0, freeTimeMinutes(for: $0)) }
+    }
+
+    public var freeTimeTotal: Int { freeTimeItems.reduce(0) { $0 + $1.minutes } }
+
+    /// Starts the free-time answer from what was already logged for the day; two entries of
+    /// one activity show as one with their time added up. Calling it again changes nothing.
+    public mutating func prefillFreeTime(_ entries: [FreeTimeEntrySnapshot]) {
+        var totals: [String: Int] = [:]
+        var titles: [(key: String, title: String)] = []
+        for entry in FreeTimeLog.byCreation(entries) {
+            let key = FreeTimeLog.key(entry.activity)
+            if totals[key] == nil { titles.append((key, entry.activity)) }
+            totals[key, default: 0] += entry.minutes
+        }
+        for (key, title) in titles {
+            let minutes = totals[key] ?? Self.defaultFreeTimeMinutes
+            if freeTime.contains(where: { FreeTimeLog.key($0) == key }) {
+                setFreeTimeMinutes(minutes, for: title)
+            } else {
+                addFreeTime(title, minutes: minutes)
+            }
+        }
     }
 
     public var isEmpty: Bool {
@@ -124,7 +172,9 @@ public enum EveningReviewComposer {
         let highlight = answers.highlight.trimmingCharacters(in: .whitespacesAndNewlines)
         if !highlight.isEmpty { parts.append(highlight) }
         var lines: [String] = []
-        if !answers.freeTime.isEmpty { lines.append("Free time: " + answers.freeTime.joined(separator: ", ") + ".") }
+        if !answers.freeTime.isEmpty {
+            lines.append("Free time: " + answers.freeTimeItems.map { "\($0.activity) (\(FreeTimeLog.duration($0.minutes)))" }.joined(separator: ", ") + ".")
+        }
         let done = review.plan.filter { answers.done.contains($0.id) || ($0.isDone && !answers.notDone.contains($0.id)) }.map(\.title)
             + review.habits.filter { answers.habitsDone.contains($0.id) || $0.isDone }.map(\.name)
         if !done.isEmpty { lines.append("Done: " + done.joined(separator: ", ") + ".") }
@@ -142,6 +192,41 @@ public enum EveningReviewComposer {
     /// Habits to check off: chosen and not done yet.
     public static func habitsToCheck(_ review: EveningReview, _ answers: EveningReviewAnswers) -> [UUID] {
         review.habits.filter { answers.habitsDone.contains($0.id) && !$0.isDone }.map(\.id)
+    }
+
+    /// What to log for the day's free time: every answer is saved with its time, replacing
+    /// what was logged for that activity before (two entries of one activity become one).
+    /// Entries the reflection started with and the user took out are removed; anything else
+    /// logged that day stays.
+    public static func freeTimeChanges(_ answers: EveningReviewAnswers, logged: [FreeTimeEntrySnapshot],
+                                       prefilled: Set<String>) -> FreeTimeChanges {
+        var changes = FreeTimeChanges()
+        let ordered = FreeTimeLog.byCreation(logged)
+        var first: [String: FreeTimeEntrySnapshot] = [:]
+        var duplicates: [String: [UUID]] = [:]
+        for entry in ordered {
+            let key = FreeTimeLog.key(entry.activity)
+            if first[key] == nil { first[key] = entry } else { duplicates[key, default: []].append(entry.id) }
+        }
+        var kept = Set<String>()
+        for item in answers.freeTimeItems {
+            let key = FreeTimeLog.key(item.activity)
+            kept.insert(key)
+            guard let existing = first[key] else {
+                changes.inserts.append(.init(activity: item.activity, minutes: item.minutes))
+                continue
+            }
+            let extra = duplicates[key] ?? []
+            if existing.minutes != item.minutes || existing.activity != item.activity || !extra.isEmpty {
+                changes.updates.append(.init(id: existing.id, activity: item.activity, minutes: item.minutes))
+            }
+            changes.deletions += extra
+        }
+        for entry in ordered {
+            let key = FreeTimeLog.key(entry.activity)
+            if prefilled.contains(key) && !kept.contains(key) { changes.deletions.append(entry.id) }
+        }
+        return changes
     }
 
     /// Ideas the user did, so they come up more often.

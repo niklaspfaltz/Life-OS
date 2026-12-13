@@ -99,6 +99,8 @@ The payloads are plain JSON. Dates are ISO 8601 with an offset or `Z`. Day keys 
 | `app_layout` | appearance | One record, id `current`: `mode` (`system`/`light`/`dark`), `accent` (preset id), `density` (`comfortable`/`compact`), `homeSections` [the Home cards shown, in order], `hiddenHomeSections`, `tabs` [the three tab-bar modules], `recentChanges` [{ `date`, `summary`, `changes` [string], `undone` }] (newest first, at most 10), `options` (every value `update_app_layout` accepts, with names; accents also with `description`, `light` and `dark` hex). |
 | `day_context` | planner | One record per day for today and the next 13 days; the id is the day key. `date`, `weekday`, `kind` (`holiday`/`vacation`/`weekend`/`workday`/`schoolday`/`open`), `isFreeDay`, `freeBecause`, `activeHours` { `start`, `end` } (`HH:mm`), `entries` [{ `eventId`, `title`, `calendarName`, `start`, `end`, `isAllDay`, `isRecurring`, `category` (`work`/`school`/`vacation`/`holiday`/`appointment`/`flexible`), `classifiedBy` (`userRule`/`claudeRule`/`calendarName`/`keyword`/`markedFree`/`standard`), `blocksTime`, `ignoredBecause`? (`freeDay`: a recurring work or school entry on a holiday or during time off) }], `busy` [{ `start`, `end` }] and `free` [{ `start`, `end`, `minutes` }] within the active hours (free time of today from now on, each slot at least 15 minutes), `freeMinutes`. Today and tomorrow also carry `suggestions` [{ `id`, `kind` (`activity`/`task`/`habit`/`goal`), `refId`, `title`, `start`, `end`, `minutes`, `reason`, `category`? }]. `title`, `calendarName` and `freeBecause` only when the calendar module is allowed; task, habit and goal suggestions only when their module is allowed. |
 | `planning_profile` | planner | One record, id `current`: `activeHours`, `morningPlanner`, `morningPlannerUntil` (`HH:mm`), `suggestTasks`, `rules` [{ `id`, `match` (`title`/`calendar`), `value`, `category`, `origin` (`user`/`claude`) }], `customIdeas` [{ `id`, `title`, `minutes`, `category`, `times`, `freeDaysOnly`, `origin`, `notInterested` }], `notInterested` [{ `id`, `title` }] (ideas the user turned down), `oftenPlanned` [{ `id`, `title`, `count` }] (at most 10), `options` (`categories`, `ideaCategories`, `timesOfDay`). |
+| `free_time_entry` | freeTime | `date` (day key), `activity`, `minutes`, `createdAt`, `updatedAt`. What the user did in their free time, logged in the evening review or in Free time. Only entries of the last 84 days are uploaded. |
+| `free_time_profile` | freeTime | One record, id `current`: `ratings` [{ `activity`, `rating` (`productive`/`neutral`/`unproductive`), `reason`?, `ratedBy` (`user`/`claude`), `updatedAt` }] (one per activity, matched without case, accents or extra spaces), `options` (`ratings`). |
 
 Health values are what Apple Health recorded. They are uploaded only after the user
 has explicitly authorised sharing health data with Claude.
@@ -138,6 +140,10 @@ Returns the open commands, oldest first:
   after the app's next sync, instead of claiming they already do. On the device, a rule
   from Claude never replaces a rule the user made for the same title or calendar; the
   app rejects such a command and says so.
+* `rate_free_time` is `pending` and gets an optimistic `free_time_profile` record, so
+  `get_free_time` shows the ratings at once. The server refuses ratings for activities
+  not logged in the last 84 days and for activities the user rated themselves; the app
+  checks the same again and never replaces a rating the user made.
 
 The app re-checks every command against its own current permissions and validator
 before it applies anything.

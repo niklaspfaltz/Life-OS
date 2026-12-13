@@ -6,7 +6,7 @@ import Foundation
 public enum AppGuide {
     /// Raised when the guide gains something worth showing to people who already saw it:
     /// Home then offers "What's new" once.
-    public static let version = 4
+    public static let version = 5
 
     public struct Feature: Hashable, Sendable {
         public let title: String
@@ -117,6 +117,15 @@ public enum AppGuide {
                     Feature(title: "Phone-free times and bedtime", detail: "Reminders for dinner, homework or the night, plus a weekly check-in."),
                 ],
                 choice: nil, settingsPath: "More → Screen time"),
+        Chapter(id: "freeTime", title: "Free time", symbol: AppModule.freeTime.symbol,
+                summary: "Say in the evening what you did in your free time and for how long; the weekly review shows how much of it was unproductive.",
+                modules: [.freeTime],
+                features: [
+                    Feature(title: "In the evening", detail: "The evening reflection asks what you did and for how long. You can also add it any time under Free time."),
+                    Feature(title: "Weekly review", detail: "Each week by day and activity: productive, neutral or unproductive, and how it compares with the week before."),
+                    Feature(title: "Your Claude decides", detail: "Allow Free time in Settings → Claude and ask Claude to rate your activities. You can overrule any rating."),
+                ],
+                choice: nil, settingsPath: "More → Free time"),
         Chapter(id: "claude", title: "Your own Claude", symbol: "sparkle",
                 summary: "Life OS has no AI of its own. Connect your Claude and it can plan, add and sort things for you, within what you allow.",
                 modules: [],

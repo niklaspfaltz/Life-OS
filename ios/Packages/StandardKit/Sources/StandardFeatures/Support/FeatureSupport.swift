@@ -123,6 +123,7 @@ struct ModuleScreen: View {
         case .knowledge: KnowledgeView()
         case .goals: GoalsView()
         case .focus: FocusView()
+        case .freeTime: FreeTimeView()
         case .insights: InsightsView()
         case .modules: CustomModulesView()
         case .travel: TravelView()

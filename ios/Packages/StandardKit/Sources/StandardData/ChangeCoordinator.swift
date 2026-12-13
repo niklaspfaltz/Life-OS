@@ -5,7 +5,7 @@ import StandardCore
 
 /// What changed, so side effects run only where they are needed.
 public enum DataDomain: String, CaseIterable, Sendable {
-    case tasks, events, plans, habits, journal, collector, knowledge, goals, focus, custom, claude, profile
+    case tasks, events, plans, habits, journal, collector, knowledge, goals, focus, custom, freeTime, claude, profile
 
     /// The Claude module whose mirror must be refreshed after a change.
     public var aiModule: AIModule? {
@@ -20,6 +20,7 @@ public enum DataDomain: String, CaseIterable, Sendable {
         case .goals: .goals
         case .focus: .focus
         case .custom: .custom
+        case .freeTime: .freeTime
         case .claude, .profile: nil
         }
     }

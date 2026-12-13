@@ -19,6 +19,8 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
     case journalPrompt
     /// The screen time logged today against the daily goal.
     case screenTime
+    /// This week's free time and how much of it was unproductive.
+    case freeTime
     /// The time on flip cards; opens standby.
     case flipClock
 
@@ -40,6 +42,7 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
         case .quickActions: "Quick Actions"
         case .journalPrompt: "Journal"
         case .screenTime: "Screen time"
+        case .freeTime: "Free time"
         case .flipClock: "Flip clock"
         }
     }
@@ -61,6 +64,7 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
         case .quickActions: "Add a task, write, focus or plan."
         case .journalPrompt: "Today's journal prompt."
         case .screenTime: "Today's screen time against your goal."
+        case .freeTime: "This week's free time and how much was unproductive."
         case .flipClock: "The time on flip cards. Tap for full screen."
         }
     }
@@ -81,6 +85,7 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
         case .quickActions: "bolt"
         case .journalPrompt: "book"
         case .screenTime: "hourglass"
+        case .freeTime: AppModule.freeTime.symbol
         case .flipClock: "clock"
         }
     }
@@ -88,20 +93,20 @@ public enum DashboardSection: String, CaseIterable, Codable, Sendable, Identifia
     /// The sizes the card comes in on Home.
     public var sizes: [HomeCardSize] {
         switch self {
-        case .todayOverview, .habits, .sleep, .focus, .dailyProgress, .screenTime, .flipClock: [.small, .wide]
+        case .todayOverview, .habits, .sleep, .focus, .dailyProgress, .screenTime, .freeTime, .flipClock: [.small, .wide]
         case .agenda, .dayIdeas, .tasks, .replies, .myModules, .goals, .quickActions, .journalPrompt: [.wide]
         }
     }
 
     public var defaultSize: HomeCardSize {
         switch self {
-        case .screenTime, .flipClock: .small
+        case .screenTime, .freeTime, .flipClock: .small
         default: .wide
         }
     }
 
     /// Cards that are only on Home once the user adds them; the others are there from the start.
-    public static let offByDefault: Set<DashboardSection> = [.screenTime, .flipClock]
+    public static let offByDefault: Set<DashboardSection> = [.screenTime, .freeTime, .flipClock]
 }
 
 /// How Home puts cards in rows: a wide card has a row to itself, small cards share one two by
@@ -152,7 +157,7 @@ public struct DashboardLayout: Codable, Hashable, Sendable {
 
     static let defaultOrder: [DashboardSection] = [
         .todayOverview, .quickActions, .agenda, .dayIdeas, .tasks, .replies, .habits, .myModules, .dailyProgress, .sleep, .focus, .goals,
-        .journalPrompt, .screenTime, .flipClock,
+        .journalPrompt, .screenTime, .freeTime, .flipClock,
     ]
 
     public static let `default` = DashboardLayout(order: defaultOrder, hidden: DashboardSection.offByDefault)
@@ -278,7 +283,7 @@ public struct DashboardLayout: Codable, Hashable, Sendable {
 
 /// App modules (used for navigation, permissions, deep links).
 public enum AppModule: String, CaseIterable, Codable, Sendable, Identifiable {
-    case home, planner, tasks, journal, health, habits, collector, knowledge, goals, focus, insights, modules, travel, screenTime, settings
+    case home, planner, tasks, journal, health, habits, collector, knowledge, goals, focus, freeTime, insights, modules, travel, screenTime, settings
 
     public var id: String { rawValue }
 
@@ -294,6 +299,7 @@ public enum AppModule: String, CaseIterable, Codable, Sendable, Identifiable {
         case .knowledge: "Knowledge"
         case .goals: "Goals"
         case .focus: "Focus"
+        case .freeTime: "Free time"
         case .insights: "Insights"
         case .modules: "My modules"
         case .travel: "Travel"
@@ -314,6 +320,7 @@ public enum AppModule: String, CaseIterable, Codable, Sendable, Identifiable {
         case .knowledge: "books.vertical"
         case .goals: "flag"
         case .focus: "timer"
+        case .freeTime: "sofa"
         case .insights: "chart.xyaxis.line"
         case .modules: "square.stack"
         case .travel: "tram"

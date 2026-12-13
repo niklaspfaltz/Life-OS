@@ -913,6 +913,190 @@
      ]
     }
    }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_profile",
+   "id": "current",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "ratings": [
+     {
+      "activity": "Gaming",
+      "rating": "unproductive",
+      "reason": "Mostly scrolling menus",
+      "ratedBy": "claude",
+      "updatedAt": "2026-06-09T21:00:00+02:00"
+     },
+     {
+      "activity": "Lesen",
+      "rating": "productive",
+      "ratedBy": "user",
+      "updatedAt": "2026-06-08T21:00:00+02:00"
+     },
+     {
+      "activity": "gaming",
+      "rating": "productive",
+      "ratedBy": "user",
+      "updatedAt": "2026-06-08T21:00:00+02:00"
+     },
+     {
+      "activity": "Walk",
+      "rating": "great",
+      "ratedBy": "user"
+     }
+    ],
+    "options": {
+     "ratings": [
+      "productive",
+      "neutral",
+      "unproductive"
+     ]
+    }
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_entry",
+   "id": "77777777-7777-4777-8777-777777777701",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "date": "2026-06-08",
+    "activity": "Gaming",
+    "minutes": 90,
+    "createdAt": "2026-06-08T21:00:00+02:00",
+    "updatedAt": "2026-06-08T21:00:00+02:00"
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_entry",
+   "id": "77777777-7777-4777-8777-777777777702",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "date": "2026-06-08",
+    "activity": "Lesen",
+    "minutes": 30,
+    "createdAt": "2026-06-08T20:00:00+02:00",
+    "updatedAt": "2026-06-08T20:00:00+02:00"
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_entry",
+   "id": "77777777-7777-4777-8777-777777777703",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "date": "2026-06-09",
+    "activity": "GAMING",
+    "minutes": 45,
+    "createdAt": "2026-06-09T22:00:00+02:00",
+    "updatedAt": "2026-06-09T22:00:00+02:00"
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_entry",
+   "id": "77777777-7777-4777-8777-777777777704",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "date": "2026-06-09",
+    "activity": "Spaziergang  im Park",
+    "minutes": 40,
+    "createdAt": "2026-06-09T19:00:00+02:00",
+    "updatedAt": "2026-06-09T19:00:00+02:00"
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_entry",
+   "id": "77777777-7777-4777-8777-777777777705",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "date": "2026-06-10",
+    "activity": "Straße malen",
+    "minutes": 25.4,
+    "createdAt": "2026-06-10T09:00:00+02:00",
+    "updatedAt": "2026-06-10T09:00:00+02:00"
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_entry",
+   "id": "77777777-7777-4777-8777-777777777706",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "date": "2026-06-10",
+    "activity": "Nothing",
+    "minutes": 0,
+    "createdAt": "2026-06-10T09:30:00+02:00",
+    "updatedAt": "2026-06-10T09:30:00+02:00"
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_entry",
+   "id": "77777777-7777-4777-8777-777777777707",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "date": "2026-06-07",
+    "activity": "Gaming",
+    "minutes": 120,
+    "createdAt": "2026-06-07T22:00:00+02:00",
+    "updatedAt": "2026-06-07T22:00:00+02:00"
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_entry",
+   "id": "77777777-7777-4777-8777-777777777708",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "date": "2026-06-01",
+    "activity": "lesen",
+    "minutes": 60,
+    "createdAt": "2026-06-01T20:00:00+02:00",
+    "updatedAt": "2026-06-01T20:00:00+02:00"
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_entry",
+   "id": "77777777-7777-4777-8777-777777777709",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "date": "2026-05-31",
+    "activity": "Gaming",
+    "minutes": 30,
+    "createdAt": "2026-05-31T20:00:00+02:00",
+    "updatedAt": "2026-05-31T20:00:00+02:00"
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_entry",
+   "id": "77777777-7777-4777-8777-777777777710",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "date": "2026-06-15",
+    "activity": "Gaming",
+    "minutes": 300,
+    "createdAt": "2026-06-15T20:00:00+02:00",
+    "updatedAt": "2026-06-15T20:00:00+02:00"
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_entry",
+   "id": "77777777-7777-4777-8777-777777777711",
+   "updatedAt": "2026-06-09T20:00:00Z",
+   "payload": {
+    "date": "06/10/2026",
+    "activity": "Gaming",
+    "minutes": 30,
+    "createdAt": "2026-06-10T20:00:00+02:00",
+    "updatedAt": "2026-06-10T20:00:00+02:00"
+   }
   }
  ],
  "calls": [
@@ -2776,6 +2960,228 @@
    },
    "expected": {
     "error": "date must be a date like 2026-03-01."
+   }
+  },
+  {
+   "tool": "get_free_time",
+   "arguments": {},
+   "expected": {
+    "timeZone": "Europe/Berlin",
+    "weekStart": "2026-06-08",
+    "weekEnd": "2026-06-14",
+    "totalMinutes": 230,
+    "minutesByRating": {
+     "productive": 30,
+     "neutral": 0,
+     "unproductive": 135,
+     "unrated": 65
+    },
+    "days": [
+     {
+      "date": "2026-06-08",
+      "totalMinutes": 120,
+      "entries": [
+       {
+        "id": "77777777-7777-4777-8777-777777777702",
+        "activity": "Lesen",
+        "minutes": 30,
+        "rating": "productive"
+       },
+       {
+        "id": "77777777-7777-4777-8777-777777777701",
+        "activity": "Gaming",
+        "minutes": 90,
+        "rating": "unproductive"
+       }
+      ]
+     },
+     {
+      "date": "2026-06-09",
+      "totalMinutes": 85,
+      "entries": [
+       {
+        "id": "77777777-7777-4777-8777-777777777704",
+        "activity": "Spaziergang  im Park",
+        "minutes": 40,
+        "rating": null
+       },
+       {
+        "id": "77777777-7777-4777-8777-777777777703",
+        "activity": "GAMING",
+        "minutes": 45,
+        "rating": "unproductive"
+       }
+      ]
+     },
+     {
+      "date": "2026-06-10",
+      "totalMinutes": 25,
+      "entries": [
+       {
+        "id": "77777777-7777-4777-8777-777777777705",
+        "activity": "Straße malen",
+        "minutes": 25,
+        "rating": null
+       }
+      ]
+     }
+    ],
+    "activities": [
+     {
+      "activity": "GAMING",
+      "minutes": 135,
+      "days": 2,
+      "rating": "unproductive",
+      "ratedBy": "claude",
+      "reason": "Mostly scrolling menus"
+     },
+     {
+      "activity": "Spaziergang  im Park",
+      "minutes": 40,
+      "days": 1,
+      "rating": null
+     },
+     {
+      "activity": "Lesen",
+      "minutes": 30,
+      "days": 1,
+      "rating": "productive",
+      "ratedBy": "user"
+     },
+     {
+      "activity": "Straße malen",
+      "minutes": 25,
+      "days": 1,
+      "rating": null
+     }
+    ],
+    "unratedActivities": [
+     "Spaziergang  im Park",
+     "Straße malen"
+    ],
+    "previousWeek": {
+     "weekStart": "2026-06-01",
+     "totalMinutes": 180,
+     "minutesByRating": {
+      "productive": 60,
+      "neutral": 0,
+      "unproductive": 120,
+      "unrated": 0
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_free_time",
+   "arguments": {
+    "weekOf": "2026-06-07"
+   },
+   "expected": {
+    "timeZone": "Europe/Berlin",
+    "weekStart": "2026-06-01",
+    "weekEnd": "2026-06-07",
+    "totalMinutes": 180,
+    "minutesByRating": {
+     "productive": 60,
+     "neutral": 0,
+     "unproductive": 120,
+     "unrated": 0
+    },
+    "days": [
+     {
+      "date": "2026-06-01",
+      "totalMinutes": 60,
+      "entries": [
+       {
+        "id": "77777777-7777-4777-8777-777777777708",
+        "activity": "lesen",
+        "minutes": 60,
+        "rating": "productive"
+       }
+      ]
+     },
+     {
+      "date": "2026-06-07",
+      "totalMinutes": 120,
+      "entries": [
+       {
+        "id": "77777777-7777-4777-8777-777777777707",
+        "activity": "Gaming",
+        "minutes": 120,
+        "rating": "unproductive"
+       }
+      ]
+     }
+    ],
+    "activities": [
+     {
+      "activity": "Gaming",
+      "minutes": 120,
+      "days": 1,
+      "rating": "unproductive",
+      "ratedBy": "claude",
+      "reason": "Mostly scrolling menus"
+     },
+     {
+      "activity": "lesen",
+      "minutes": 60,
+      "days": 1,
+      "rating": "productive",
+      "ratedBy": "user"
+     }
+    ],
+    "unratedActivities": [],
+    "previousWeek": {
+     "weekStart": "2026-05-25",
+     "totalMinutes": 30,
+     "minutesByRating": {
+      "productive": 0,
+      "neutral": 0,
+      "unproductive": 30,
+      "unrated": 0
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_free_time",
+   "arguments": {
+    "weekOf": "2026-05-13"
+   },
+   "expected": {
+    "timeZone": "Europe/Berlin",
+    "weekStart": "2026-05-11",
+    "weekEnd": "2026-05-17",
+    "totalMinutes": 0,
+    "minutesByRating": {
+     "productive": 0,
+     "neutral": 0,
+     "unproductive": 0,
+     "unrated": 0
+    },
+    "days": [],
+    "activities": [],
+    "unratedActivities": [],
+    "previousWeek": {
+     "weekStart": "2026-05-04",
+     "totalMinutes": 0,
+     "minutesByRating": {
+      "productive": 0,
+      "neutral": 0,
+      "unproductive": 0,
+      "unrated": 0
+     }
+    },
+    "note": "No free time was logged this week. The user logs it in the evening reflection or under Free time; Life OS shares the last 12 weeks."
+   }
+  },
+  {
+   "tool": "get_free_time",
+   "arguments": {
+    "weekOf": "next week"
+   },
+   "expected": {
+    "error": "weekOf must be a date like 2026-03-01."
    }
   }
  ]

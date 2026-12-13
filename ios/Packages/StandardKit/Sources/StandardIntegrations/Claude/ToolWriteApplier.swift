@@ -189,6 +189,23 @@ public final class ToolWriteApplier {
                            result: ["status": "applied", "kind": "activity_idea", "id": .string(idea.id),
                                     "message": .string("Life OS now suggests “\(idea.title)” when there is time for it. The user can turn it down or remove it.")])
 
+        case .rateFreeTime(let ratings):
+            // Only activities the user logged; the user's own ratings stay (FreeTimeProfile.rate refuses them).
+            let logged = store.freeTime.activityKeys(lastDays: FreeTimeLog.sharedDays)
+            if let unknown = ratings.first(where: { !logged.contains(FreeTimeLog.key($0.activity)) }) {
+                throw ToolWriteError("No free time called “\(unknown.activity)” was logged in the last 12 weeks. Rate only activities get_free_time lists.")
+            }
+            let now = Date()
+            try changeFreeTime { profile in
+                for rating in ratings {
+                    try profile.rate(rating.activity, as: rating.rating, reason: rating.reason, origin: .claude, now: now)
+                }
+            }
+            let count = ratings.count == 1 ? "1 activity" : "\(ratings.count) activities"
+            return Outcome(entityRef: Self.freeTimeRef, summary: write.summary(calendar: calendar),
+                           result: ["status": "applied", "kind": "free_time_profile", "id": .string(BridgePayloadBuilder.freeTimeProfileID),
+                                    "message": .string("Rated \(count). The user sees the ratings in the weekly review under Free time and can change them.")])
+
         case .requestDeletion(let request):
             let pending = try store.claude.requestDeletion(request, source: source, clientName: clientName, remoteCommandID: remoteCommandID)
             return Outcome(entityRef: pending.entityRef, summary: "Asked to delete “\(pending.entityTitle)”",
@@ -224,6 +241,17 @@ public final class ToolWriteApplier {
     }
 
     private static let planningRef = "planning_profile:\(BridgePayloadBuilder.planningProfileID)"
+    private static let freeTimeRef = "free_time_profile:\(BridgePayloadBuilder.freeTimeProfileID)"
+
+    /// Changes the free-time ratings; what they refuse becomes the tool error Claude sees.
+    /// All ratings of one call are saved together or not at all.
+    private func changeFreeTime(_ change: (inout FreeTimeProfile) throws -> Void) throws {
+        do {
+            try preferences.updateFreeTime(change)
+        } catch let error as FreeTimeError {
+            throw ToolWriteError(error.message)
+        }
+    }
 
     /// Changes the planning profile; what it refuses becomes the tool error Claude sees.
     private func changePlanning<T>(_ change: (inout PlanningProfile) throws -> T) throws -> T {

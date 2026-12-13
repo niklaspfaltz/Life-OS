@@ -20,6 +20,7 @@ public final class DataStore {
     public let goals: GoalRepository
     public let focus: FocusRepository
     public let custom: CustomModuleRepository
+    public let freeTime: FreeTimeRepository
     public let resolver: EntityResolver
     public let claude: ClaudeActivityRepository
     public let exporter: RecordExporter
@@ -41,6 +42,7 @@ public final class DataStore {
         goals = GoalRepository(changes: changes)
         focus = FocusRepository(changes: changes)
         custom = CustomModuleRepository(changes: changes, calendar: calendar)
+        freeTime = FreeTimeRepository(changes: changes, calendar: calendar)
         let resolver = EntityResolver(changes: changes)
         self.resolver = resolver
         claude = ClaudeActivityRepository(changes: changes, resolver: resolver)

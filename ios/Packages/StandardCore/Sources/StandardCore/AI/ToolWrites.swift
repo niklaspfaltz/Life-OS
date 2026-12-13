@@ -27,6 +27,7 @@ public enum ToolWrite: Equatable, Sendable {
     case updateAppLayout(AppLayoutPatch)
     case setAvailabilityRule(AvailabilityRuleDraft)
     case addActivityIdea(ActivityIdeaDraft)
+    case rateFreeTime([FreeTimeRatingDraft])
     case requestDeletion(DeletionRequest)
 
     /// Entity the write targets (updates, completion, deletion); nil for creates.
@@ -58,6 +59,22 @@ public struct AvailabilityRuleDraft: Equatable, Sendable {
         self.match = match
         self.value = value
         self.category = category
+    }
+}
+
+/// `rate_free_time`: how one activity of the user's free time counts, and why.
+public struct FreeTimeRatingDraft: Equatable, Sendable {
+    public var activity: String
+    public var rating: FreeTimeRating
+    public var reason: String
+
+    /// Activities one call may rate.
+    public static let maxPerCall = 30
+
+    public init(activity: String, rating: FreeTimeRating, reason: String = "") {
+        self.activity = activity
+        self.rating = rating
+        self.reason = reason
     }
 }
 
@@ -544,6 +561,31 @@ public enum ToolWriteParser {
             }
             return .addActivityIdea(ActivityIdeaDraft(title: title, minutes: minutes, category: category, times: times,
                                                       freeDaysOnly: a.bool("freeDaysOnly") ?? false))
+        case "rate_free_time":
+            // Same rules as rate_free_time in backend/src/mcp/freeTime.ts.
+            let items = a.value("ratings")?.arrayValue ?? []
+            guard (1...FreeTimeRatingDraft.maxPerCall).contains(items.count) else {
+                throw ToolWriteError("ratings must list 1 to \(FreeTimeRatingDraft.maxPerCall) activities.")
+            }
+            var drafts: [FreeTimeRatingDraft] = []
+            var seen = Set<String>()
+            for (index, item) in items.enumerated() {
+                guard let raw = item["activity"]?.stringValue, let activity = try? FreeTimeLog.validatedActivity(raw) else {
+                    throw ToolWriteError("ratings[\(index)].activity must have 1 to \(FreeTimeLog.activityLimit) characters.")
+                }
+                guard let rating = item["rating"]?.stringValue.flatMap(FreeTimeRating.init(rawValue:)) else {
+                    throw ToolWriteError("ratings[\(index)].rating must be productive, neutral or unproductive.")
+                }
+                let reason = FreeTimeLog.collapsed(item["reason"]?.stringValue ?? "")
+                guard reason.count <= FreeTimeProfile.reasonLimit else {
+                    throw ToolWriteError("ratings[\(index)].reason may be at most \(FreeTimeProfile.reasonLimit) characters.")
+                }
+                guard seen.insert(FreeTimeLog.key(activity)).inserted else {
+                    throw ToolWriteError("“\(activity)” is listed twice.")
+                }
+                drafts.append(FreeTimeRatingDraft(activity: activity, rating: rating, reason: reason))
+            }
+            return .rateFreeTime(drafts)
         case "request_deletion":
             return .requestDeletion(DeletionRequest(entityType: try a.requiredString("entityType"), id: try a.requiredString("id"),
                                                     reason: a.string("reason")))
@@ -769,6 +811,9 @@ public extension ToolWrite {
             return "\(rule.summary): \(r.category.title.lowercased())"
         case .addActivityIdea(let i):
             return "Add idea “\(i.title)” (\(ActivityIdea.duration(i.minutes)))"
+        case .rateFreeTime(let ratings):
+            let listed = ratings.prefix(3).map { "\($0.activity) \($0.rating.title.lowercased())" }.joined(separator: ", ")
+            return "Rate free time: " + listed + (ratings.count > 3 ? " and \(ratings.count - 3) more" : "")
         case .requestDeletion(let r):
             return "Delete \(r.entityType.replacingOccurrences(of: "_", with: " "))" + (r.reason.map { " — \($0)" } ?? "")
         }

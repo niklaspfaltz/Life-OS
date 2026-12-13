@@ -140,6 +140,19 @@ private func berlinCalendar() -> Calendar {
         }
     }
 
+    @Test func freeTimeRatingsFollowTheServerRules() throws {
+        let ok = try parse("rate_free_time", ["ratings": [["activity": "  Gaming  night ", "rating": "unproductive", "reason": " Late  "]]])
+        #expect(ok == .rateFreeTime([FreeTimeRatingDraft(activity: "Gaming night", rating: .unproductive, reason: "Late")]))
+        #expect(failure("rate_free_time", [:]) == "ratings must list 1 to 30 activities.")
+        #expect(failure("rate_free_time", ["ratings": [["activity": " ", "rating": "neutral"]]]) == "ratings[0].activity must have 1 to 60 characters.")
+        #expect(failure("rate_free_time", ["ratings": [["activity": "Gaming", "rating": "bad"]]])
+                == "ratings[0].rating must be productive, neutral or unproductive.")
+        #expect(failure("rate_free_time", ["ratings": [["activity": "Gaming", "rating": "neutral", "reason": .string(String(repeating: "x", count: 201))]]])
+                == "ratings[0].reason may be at most 200 characters.")
+        #expect(failure("rate_free_time", ["ratings": [["activity": "Gaming", "rating": "neutral"], ["activity": "GAMING ", "rating": "productive"]]])
+                == "“GAMING” is listed twice.")
+    }
+
     @Test func tasksDistinguishAllDayAndTimedDueDates() throws {
         guard case .createTask(let allDay) = try parse("create_task", ["title": "Pay rent", "dueDate": "2026-06-12", "priority": "high"]) else {
             Issue.record("wrong case")

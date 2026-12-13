@@ -350,7 +350,7 @@ struct ClaudeConnectionsView: View {
             if let status = app.bridge.status {
                 InfoRow("Shared records", value: "\(status.mirroredRecords.values.reduce(0, +))")
                 InfoRow("Waiting requests", value: "\(status.openCommands)")
-                if app.preferences.handlesClaudeRequests {
+                if app.preferences.handlesClaudeRequests && app.capabilities.push {
                     InfoRow("Instant delivery", value: pushSummary(status))
                 }
             }

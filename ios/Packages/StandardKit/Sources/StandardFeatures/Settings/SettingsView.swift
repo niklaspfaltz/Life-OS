@@ -75,9 +75,11 @@ struct SettingsView: View {
             }
 
             Section {
-                SettingsRow("iCloud sync", symbol: "icloud", tint: StandardColor.informative,
-                            value: preferences.iCloudSync ? "On" : "Off", id: "sync") {
-                    SyncSettingsView()
+                if app.capabilities.iCloud {
+                    SettingsRow("iCloud sync", symbol: "icloud", tint: StandardColor.informative,
+                                value: preferences.iCloudSync ? "On" : "Off", id: "sync") {
+                        SyncSettingsView()
+                    }
                 }
                 SettingsRow("Your data", symbol: "tray.full", tint: StandardColor.positive, id: "data") {
                     DataSettingsView()
@@ -93,7 +95,9 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.guide")
                 InfoRow("Version", value: Self.versionString)
             } header: { Text("Help").sectionText() } footer: {
-                Text("Life OS stores your data on your devices and in your iCloud account. Data reaches Claude only through the access you grant.")
+                Text(app.capabilities.iCloud
+                     ? "Life OS stores your data on your devices and in your iCloud account. Data reaches Claude only through the access you grant."
+                     : "Life OS stores your data on this iPhone. Data reaches Claude only through the access you grant.")
                     .sectionText()
             }
         }
@@ -934,7 +938,7 @@ struct AccountSignInView: View {
             }
         }
 
-        if options.apple {
+        if options.apple && app.capabilities.signInWithApple {
             AppleSignInButton(colorScheme: colorScheme) { result in
                 switch result {
                 case .success(let token):
@@ -960,7 +964,7 @@ struct AccountSignInView: View {
         }
         #endif
 
-        if options.owner == nil && !options.apple && !Self.offersDevSignIn(options) {
+        if options.owner == nil && !(options.apple && app.capabilities.signInWithApple) && !Self.offersDevSignIn(options) {
             Text("This server offers no sign-in that this version of Life OS supports.")
                 .font(StandardFont.footnote)
                 .foregroundStyle(StandardColor.textSecondary)

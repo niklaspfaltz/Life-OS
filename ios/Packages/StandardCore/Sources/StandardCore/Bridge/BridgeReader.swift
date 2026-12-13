@@ -36,7 +36,7 @@ public struct BridgeReader {
         "get_sleep_summary", "get_activity_summary", "search_journal", "get_journal_entry",
         "search_collection", "get_collection_item", "search_notes", "get_goals", "get_daily_plan",
         "get_focus_history", "get_weekly_summary", "get_monthly_summary", "get_custom_modules", "get_custom_entries",
-        "get_app_layout", "get_day_context",
+        "get_app_layout", "get_day_context", "get_free_time",
     ]
 
     /// Kinds a read tool needs, so callers can build only those records.
@@ -56,6 +56,7 @@ public struct BridgeReader {
         case "get_custom_modules", "get_custom_entries": [.customModule, .customEntry]
         case "get_app_layout": [.appLayout]
         case "get_day_context": [.dayContext, .planningProfile]
+        case "get_free_time": [.freeTimeEntry, .freeTimeProfile]
         default: []
         }
     }
@@ -84,6 +85,7 @@ public struct BridgeReader {
         case "get_custom_entries": return try customEntries(a)
         case "get_app_layout": return try appLayout()
         case "get_day_context": return try dayContext(a)
+        case "get_free_time": return try freeTime(a)
         default: throw ReadError("Unknown read tool \(toolName).")
         }
     }
@@ -566,6 +568,109 @@ public struct BridgeReader {
         ]
         if days.count < count {
             result["note"] = "Life OS shares its day planning for today and the next 13 days and refreshes it when the app opens."
+        }
+        return .object(result)
+    }
+
+    // MARK: Free time
+
+    /// A week of free time (Monday to Sunday) by rating, day and activity, and the week before.
+    /// Same rules as `FreeTimeWeek`, worked out on the records so ids stay as shared.
+    private func freeTime(_ a: Args) throws -> JSONValue {
+        guard let profile = get(.freeTimeProfile, BridgePayloadBuilder.freeTimeProfileID) else {
+            throw ReadError("Life OS has not shared free time yet. Ask the user to allow Free time in Settings → Claude and open the app once.")
+        }
+        let referenceKey = a["weekOf"] == nil ? DayMath.dayKey(now, calendar: calendar) : try requireDay(a["weekOf"], "weekOf")
+        guard let reference = DayMath.parseDayKey(referenceKey, calendar: calendar) else { throw ReadError("weekOf must be a date like 2026-03-01.") }
+        let monday = FreeTimeWeek.monday(of: reference, calendar: calendar)
+        let start = DayMath.dayKey(monday, calendar: calendar)
+        let end = DayMath.dayKey(DayMath.addDays(6, to: monday, calendar: calendar), calendar: calendar)
+        let previousStart = DayMath.dayKey(DayMath.addDays(-7, to: monday, calendar: calendar), calendar: calendar)
+
+        struct Rated { var rating: String; var ratedBy: String?; var reason: String? }
+        var ratings: [String: Rated] = [:]
+        for item in profile.payload["ratings"]?.arrayValue ?? [] {
+            guard let activity = item["activity"]?.stringValue, let rating = item["rating"]?.stringValue,
+                  FreeTimeRating(rawValue: rating) != nil else { continue }
+            let key = FreeTimeLog.key(activity)
+            if ratings[key] == nil {
+                ratings[key] = Rated(rating: rating, ratedBy: item["ratedBy"]?.stringValue, reason: item["reason"]?.stringValue)
+            }
+        }
+
+        struct Entry { var record: BridgeRecord; var date: String; var activity: String; var minutes: Int; var created: Date; var key: String }
+        let entries = list([.freeTimeEntry]).compactMap { record -> Entry? in
+            guard let date = record.payload["date"]?.stringValue, date.count == 10, DayMath.parseDayKey(date, calendar: calendar) != nil,
+                  let activity = record.payload["activity"]?.stringValue, !FreeTimeLog.key(activity).isEmpty,
+                  let minutes = record.payload["minutes"]?.doubleValue, minutes >= 1 else { return nil }
+            return Entry(record: record, date: date, activity: activity, minutes: Int(minutes.rounded()),
+                         created: time(record.payload["createdAt"]) ?? Date(timeIntervalSince1970: 0), key: FreeTimeLog.key(activity))
+        }.sorted { x, y in
+            if x.date != y.date { return x.date < y.date }
+            if x.created != y.created { return x.created < y.created }
+            return x.record.id < y.record.id
+        }
+
+        func byRating(_ items: [Entry]) -> (total: Int, minutes: JSONValue) {
+            var totals = ["productive": 0, "neutral": 0, "unproductive": 0, "unrated": 0]
+            for item in items { totals[ratings[item.key]?.rating ?? "unrated", default: 0] += item.minutes }
+            return (totals.values.reduce(0, +), .object(totals.mapValues { int($0) }))
+        }
+
+        let week = entries.filter { $0.date >= start && $0.date <= end }
+        let previous = entries.filter { $0.date >= previousStart && $0.date < start }
+        let weekTotals = byRating(week), previousTotals = byRating(previous)
+
+        var dayKeys: [String] = []
+        var byDay: [String: [Entry]] = [:]
+        for item in week {
+            if byDay[item.date] == nil { dayKeys.append(item.date) }
+            byDay[item.date, default: []].append(item)
+        }
+        let days: [JSONValue] = dayKeys.map { key in
+            let items = byDay[key] ?? []
+            return [
+                "date": .string(key), "totalMinutes": int(items.reduce(0) { $0 + $1.minutes }),
+                "entries": .array(items.map { item in
+                    ["id": .string(item.record.id), "activity": .string(item.activity), "minutes": int(item.minutes),
+                     "rating": ratings[item.key].map { JSONValue.string($0.rating) } ?? .null]
+                }),
+            ]
+        }
+
+        struct Activity { var key: String; var title: String; var minutes: Int; var days: Set<String> }
+        var activities: [String: Activity] = [:]
+        for item in week {
+            var activity = activities[item.key] ?? Activity(key: item.key, title: item.activity, minutes: 0, days: [])
+            activity.title = item.activity
+            activity.minutes += item.minutes
+            activity.days.insert(item.date)
+            activities[item.key] = activity
+        }
+        let ordered = activities.values.sorted { $0.minutes != $1.minutes ? $0.minutes > $1.minutes : $0.key < $1.key }
+        let activityList: [JSONValue] = ordered.map { activity in
+            var o: [String: JSONValue] = [
+                "activity": .string(activity.title), "minutes": int(activity.minutes), "days": int(activity.days.count),
+                "rating": .null,
+            ]
+            if let rated = ratings[activity.key] {
+                o["rating"] = .string(rated.rating)
+                if let ratedBy = rated.ratedBy { o["ratedBy"] = .string(ratedBy) }
+                if let reason = rated.reason { o["reason"] = .string(reason) }
+            }
+            return .object(o)
+        }
+
+        var result: [String: JSONValue] = [
+            "timeZone": .string(calendar.timeZone.identifier), "weekStart": .string(start), "weekEnd": .string(end),
+            "totalMinutes": int(weekTotals.total), "minutesByRating": weekTotals.minutes, "days": .array(days),
+            "activities": .array(activityList),
+            "unratedActivities": .array(ordered.filter { ratings[$0.key] == nil }.map { .string($0.title) }),
+            "previousWeek": ["weekStart": .string(previousStart), "totalMinutes": int(previousTotals.total),
+                             "minutesByRating": previousTotals.minutes],
+        ]
+        if week.isEmpty {
+            result["note"] = "No free time was logged this week. The user logs it in the evening reflection or under Free time; Life OS shares the last 12 weeks."
         }
         return .object(result)
     }

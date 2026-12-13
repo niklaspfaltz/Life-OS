@@ -81,7 +81,7 @@ struct AppGuideView: View {
         }
         .task {
             name = app.preferences.displayName
-            cloudStatus = await CloudAccountStatus.current()
+            if app.capabilities.iCloud { cloudStatus = await CloudAccountStatus.current() }
         }
     }
 
@@ -263,7 +263,8 @@ struct AppGuideView: View {
     }
 
     private var cloudText: String {
-        switch cloudStatus {
+        guard app.capabilities.iCloud else { return "Your data is stored on this iPhone." }
+        return switch cloudStatus {
         case .available:
             "Your data is stored on this device and synced through your private iCloud account."
         case .none:

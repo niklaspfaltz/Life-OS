@@ -72,6 +72,8 @@ widgets or Live Activity at runtime.
 | Journal photo of the day, album, year in review | ✅ album logic (tested) · 🟡 camera and UI on device |
 | Screen time: log + goal + trend, mindful pause (Shortcuts), phone-free times, bedtime, weekly check-in | ✅ logic (tested) · 🟡 Shortcuts flow on device · ❌ app blocking (needs Family Controls entitlement) |
 | Standby from the charger: Open Standby shortcut action (per screen), ShortcutsLink + automation steps, links per screen, open/close with the charger in the app, standby above open sheets | ✅ links and power logic (tested) · 🟡 automation and presentation on device |
+| Free time: what you did and how long (evening reflection or Free time), week in review with the unproductive share and the week before, Home card | ✅ logic and migration rules (tested) · 🟡 compile (next CI run) · 🟡 on device |
+| Hide what this install cannot use (iCloud sync, Sign in with Apple, instant delivery when the app is signed without those entitlements, e.g. a free Apple ID) | ✅ profile reading (tested) · 🟡 compile (next CI run) · 🟡 on device |
 
 ## Phase 4 — Apple integrations
 | Item | Status |
@@ -107,6 +109,7 @@ Anthropic API proxy were removed.
 | Claude proposes modules and module changes (approval with a list of changes, undo); entries via tools | ✅ policy and tools (tested on both sides) · 🟡 app |
 | Claude proposes look and layout changes (accent, appearance, density, Home cards, tab bar; approval, history, undo part by part) | ✅ policy, tools and history (tested on both sides) · 🟡 device flow test and UI (next CI run) |
 | Claude reads 14 days of free and busy time, day kinds and suggestions (`get_day_context`); sets rules for what entries mean and adds ideas (never over the user's rules) | ✅ policy, tools and read parity (tested on both sides) · 🟡 device flow test (next CI run) |
+| Claude reads the free-time week (`get_free_time`) and rates activities as productive, neutral or unproductive (`rate_free_time`, never over the user's own ratings) | ✅ policy, tools and read parity (tested on both sides) · 🟡 app (next CI run) |
 | Sign in with Apple; debug-only developer sign-in | 🟡 |
 | Personal server: set up on the first device, sign in with an account key (no Apple account needed) | ✅ backend (tested, deployed) · 🟡 app (next CI run, then on the device) |
 | Server address in Settings (replaces the built-in one; switching signs out and pauses sharing with Claude apps) | ✅ rules (tested) · 🟡 app (next CI run, then on the device) |

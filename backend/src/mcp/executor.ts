@@ -8,6 +8,7 @@ import { scopesAllow } from '../lib/scopes.js';
 import type { Store } from '../store.js';
 import { READ_TOOLS, ToolInputError, type ReadContext } from './reads.js';
 import { checkCustomWrite } from './custom.js';
+import { PROFILE_ID, rateFreeTime } from './freeTime.js';
 import { DELETION_KINDS, WRITE_TARGETS, checkSemantics, optimisticPayload } from './writes.js';
 
 /**
@@ -102,6 +103,13 @@ export async function executeExternalTool(ctx: ExternalCallContext, toolName: st
       target, now, timeZone, moduleRecord: (id) => ctx.mirror.get(ctx.userId, 'custom_module', id),
     });
 
+    // rate_free_time: checked against the shared entries and ratings; reads show the new
+    // ratings at once (the device applies the same rules and may still refuse).
+    const freeTimeProfile = toolName === 'rate_free_time'
+      ? rateFreeTime(args, await ctx.mirror.get(ctx.userId, 'free_time_profile', PROFILE_ID),
+        await ctx.mirror.list(ctx.userId, ['free_time_entry']), now, timeZone)
+      : null;
+
     const assignedEntityID = writeTarget?.mode === 'create' ? randomUUID() : null;
     const awaitingUser = decision.kind !== 'execute';
     const command = await ctx.mirror.enqueue(ctx.userId, {
@@ -116,6 +124,12 @@ export async function executeExternalTool(ctx: ExternalCallContext, toolName: st
     });
 
     let mirrored = false;
+    if (!awaitingUser && freeTimeProfile) {
+      mirrored = true;
+      await ctx.mirror.put(ctx.userId, {
+        module: decision.module, kind: 'free_time_profile', id: PROFILE_ID, updatedAt: now.toISOString(), payload: freeTimeProfile,
+      }, command.id);
+    }
     if (!awaitingUser && writeTarget) {
       const payload = customPayload !== undefined ? customPayload : optimisticPayload(toolName, args, target, now, timeZone);
       if (payload) {

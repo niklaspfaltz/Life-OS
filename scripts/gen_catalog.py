@@ -36,9 +36,12 @@ MODES = ["system", "light", "dark"]
 ACCENTS = ["champagne", "sage", "ocean", "plum", "rose", "graphite"]
 DENSITIES = ["comfortable", "compact"]
 HOME_SECTIONS = ["todayOverview", "agenda", "dayIdeas", "tasks", "replies", "habits", "myModules", "sleep", "goals", "focus", "dailyProgress",
-                 "quickActions", "journalPrompt", "screenTime", "flipClock"]
-TAB_MODULES = ["planner", "tasks", "journal", "health", "habits", "collector", "knowledge", "goals", "focus", "insights", "modules", "travel",
-               "screenTime"]
+                 "quickActions", "journalPrompt", "screenTime", "freeTime", "flipClock"]
+TAB_MODULES = ["planner", "tasks", "journal", "health", "habits", "collector", "knowledge", "goals", "focus", "freeTime", "insights", "modules",
+               "travel", "screenTime"]
+
+# Free time (keep in sync with FreeTimeRating, FreeTimeLog and FreeTimeProfile in StandardCore).
+FREE_TIME_RATINGS = ["productive", "neutral", "unproductive"]
 
 # Day planning (keep in sync with TimeCategory, ActivityIdea.Category and ActivityIdea.TimeOfDay in StandardCore).
 TIME_CATEGORIES = ["work", "school", "vacation", "holiday", "appointment", "flexible"]
@@ -231,6 +234,27 @@ tools = [
        ["title", "minutes", "category"])),
   # FOCUS
   ("get_focus_history", "focus", "read", "Focus sessions and totals for recent days.", obj({"days": DAYS(7)})),
+  # FREE TIME
+  ("get_free_time", "freeTime", "read",
+   "What the user did in their free time in one week (Monday to Sunday) and for how long, as they logged it in the "
+   "evening reflection or under Free time: minutes by rating (productive, neutral, unproductive, unrated), each day's "
+   "entries, every activity with its time, on how many days, its rating, who rated it (the user or Claude) and why, the "
+   "activities nobody has rated yet, and the week before for comparison. Shared for the last 12 weeks.",
+   obj({"weekOf": {"type": "string", "description": "Any day of the week, YYYY-MM-DD in the user's time zone (default this week)."}})),
+  ("rate_free_time", "freeTime", "update",
+   "Rate activities the user did in their free time as productive, neutral or unproductive, with one short reason the "
+   "user sees: e.g. learning, sport or making something can be productive, rest neutral and endless scrolling "
+   "unproductive; judge by what the user wants for themselves where you know it. Rate only activities get_free_time "
+   "lists and leave out those the user rated themselves (ratedBy user). A rating counts for every entry of the activity, "
+   "earlier and later ones, and replaces your earlier rating of it. The user sees the weekly review in Life OS and can "
+   "change any rating.",
+   obj({"ratings": {"type": "array", "minItems": 1, "maxItems": 30, "items": obj({
+          "activity": {"type": "string", "minLength": 1, "maxLength": 60,
+                       "description": "As get_free_time lists it; case, accents and extra spaces do not matter."},
+          "rating": {"type": "string", "enum": FREE_TIME_RATINGS},
+          "reason": {"type": "string", "maxLength": 200, "description": "One short sentence the user sees."}},
+         ["activity", "rating"])}},
+       ["ratings"])),
   # INSIGHTS
   ("get_weekly_summary", "insights", "read",
    "Weekly summary computed from recorded data of the modules Claude may read. Metrics are labelled recorded or estimate.",
@@ -290,7 +314,8 @@ tools = [
 
 catalog = {
   "version": 1,
-  "modules": ["calendar", "tasks", "habits", "health", "journal", "collector", "knowledge", "goals", "planner", "focus", "insights", "custom", "appearance"],
+  "modules": ["calendar", "tasks", "habits", "health", "journal", "collector", "knowledge", "goals", "planner", "focus", "freeTime", "insights",
+              "custom", "appearance"],
   "entityModules": {"task": "tasks", "event": "calendar", "habit": "habits", "journal_entry": "journal",
                      "collection_item": "collector", "note": "knowledge", "goal": "goals", "daily_plan": "planner",
                      "custom_module": "custom", "custom_entry": "custom"},

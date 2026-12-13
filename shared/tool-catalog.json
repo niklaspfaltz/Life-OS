@@ -11,6 +11,7 @@
     "goals",
     "planner",
     "focus",
+    "freeTime",
     "insights",
     "custom",
     "appearance"
@@ -1358,6 +1359,72 @@
       }
     },
     {
+      "name": "get_free_time",
+      "module": "freeTime",
+      "access": "read",
+      "description": "What the user did in their free time in one week (Monday to Sunday) and for how long, as they logged it in the evening reflection or under Free time: minutes by rating (productive, neutral, unproductive, unrated), each day's entries, every activity with its time, on how many days, its rating, who rated it (the user or Claude) and why, the activities nobody has rated yet, and the week before for comparison. Shared for the last 12 weeks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "weekOf": {
+            "type": "string",
+            "description": "Any day of the week, YYYY-MM-DD in the user's time zone (default this week)."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "rate_free_time",
+      "module": "freeTime",
+      "access": "update",
+      "description": "Rate activities the user did in their free time as productive, neutral or unproductive, with one short reason the user sees: e.g. learning, sport or making something can be productive, rest neutral and endless scrolling unproductive; judge by what the user wants for themselves where you know it. Rate only activities get_free_time lists and leave out those the user rated themselves (ratedBy user). A rating counts for every entry of the activity, earlier and later ones, and replaces your earlier rating of it. The user sees the weekly review in Life OS and can change any rating.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ratings": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "properties": {
+                "activity": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "As get_free_time lists it; case, accents and extra spaces do not matter."
+                },
+                "rating": {
+                  "type": "string",
+                  "enum": [
+                    "productive",
+                    "neutral",
+                    "unproductive"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "One short sentence the user sees."
+                }
+              },
+              "required": [
+                "activity",
+                "rating"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "ratings"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "get_weekly_summary",
       "module": "insights",
       "access": "read",
@@ -1952,11 +2019,12 @@
                 "quickActions",
                 "journalPrompt",
                 "screenTime",
+                "freeTime",
                 "flipClock"
               ]
             },
             "minItems": 1,
-            "maxItems": 15,
+            "maxItems": 16,
             "description": "Cards Home shows, in order; cards not listed are hidden. Each card once."
           },
           "tabs": {
@@ -1973,6 +2041,7 @@
                 "knowledge",
                 "goals",
                 "focus",
+                "freeTime",
                 "insights",
                 "modules",
                 "travel",

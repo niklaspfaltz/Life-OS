@@ -33,7 +33,7 @@ public struct PlannerPreferences: Codable, Hashable, Sendable {
 public final class PreferencesStore {
     private enum Key: String, CaseIterable {
         case displayName, appearance, accent, density, layoutHistory, dashboardLayout, tabConfiguration, planner, focus, journalSerif
-        case planning, morningPlannerShownDay
+        case planning, morningPlannerShownDay, freeTime
         case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed
         case notifications
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, healthConnected, calendarConnected
@@ -43,7 +43,7 @@ public final class PreferencesStore {
         var isSynced: Bool {
             switch self {
             case .displayName, .appearance, .accent, .density, .layoutHistory, .dashboardLayout, .tabConfiguration, .planner, .focus,
-                 .planning, .morningPlannerShownDay, .journalStyle, .journalSchedule, .eveningReflectionShownDay: true
+                 .planning, .morningPlannerShownDay, .freeTime, .journalStyle, .journalSchedule, .eveningReflectionShownDay: true
             default: false
             }
         }
@@ -60,6 +60,8 @@ public final class PreferencesStore {
     public var planner: PlannerPreferences { didSet { store(planner, .planner) } }
     /// What calendar entries mean, liked and turned-down ideas, the morning planner (see PlanningProfile).
     public var planning: PlanningProfile { didSet { store(planning, .planning); onPlanningChange?() } }
+    /// Which free-time activities count as productive: Claude's ratings and the user's own.
+    public var freeTime: FreeTimeProfile { didSet { store(freeTime, .freeTime); onFreeTimeChange?() } }
     /// Day key of the morning the day planner last opened by itself (synced, so it opens once
     /// per morning, not once per device).
     public var morningPlannerShownDay: String? { didSet { store(morningPlannerShownDay, .morningPlannerShownDay) } }
@@ -125,6 +127,8 @@ public final class PreferencesStore {
     /// Called after the planning profile changed, here or on another device: suggestions are
     /// worked out again and Claude sees the new rules.
     @ObservationIgnored public var onPlanningChange: (@MainActor () -> Void)?
+    /// Called after a free-time rating changed, here or on another device: Claude sees it.
+    @ObservationIgnored public var onFreeTimeChange: (@MainActor () -> Void)?
     /// Called after the user dismissed or restored a calendar entry: free time, Home and
     /// Claude's copy of the calendar are worked out again.
     @ObservationIgnored public var onEventDismissalsChange: (@MainActor () -> Void)?
@@ -153,6 +157,7 @@ public final class PreferencesStore {
         tabConfiguration = load(TabConfiguration.self, .tabConfiguration) ?? .default
         planner = load(PlannerPreferences.self, .planner) ?? PlannerPreferences()
         planning = load(PlanningProfile.self, .planning) ?? PlanningProfile()
+        freeTime = load(FreeTimeProfile.self, .freeTime) ?? FreeTimeProfile()
         morningPlannerShownDay = load(String.self, .morningPlannerShownDay)
         focus = load(FocusConfiguration.self, .focus) ?? FocusConfiguration()
         journalStyle = load(JournalStyle.self, .journalStyle) ?? JournalStyle.migrated(serif: load(Bool.self, .journalSerif) ?? true)
@@ -249,6 +254,17 @@ public final class PreferencesStore {
         return result
     }
 
+    // MARK: Free time
+
+    /// Changes the free-time ratings in one step. Nothing is stored when `change` throws.
+    @discardableResult
+    public func updateFreeTime<T>(_ change: (inout FreeTimeProfile) throws -> T) rethrows -> T {
+        var profile = freeTime
+        let result = try change(&profile)
+        if profile != freeTime { freeTime = profile }
+        return result
+    }
+
     /// Erases every preference (Settings → Delete all data).
     public func reset() {
         for key in Key.allCases { defaults.removeObject(forKey: key.rawValue) }
@@ -261,6 +277,7 @@ public final class PreferencesStore {
         tabConfiguration = .default
         planner = PlannerPreferences()
         planning = PlanningProfile()
+        freeTime = FreeTimeProfile()
         morningPlannerShownDay = nil
         focus = FocusConfiguration()
         journalStyle = .classic
@@ -322,6 +339,7 @@ public final class PreferencesStore {
                     planner = v
                 }
             case .planning: if let v = try? decoder.decode(PlanningProfile.self, from: data) { planning = v }
+            case .freeTime: if let v = try? decoder.decode(FreeTimeProfile.self, from: data) { freeTime = v }
             case .morningPlannerShownDay: if let v = try? decoder.decode(String?.self, from: data) { morningPlannerShownDay = v }
             case .focus: if let v = try? decoder.decode(FocusConfiguration.self, from: data) { focus = v }
             case .journalStyle: if let v = try? decoder.decode(JournalStyle.self, from: data) { journalStyle = v }

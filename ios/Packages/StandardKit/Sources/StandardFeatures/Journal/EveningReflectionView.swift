@@ -17,6 +17,8 @@ struct EveningReflectionView: View {
     @State private var answers = EveningReviewAnswers()
     @State private var other = ""
     @State private var gratitude = ["", "", ""]
+    /// Free time already logged for the day when the reflection opened (`FreeTimeLog.key`).
+    @State private var prefilled: Set<String> = []
     @State private var error: String?
     @FocusState private var otherFocused: Bool
 
@@ -41,7 +43,7 @@ struct EveningReflectionView: View {
             }
             .errorAlert($error)
         }
-        .onAppear { if review == nil { review = app.eveningReview() } }
+        .onAppear(perform: load)
     }
 
     private func form(_ review: EveningReview) -> some View {
@@ -90,13 +92,14 @@ struct EveningReflectionView: View {
             Section {
                 FlowLayout {
                     ForEach(freeTimeChoices(review), id: \.self) { title in
-                        let selected = answers.freeTime.contains { EventClassifier.fold($0) == EventClassifier.fold(title) }
+                        let selected = answers.freeTime.contains { FreeTimeLog.key($0) == FreeTimeLog.key(title) }
                         FilterChip(title, selected: selected) {
                             if selected { answers.removeFreeTime(title) } else { answers.addFreeTime(title) }
                         }
                     }
                 }
                 .padding(.vertical, 4)
+                ForEach(answers.freeTime, id: \.self) { activity in freeTimeRow(activity) }
                 HStack {
                     TextField("Something else", text: $other)
                         .focused($otherFocused)
@@ -106,7 +109,7 @@ struct EveningReflectionView: View {
                         .disabled(other.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             } header: { Text("In your free time").sectionText() } footer: {
-                Text("Things you pick come up more often in the day planner.").font(StandardFont.footnote)
+                Text(freeTimeFooter).font(StandardFont.footnote)
             }
 
             Section {
@@ -123,6 +126,29 @@ struct EveningReflectionView: View {
             } header: { Text("Grateful for").sectionText() }
         }
         .onChange(of: gratitude) { _, value in answers.gratitude = value }
+    }
+
+    /// An activity the user picked, with how long they did it.
+    private func freeTimeRow(_ activity: String) -> some View {
+        let minutes = answers.freeTimeMinutes(for: activity)
+        return HStack(spacing: StandardSpacing.s) {
+            Text(activity).lineLimit(2)
+            Spacer(minLength: StandardSpacing.xs)
+            Text(FreeTimeLog.duration(minutes))
+                .monospacedDigit()
+                .foregroundStyle(StandardColor.textSecondary)
+            Stepper("How long: \(activity)",
+                    onIncrement: { answers.setFreeTimeMinutes(FreeTimeLog.step(minutes, up: true), for: activity) },
+                    onDecrement: { answers.setFreeTimeMinutes(FreeTimeLog.step(minutes, up: false), for: activity) })
+                .labelsHidden()
+                .accessibilityValue(FreeTimeLog.duration(minutes))
+        }
+    }
+
+    private var freeTimeFooter: String {
+        let total = answers.freeTimeTotal
+        let together = total > 0 && answers.freeTime.count > 1 ? "Together \(FreeTimeLog.duration(total)). " : ""
+        return together + "Say how long; the week is under Free time. Things you pick come up more often in the day planner."
     }
 
     private func planRow(_ item: EveningReview.PlanItem) -> some View {
@@ -174,20 +200,35 @@ struct EveningReflectionView: View {
     /// Quick picks, then anything the user typed that is not one of them.
     private func freeTimeChoices(_ review: EveningReview) -> [String] {
         let picks = review.ideas.map(\.title)
-        let own = answers.freeTime.filter { title in !picks.contains { EventClassifier.fold($0) == EventClassifier.fold(title) } }
+        let own = answers.freeTime.filter { title in !picks.contains { FreeTimeLog.key($0) == FreeTimeLog.key(title) } }
         return picks + own
     }
 
+    /// Builds the review once and starts with the free time already logged for the day.
+    private func load() {
+        guard review == nil else { return }
+        let built = app.eveningReview()
+        let logged = app.store.freeTime.entries(on: built.day).map(\.snapshot)
+        answers.prefillFreeTime(logged)
+        prefilled = Set(logged.map { FreeTimeLog.key($0.activity) })
+        review = built
+    }
+
     private func addOther() {
-        answers.addFreeTime(other)
-        other = ""
+        do {
+            _ = try FreeTimeLog.validatedActivity(other)
+            answers.addFreeTime(other)
+            other = ""
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     private func save() {
         guard let review else { return }
         var ok = true
         perform($error) {
-            do { try app.saveEveningReflection(review, answers) } catch { ok = false; throw error }
+            do { try app.saveEveningReflection(review, answers, freeTimePrefilled: prefilled) } catch { ok = false; throw error }
         }
         if ok { dismiss() }
     }

@@ -57,7 +57,7 @@ import Testing
         #expect(layout.order.firstIndex(of: .tasks)! < layout.order.firstIndex(of: .agenda)!)
         #expect(layout.order.count == DashboardSection.allCases.count)
         // Cards that are off by default stay off until the user adds them.
-        #expect(layout.hidden == [.sleep, .screenTime, .flipClock])
+        #expect(layout.hidden == [.sleep, .screenTime, .freeTime, .flipClock])
         #expect(!layout.visibleSections.contains(.sleep))
     }
 
@@ -66,14 +66,14 @@ import Testing
         let saved = #"{"order":["tasks","agenda","todayOverview","quickActions","habits","myModules","dailyProgress","sleep","focus","goals","journalPrompt"],"hidden":["sleep"]}"#
         let layout = try JSONDecoder().decode(DashboardLayout.self, from: Data(saved.utf8))
         #expect(layout.order == [.tasks, .replies, .agenda, .dayIdeas, .todayOverview, .quickActions, .habits, .myModules, .dailyProgress,
-                                 .sleep, .focus, .goals, .journalPrompt, .screenTime, .flipClock])
+                                 .sleep, .focus, .goals, .journalPrompt, .screenTime, .freeTime, .flipClock])
         #expect(layout.isVisible(.dayIdeas) && !layout.isVisible(.sleep))
-        #expect(!layout.isVisible(.screenTime) && !layout.isVisible(.flipClock))
+        #expect(!layout.isVisible(.screenTime) && !layout.isVisible(.freeTime) && !layout.isVisible(.flipClock))
     }
 
     @Test func newWidgetsAreOffUntilAddedAndGoOnTop() {
         var layout = DashboardLayout.default
-        #expect(layout.hiddenSections == [.screenTime, .flipClock])
+        #expect(layout.hiddenSections == [.screenTime, .freeTime, .flipClock])
         #expect(layout.visibleSections.first == .todayOverview)
         layout.add(.flipClock)
         #expect(layout.visibleSections.first == .flipClock)
@@ -81,7 +81,7 @@ import Testing
         layout.add(.screenTime, size: .wide)
         #expect(Array(layout.visibleSections.prefix(2)) == [.screenTime, .flipClock])
         #expect(layout.size(of: .screenTime) == .wide)
-        #expect(layout.hiddenSections.isEmpty)
+        #expect(layout.hiddenSections == [.freeTime])
         // Adding a card that is already on Home only changes its size.
         layout.add(.screenTime, size: .small)
         #expect(layout.visibleSections.first == .screenTime)

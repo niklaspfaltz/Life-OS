@@ -646,6 +646,31 @@ public extension TaskItem {
     }
 }
 
+/// Schema version 4: one thing the user did in their free time on one day, and for how long
+/// (the evening reflection and the Free time screen). One entry per activity and day.
+@Model public final class FreeTimeEntry {
+    public var id: UUID = UUID()
+    /// Start of the day.
+    public var day: Date = Date()
+    public var activity: String = ""
+    public var minutes: Int = 0
+    public var createdAt: Date = Date()
+    public var updatedAt: Date = Date()
+
+    public init(id: UUID = UUID(), day: Date, activity: String, minutes: Int, now: Date = Date()) {
+        self.id = id
+        self.day = day
+        self.activity = activity
+        self.minutes = minutes
+        self.createdAt = now
+        self.updatedAt = now
+    }
+
+    public var snapshot: FreeTimeEntrySnapshot {
+        FreeTimeEntrySnapshot(id: id, day: day, activity: activity, minutes: minutes, createdAt: createdAt, updatedAt: updatedAt)
+    }
+}
+
 public enum StandardSchema {
     /// The models of schema version 1. Frozen: stores created by earlier builds open with it.
     public static let modelsV1: [any PersistentModel.Type] = [
@@ -661,6 +686,9 @@ public enum StandardSchema {
     /// Version 3 adds task time frames.
     public static let modelsV3: [any PersistentModel.Type] = modelsV2 + [TaskWindow.self]
 
+    /// Version 4 adds the free-time log.
+    public static let modelsV4: [any PersistentModel.Type] = modelsV3 + [FreeTimeEntry.self]
+
     /// Every model of the current schema.
-    public static let models: [any PersistentModel.Type] = modelsV3
+    public static let models: [any PersistentModel.Type] = modelsV4
 }

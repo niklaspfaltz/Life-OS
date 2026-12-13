@@ -130,6 +130,7 @@ public final class EntityResolver {
         case .healthDay: .health
         case .periodSummary: .insights
         case .appLayout: .appearance
+        case .freeTimeEntry, .freeTimeProfile: .freeTime
         }
     }
 
@@ -155,6 +156,8 @@ public final class EntityResolver {
         }
         case .appLayout: "Look and layout"
         case .planningProfile: "Day planning"
+        case .freeTimeEntry: first(FreeTimeEntry.self, ref.id).map { "\($0.activity) on \($0.day.formatted(date: .abbreviated, time: .omitted))" }
+        case .freeTimeProfile: "Free time ratings"
         case .externalEvent, .healthDay, .periodSummary, .dayContext: nil
         }
     }
@@ -183,7 +186,8 @@ public final class EntityResolver {
         case .focusSession: model = first(FocusSession.self, ref.id)
         case .customModule: model = first(CustomModule.self, ref.id)
         case .customEntry: model = first(CustomEntry.self, ref.id)
-        case .externalEvent, .healthDay, .periodSummary, .appLayout, .dayContext, .planningProfile:
+        case .freeTimeEntry: model = first(FreeTimeEntry.self, ref.id)
+        case .externalEvent, .healthDay, .periodSummary, .appLayout, .dayContext, .planningProfile, .freeTimeProfile:
             throw ToolWriteError("This item cannot be deleted from Life OS.")
         }
         guard let model else { throw ToolWriteError("The item no longer exists.") }
@@ -199,7 +203,8 @@ public final class EntityResolver {
         case .goal, .milestone: .goals
         case .focusSession: .focus
         case .customModule, .customEntry: .custom
-        case .healthDay, .periodSummary, .appLayout, .dayContext, .planningProfile: .profile
+        case .freeTimeEntry: .freeTime
+        case .healthDay, .periodSummary, .appLayout, .dayContext, .planningProfile, .freeTimeProfile: .profile
         }
         try changes.commit(domain)
     }
@@ -232,3 +237,4 @@ extension GoalMilestone: IdentifiedModel { public static func predicate(id: UUID
 extension FocusSession: IdentifiedModel { public static func predicate(id: UUID) -> Predicate<FocusSession> { #Predicate { $0.id == id } } }
 extension CustomModule: IdentifiedModel { public static func predicate(id: UUID) -> Predicate<CustomModule> { #Predicate { $0.id == id } } }
 extension CustomEntry: IdentifiedModel { public static func predicate(id: UUID) -> Predicate<CustomEntry> { #Predicate { $0.id == id } } }
+extension FreeTimeEntry: IdentifiedModel { public static func predicate(id: UUID) -> Predicate<FreeTimeEntry> { #Predicate { $0.id == id } } }

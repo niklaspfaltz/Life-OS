@@ -851,3 +851,64 @@
   stops still to come, the pass list. The iOS check passes (type check of the
   Linux mirror, syntax of every file, Dynamic Type); the SwiftUI and MapKit
   files compile only in CI, which waits for the account's billing.
+
+## Session 5 — 2026-12-13
+
+### Sixth CI run (6a0bc66)
+* GitHub's billing block stopped the runs for 3625ccc, ac4f66b and 6a0bc66
+  again. The repository was made public, and the failed jobs of 6a0bc66 were
+  re-run: backend, static checks and StandardCore passed; the Xcode build was
+  still running when this entry was written.
+
+### Free time: what you did with it, and how much was unproductive
+* The evening reflection asks what you did in your free time and for how
+  long: the planner's ideas (the ones you plan most first) or your own
+  words, each with a stepper (5 minutes up to a quarter of an hour, then
+  quarter hours) and the total below. What is already logged for the day is
+  filled in; saving replaces an activity's time instead of adding it twice,
+  and removes only what the reflection started with and you took out.
+* Free time (More, or one of the three tabs) shows a week at a time, up to
+  52 weeks back: the time in all, how it splits into productive, neutral,
+  unproductive and not rated, a bar per day, and how much more or less
+  unproductive time there was than the week before. Every activity can be
+  rated by tapping it; entries are listed by day, edited by tapping and
+  deleted after a confirmation; + logs one for today or the six days before,
+  with your recent activities to pick from.
+* A Free time card for Home (small or wide), off until added in the gallery.
+* Your own Claude rates the activities: `get_free_time` reads a week (per
+  rating, per day, per activity with its rating, the activities not rated
+  yet, the week before), `rate_free_time` rates up to 30 activities at once
+  as productive, neutral or unproductive, with a short reason. Only
+  activities logged in the last 84 days, never over a rating you made
+  yourself (the server checks, and the app again before applying); at most
+  300 ratings. Free time is its own module in Settings → Claude. When
+  activities are not rated, the screen shows a request to copy into Claude.
+* Data: `FreeTimeEntry` (schema V4, a lightweight migration that only adds
+  the entity) and the ratings in `FreeTimeProfile` (synced preferences). The
+  app guide has a Free time chapter (guide version 5).
+* Tests: StandardCore (steps, recent activities, the comparison with the
+  week before, the bar segments, the rules of `rate_free_time`, the Home
+  card in the layout), the backend (shape and rules, and the whole path over
+  MCP: not shared yet, reading, refusing a rating of the user's, queuing and
+  reading the new ratings at once, the tools hidden without the scope) and
+  four new `get_free_time` calls in the read parity fixture (57 calls,
+  identical on both sides).
+
+### Features this install cannot use stay hidden
+* `AppCapabilities` reads the entitlements in the app's provisioning
+  profile. An app signed with a free Apple ID (Sideloadly) has no iCloud,
+  Sign in with Apple or push, so it no longer offers them: no iCloud sync
+  row (the footer says the data is stored on this iPhone), no Sign in with
+  Apple button, no "Instant delivery" for Claude, and onboarding does not
+  ask iCloud for the account. The code stays; App Store and TestFlight
+  builds carry no profile and show everything.
+* Tests: a free profile, a paid one, one with only push, and no or an
+  unreadable profile.
+
+### Verified here
+* StandardCore: 294 tests in 62 suites pass. Backend: type check and 100
+  tests pass. `check-ios.sh`: type check of the Linux mirror, syntax of 134
+  files, no duplicate type names, Dynamic Type.
+* Not verified yet: the SwiftUI files (Free time screen and sheet, the Home
+  card, the evening step, the hidden rows) compile only in CI; nothing of
+  this has run on a device.

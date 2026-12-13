@@ -15,6 +15,7 @@ struct HomeView: View {
     @State private var showingGallery = false
     @State private var dragging: DashboardSection?
     @State private var loggingScreenTime = false
+    @State private var loggingFreeTime = false
     @State private var showingNewTask = false
     @State private var showingJournal = false
     @State private var showingGuide = false
@@ -92,6 +93,7 @@ struct HomeView: View {
         .onDisappear { if editing { endEditing() } }
         .sheet(isPresented: $showingGallery) { HomeWidgetGallery() }
         .sheet(isPresented: $loggingScreenTime) { ScreenTimeLogSheet() }
+        .sheet(isPresented: $loggingFreeTime) { FreeTimeEntrySheet(entry: nil) }
         .fullScreenCover(isPresented: $showingGuide) { AppGuideView(mode: .tour) }
         .sheet(isPresented: $showingNewTask) { TaskEditor(task: nil) }
         .sheet(isPresented: $showingJournal) { JournalEditor(entry: nil, day: Date()) }
@@ -128,7 +130,7 @@ struct HomeView: View {
                     Image(systemName: "sparkles").foregroundStyle(StandardColor.accent).accessibilityHidden(true)
                     Text("New in Life OS").font(StandardFont.headline)
                 }
-                Text("Directions that show which bus or train to take and guide you step by step, Home widgets you arrange, new map designs and eight app icons.")
+                Text("Log your free time in the evening and see each week how much of it was unproductive; your Claude can rate it. Also: directions with the right bus or train, Home widgets you arrange, new map designs and eight app icons.")
                     .font(StandardFont.callout)
                     .foregroundStyle(StandardColor.textSecondary)
                 HStack(spacing: StandardSpacing.s) {
@@ -255,6 +257,7 @@ struct HomeView: View {
         case .dayIdeas: dayIdeas(now: now, calendar: calendar)
         case .replies: MailWaitingCard(now: now)
         case .screenTime: screenTime(now: now, calendar: calendar)
+        case .freeTime: freeTime(now: now)
         case .flipClock: FlipClockWidget(size: .wide)
         }
     }
@@ -270,6 +273,7 @@ struct HomeView: View {
         case .focus: smallFocus(now: now, calendar: calendar)
         case .dailyProgress: smallProgress(now: now, calendar: calendar)
         case .screenTime: smallScreenTime(now: now, calendar: calendar)
+        case .freeTime: smallFreeTime(now: now)
         case .flipClock: FlipClockWidget(size: .small)
         default: sectionView(section, now: now, calendar: calendar)
         }
@@ -462,6 +466,62 @@ struct HomeView: View {
             return "Average \(ScreenTimeSettings.duration(average)) a day"
         }
         return "Copy it from iOS Screen Time."
+    }
+
+    // MARK: Free time
+
+    private func freeTimeWeek(now: Date) -> FreeTimeWeek {
+        FreeTimeWeek.build(containing: now, entries: app.store.freeTime.entries(forWeekOf: now).map(\.snapshot),
+                           profile: app.preferences.freeTime, calendar: app.store.freeTime.calendar)
+    }
+
+    /// This week's free time as one bar, with how much of it was unproductive.
+    private func freeTime(now: Date) -> some View {
+        let week = freeTimeWeek(now: now)
+        return VStack(alignment: .leading, spacing: StandardSpacing.s) {
+            SectionHeader("Free time", actionTitle: "Log") { loggingFreeTime = true }
+            Button { app.pendingDeepLink = .module(.freeTime) } label: {
+                StandardCard {
+                    VStack(alignment: .leading, spacing: StandardSpacing.s) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(week.isEmpty ? "Nothing logged this week" : "\(FreeTimeLog.duration(week.totals.total)) this week")
+                                .font(StandardFont.headline)
+                            Spacer(minLength: 0)
+                            if week.totals.unproductive > 0 {
+                                Text("\(FreeTimeLog.duration(week.totals.unproductive)) unproductive")
+                                    .font(StandardFont.footnote).foregroundStyle(StandardColor.warning)
+                            }
+                        }
+                        if !week.isEmpty { FreeTimeShareBar(totals: week.totals).frame(height: 8) }
+                        Text(freeTimeDetail(week)).font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens Free time")
+        }
+    }
+
+    private func smallFreeTime(now: Date) -> some View {
+        let week = freeTimeWeek(now: now)
+        return linkedWidget("Free time", symbol: AppModule.freeTime.symbol, opens: .freeTime) {
+            Text(week.isEmpty ? "–" : FreeTimeLog.duration(week.totals.total)).font(StandardFont.headline).minimumScaleFactor(0.8)
+            Text("this week").font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+            Spacer(minLength: 0)
+            if !week.isEmpty { FreeTimeShareBar(totals: week.totals).frame(height: 6) }
+            Text(week.totals.unproductive > 0 ? "\(FreeTimeLog.duration(week.totals.unproductive)) unproductive" : "Log it in the evening")
+                .font(StandardFont.footnote)
+                .foregroundStyle(week.totals.unproductive > 0 ? StandardColor.warning : StandardColor.textSecondary)
+                .lineLimit(2)
+        }
+    }
+
+    private func freeTimeDetail(_ week: FreeTimeWeek) -> String {
+        if week.isEmpty { return "Say in the evening reflection what you did and for how long." }
+        if !week.unrated.isEmpty {
+            return week.unrated.count == 1 ? "1 activity not rated yet" : "\(week.unrated.count) activities not rated yet"
+        }
+        return week.unproductiveComparison ?? "Every activity is rated."
     }
 
     /// What could fill today's free time, with the kind of day; the day planner shows more.

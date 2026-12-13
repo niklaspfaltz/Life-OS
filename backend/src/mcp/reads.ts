@@ -1,6 +1,7 @@
 import type { MirrorRecord } from '../bridge/mirror.js';
 import type { EntityKind } from '../bridge/types.js';
 import { excerpt, matches, normalize } from '../lib/text.js';
+import { getFreeTime } from './freeTime.js';
 import {
   addDays, dayInterval, dayKey, formatZoned, parseClock, parseDateTime, parseDayKey, startOfWeekKey, zonedDateTime,
 } from '../lib/time.js';
@@ -537,4 +538,5 @@ export const READ_TOOLS: Record<string, (ctx: ReadContext, args: Args) => Promis
   get_custom_entries: getCustomEntries,
   get_app_layout: getAppLayout,
   get_day_context: getDayContext,
+  get_free_time: getFreeTime,
 };

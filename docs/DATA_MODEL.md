@@ -37,6 +37,8 @@ exposes a `snapshot` (model → value) so logic stays testable on Linux.
 | `FocusSession` | Recorded focus session | `startedAt`, `endedAt`, `plannedSeconds`, `focusedSeconds`, `modeRaw` (timer/pomodoro), `category`, `label`, `taskID`, `wasCompleted` | — |
 | `CustomModule` | A module the user (or Claude, with the user's approval) defined, e.g. a water tracker | `definitionJSON` (`CustomModuleDefinition`: name, symbol, typed fields, removed fields, charted field, aggregation, chart, Home card, daily goal), `historyJSON` (`[CustomModuleRevision]`: date, summary, `user`/`claude`, the definition before the change; newest last, at most 20), `sortOrder` | `entries` (cascade) |
 | `CustomEntry` | One recorded entry of a custom module | `date`, `valuesJSON` (field id → JSON value), `note` | `module` |
+| `TaskWindow` | A task's time frame: the day from which it may be planned (the latest day is the task's due date) | `taskID`, `notBefore` (start of day), `updatedAt` | — (refers to the task by id) |
+| `FreeTimeEntry` | What the user did in their free time on one day, and for how long (evening review or Free time) | `day` (start of day), `activity`, `minutes`, `createdAt`, `updatedAt` | — |
 | `AIActionLog` | Audit trail of every Claude action | `timestamp`, `sourceRaw` (external; `inApp` only on entries from earlier versions), `toolName`, `moduleRaw`, `accessRaw`, `statusRaw` (executed/proposed/approved/rejected/failed/pendingDeletion), `summary`, `entityRef`, `detailsJSON`, `clientName` | — |
 | `PendingDeletion` | Deletion requested by Claude, awaiting approval | `entityRef`, `entityTitle`, `requestedAt`, `sourceRaw`, `reason`, `statusRaw`, `resolvedAt`, `remoteCommandID` | — |
 
@@ -68,6 +70,14 @@ deliberately **not** SwiftData entities:
   devices. Like every synced preference, the profile syncs as one value:
   when two devices change it before they sync, the later change wins.
   Planned suggestions become blocks of that day's `DailyPlan`.
+* How the user's free-time activities count is a `FreeTimeProfile` in the same
+  store: one rating per activity (productive, neutral or unproductive, with an
+  optional reason), made by the user or by Claude. Activities are matched by
+  `FreeTimeLog.key` (no case, accents or extra spaces). Claude never replaces a
+  rating the user made; the user can change or remove any rating, and removing
+  Claude's rating lets Claude rate the activity again. The logged minutes are
+  `FreeTimeEntry` records, so they sync like the rest of the data when iCloud
+  sync is on.
 
 ## Entity references
 
@@ -95,6 +105,7 @@ Claude bridge refer to any entity uniformly.
 | `AppLayout`, `AccentPreset`, `LayoutDensity`, `AppLayoutPatch`, `AppLayoutChanges`, `AppLayoutHistory` | Look and layout: the presets Claude may choose from, proposal validation, change lists for approvals, history with undo part by part |
 | `EventClassifier`, `AvailabilityRule`, `TimeCategory`, `AvailabilityCalculator`, `DayAvailability` | What calendar entries mean (rules, then calendar names, keywords, free/busy marks) and a day's kind, busy and free time within the active hours |
 | `ActivityIdea`, `PlanningProfile`, `DaySuggestionEngine`, `DayOutlookBuilder`, `RefreshSchedule` | Ideas for free time, the planning preferences, suggestions from ideas, tasks, habits and goals, the 14-day outlook shared with Claude, and when the background refresh is asked for |
+| `FreeTimeLog`, `FreeTimeRating`, `FreeTimeProfile`, `FreeTimeTotals`, `FreeTimeWeek`, `AppCapabilities` | The free-time log (activity names, steps, recent activities), ratings and who made them, totals per rating, the week in review with the comparison to the week before, and which Apple services this install can use (read from its provisioning profile) |
 | `ICalendar`, `ICSEvent`, `ICSRecurrence`, `CalendarSubscription`, `CalendarSubscriptionLink`, `CalendarProviderGuide` | Calendars subscribed to by link: parsing and expanding iCalendar feeds, the subscription list (preferences, device only; the link itself is in the Keychain), link checks, and how to connect each provider |
 | `MailAccount`, `MailProvider`, `IMAP`, `IMAPResponseReader`, `IMAPParser`, `IMAPFetchedMessage`, `MailHeaders`, `NeedsReply`, `MailWaitingMessage`, `OAuthConfiguration`, `PKCE`, `OAuthTokens` | Mail: mailbox settings (device-only preferences; credentials in the Keychain), providers and their servers, the read-only IMAP commands and response parsing, header decoding, the "waits for a reply" filter, OAuth with PKCE |
 | `WidgetSnapshot`, `WidgetIntentAction` | App ↔ widget contract (the snapshot also carries the accent, so widgets match the app) |
@@ -120,7 +131,8 @@ per module. Rules (`CustomModules.swift`, mirrored by the backend's
 ## Schema versioning
 
 `StandardSchemaV1` (23 models, frozen) → `StandardSchemaV2` (adds
-`CustomModule` and `CustomEntry`) with a lightweight stage in
+`CustomModule` and `CustomEntry`) → `StandardSchemaV3` (adds `TaskWindow`) →
+`StandardSchemaV4` (adds `FreeTimeEntry`), each with a lightweight stage in
 `StandardMigrationPlan`. New attributes and models must be optional or
 defaulted (CloudKit cannot remove or rename fields once deployed to the
 production CloudKit environment — deprecate instead). `StoreTests`

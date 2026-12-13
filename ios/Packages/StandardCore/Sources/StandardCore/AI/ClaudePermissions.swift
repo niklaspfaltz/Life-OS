@@ -2,7 +2,7 @@ import Foundation
 
 /// Modules Claude can be granted access to. Matches `modules` in `shared/tool-catalog.json`.
 public enum AIModule: String, Codable, CaseIterable, Sendable, Identifiable {
-    case calendar, tasks, habits, health, journal, collector, knowledge, goals, planner, focus, insights, custom, appearance
+    case calendar, tasks, habits, health, journal, collector, knowledge, goals, planner, focus, freeTime, insights, custom, appearance
 
     public var id: String { rawValue }
 
@@ -18,6 +18,7 @@ public enum AIModule: String, Codable, CaseIterable, Sendable, Identifiable {
         case .goals: "Goals"
         case .planner: "Planner"
         case .focus: "Focus"
+        case .freeTime: "Free time"
         case .insights: "Insights"
         case .custom: "My modules"
         case .appearance: "Look and layout"
