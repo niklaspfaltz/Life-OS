@@ -227,7 +227,11 @@ final class SmokeTests: XCTestCase {
         card.press(forDuration: 1.2)
         // The card's menu, not the Edit Home button at the end of Home.
         let edit = app.buttons.matching(NSPredicate(format: "label == 'Edit Home' AND identifier != 'home.edit'")).firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 5), "The card's menu did not open")
+        guard edit.waitForExistence(timeout: 5) else {
+            printDiagnostics([app], "Card menu")
+            XCTFail("The card's menu did not open")
+            return
+        }
         edit.tap()
         XCTAssertTrue(app.staticTexts["Arrange Home"].waitForExistence(timeout: 5), "Edit Home did not move the tour on")
         printScreenshot(app, "Tour, arrange Home")

@@ -1480,3 +1480,22 @@ fitting things into the day.
   * a scheduled task created in a real Claude account. Whether a custom
     connector's tools run without asking depends on the user's Claude
     settings, and the page says so.
+
+### CI 2e23d1b: touch and hold on a Home card opens its menu again
+
+* **CI run 49172930301:** the app, widgets, UI tests and the device build
+  compiled; Backend, StandardCore (Linux) and Dynamic Type passed. One UI
+  test failed: `testHandsOnTourFollowsTheGestures`, "The card's menu did not
+  open" (first run of this test; the run before stopped earlier, with a
+  Simulator that had not booted).
+* **Cause:** a Home card has a menu and can be dragged. SwiftUI asks for the
+  drag as soon as a touch and hold lifts the card, before the finger moves.
+  That call started arranging Home, so the menu lost its "Edit Home" item,
+  the one the tour asks for.
+* **Fix:** the drag only remembers the card. Arranging starts when the card
+  is dragged onto another card. Touch and hold opens the menu with "Edit
+  Home", as the tour says.
+* The UI test now prints a screenshot and the screen's elements when the
+  menu does not open.
+* **Not verified yet:** the next CI run, and touch and hold and dragging on
+  a phone.

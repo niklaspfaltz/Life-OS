@@ -192,14 +192,15 @@ struct HomeView: View {
                                              onEdit: beginEditing,
                                              onRemove: { remove(section) },
                                              onResize: { resize(section, to: $0) },
-                                             onDragStart: {
-                                                 dragging = section
-                                                 if !editing { beginEditing() }
-                                             },
+                                             // SwiftUI asks for the drag when a touch and hold opens the
+                                             // card's menu, before any move: arranging starts only once
+                                             // the card is dragged onto another one (below).
+                                             onDragStart: { dragging = section },
                                              onShift: { offset in
                                                  withAnimation(.snappy) { app.preferences.dashboardLayout.shift(section, by: offset) }
                                              }))
                     .onDrop(of: [UTType.text], delegate: HomeCardDropDelegate(target: section, dragging: $dragging) { moving, target in
+                        if !editing { beginEditing() }
                         withAnimation(.snappy) { app.preferences.dashboardLayout.move(moving, to: target) }
                     })
                     .accessibilityIdentifier("home.card.\(section.rawValue)")
