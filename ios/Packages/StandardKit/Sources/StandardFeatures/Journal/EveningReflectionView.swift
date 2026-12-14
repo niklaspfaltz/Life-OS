@@ -14,6 +14,8 @@ struct EveningReflectionView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var review: EveningReview?
+    /// Calendar, focus and free time of the day, worked out when the reflection opened.
+    @State private var overview: FreeTimeDayOverview?
     @State private var answers = EveningReviewAnswers()
     @State private var other = ""
     @State private var gratitude = ["", "", ""]
@@ -90,6 +92,7 @@ struct EveningReflectionView: View {
             }
 
             Section {
+                if let overview { FreeTimeDaySplit(overview: overview, loggedMinutes: answers.freeTimeTotal) }
                 FlowLayout {
                     ForEach(freeTimeChoices(review), id: \.self) { title in
                         let selected = answers.freeTime.contains { FreeTimeLog.key($0) == FreeTimeLog.key(title) }
@@ -192,8 +195,10 @@ struct EveningReflectionView: View {
     }
 
     private func summary(_ review: EveningReview) -> String {
-        let hours = Double(review.freeMinutes) / 60
-        let free = review.freeMinutes < 60 ? "\(review.freeMinutes) min" : hours.formatted(.number.precision(.fractionLength(0...1))) + " h"
+        // Focus sessions are not free time: the day's split counts them apart.
+        let minutes = overview?.freeMinutes ?? review.freeMinutes
+        let hours = Double(minutes) / 60
+        let free = minutes < 60 ? "\(minutes) min" : hours.formatted(.number.precision(.fractionLength(0...1))) + " h"
         return "\(review.kind.title) · \(free) free time"
     }
 
@@ -211,6 +216,7 @@ struct EveningReflectionView: View {
         let logged = app.store.freeTime.entries(on: built.day).map(\.snapshot)
         answers.prefillFreeTime(logged)
         prefilled = Set(logged.map { FreeTimeLog.key($0.activity) })
+        overview = app.freeTimeOverview(for: built.day)
         review = built
     }
 

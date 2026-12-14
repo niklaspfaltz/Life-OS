@@ -29,6 +29,12 @@ struct FreeTimeView: View {
         let week = FreeTimeWeek.build(containing: anchor, entries: logged.map(\.snapshot), profile: app.preferences.freeTime,
                                       calendar: calendar)
         List {
+            if weekOffset == 0 {
+                Section {
+                    FreeTimeDaySplit(overview: app.freeTimeOverview())
+                } header: { Text("Today").sectionText() }
+            }
+
             Section {
                 weekPicker(week)
                 if week.isEmpty {

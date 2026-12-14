@@ -7,7 +7,7 @@ import Foundation
 public enum AppGuide {
     /// Raised when the guide gains something worth showing to people who already saw it:
     /// Home then offers "What's new" once.
-    public static let version = 10
+    public static let version = 11
 
     public struct Feature: Hashable, Sendable {
         public let title: String
@@ -128,6 +128,7 @@ public enum AppGuide {
                 modules: [.freeTime],
                 features: [
                     Feature(title: "In the evening", detail: "The evening reflection asks what you did and for how long. You can also add it any time under Free time."),
+                    Feature(title: "Only your free time", detail: "Calendar entries that concern you and focus sessions count by themselves, so you log only the rest of the day. The evening reflection and Free time show the split."),
                     Feature(title: "Weekly review", detail: "Each week by day and activity: productive, neutral or unproductive, and how it compares with the week before."),
                     Feature(title: "Your Claude decides", detail: "Allow Free time in Settings → Claude and ask Claude to rate your activities. You can overrule any rating."),
                 ],

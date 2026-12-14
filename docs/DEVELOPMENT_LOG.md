@@ -1499,3 +1499,32 @@ fitting things into the day.
   menu does not open.
 * **Not verified yet:** the next CI run, and touch and hold and dragging on
   a phone.
+
+### Free time: the app works out what does not need logging (user request)
+
+The user asked that free time be worked out from the calendar, focus time and
+screen time: appointments that concern them and focus time (e.g. homework)
+are not logged; only what they did in the rest of the day is.
+
+* **`FreeTimeDayOverview`** (StandardCore) splits a day's active hours:
+  * **Calendar:** Life OS and Apple Calendar entries that block time, read
+    the same way as the day planner (rules, "doesn't block time", time off).
+    Entries the user said do not concern them are already left out.
+  * **Focus:** focus sessions in the time that is left, grouped by label
+    (else category, else "Focus"). A session counts at most for the time it
+    was focused, and overlapping sessions count once.
+  * **Free time:** the rest. What is logged for the day, and what is not yet.
+  * **Screen time:** the day's total, when the user logged it.
+* **Shown** as a bar with Calendar · Focus · Free time, the focus labels and
+  "Logged X of Y free time":
+  * in the evening reflection, above "In your free time". The summary at the
+    top now counts focus time out of free time.
+  * on Free time, as "Today" (this week only).
+* App Guide version 11: "Only your free time" in the Free time chapter.
+* **Honest limits:** screen time per app needs Apple's Family Controls
+  entitlement, which a sideloaded app with a free account cannot get. The
+  overview uses the day total the user logs under Screen time.
+* **Tests:** `FreeTimeDayTests` (5) check the split, rules that make an entry
+  not block time, focus capped at the focused time and counted once, more
+  logged than free, and short pieces left after a cut.
+* **Not verified yet:** compiling in Xcode, and on a phone.

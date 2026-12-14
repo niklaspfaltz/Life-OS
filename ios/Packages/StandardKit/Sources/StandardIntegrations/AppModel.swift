@@ -327,6 +327,20 @@ public final class AppModel {
         store.exporter.eveningReview(day: day, appleEvents: todayAppleEvents, profile: preferences.planning)
     }
 
+    /// Where the day's active hours went: calendar entries that concern the user and focus
+    /// sessions count by themselves; what is left is the free time to log.
+    public func freeTimeOverview(for day: Date = Date()) -> FreeTimeDayOverview {
+        let calendar = store.freeTime.calendar
+        let range = DayMath.dayInterval(containing: day, calendar: calendar)
+        let events = CalendarGrid.deduplicate(store.planner.occurrences(in: range) + calendarProvider.events(in: range))
+        let profile = preferences.planning
+        return FreeTimeDayOverview.build(day: day, events: events, rules: profile.rules, activeHours: profile.activeHours,
+                                         focusSessions: store.focus.sessions(in: range).map(\.snapshot),
+                                         logged: store.freeTime.entries(on: day).map(\.snapshot),
+                                         screenTimeMinutes: preferences.screenTime.minutes(on: day, calendar: calendar),
+                                         calendar: calendar)
+    }
+
     /// Saves the reflection as the day's evening entry and the free time with how long it took,
     /// then ticks off what the user did: planned tasks are completed, habits checked, and ideas
     /// they did come up more often.
