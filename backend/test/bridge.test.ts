@@ -70,7 +70,30 @@ describe('bridge', () => {
     await upload({ timeZoneIdentifier: 'UTC', upserts: [record('insights', 'period_summary', 'week:2026-06-08', { period: 'week', start: '2026-06-08' })] });
     const removed = await upload({ timeZoneIdentifier: 'UTC', deletions: ['period_summary:week:2026-06-08'] });
     expect(removed.body.deleted).toBe(1);
-    expect((await upload({ timeZoneIdentifier: 'UTC', deletions: ['spaceship:1'] })).status).toBe(400);
+    // A kind this server does not know matches nothing; a malformed reference is refused.
+    const unknown = await upload({ timeZoneIdentifier: 'UTC', deletions: ['spaceship:1'] });
+    expect([unknown.status, unknown.body.deleted]).toEqual([200, 0]);
+    expect((await upload({ timeZoneIdentifier: 'UTC', deletions: ['Task T3'] })).status).toBe(400);
+  });
+
+  it('takes uploads from a newer app: kinds it does not know are rejected one by one', async () => {
+    await setPermissions(server, device, permissions());
+    await upload({ timeZoneIdentifier: 'UTC', upserts: [record('tasks', 'task', 'T1', { title: 'a' })] });
+    const result = await upload({
+      timeZoneIdentifier: 'UTC', replaceModules: ['tasks', 'teleport'],
+      upserts: [record('tasks', 'task', 'T2', { title: 'b' }), record('tasks', 'task_hologram', 'H1', {}), record('teleport', 'beam', 'B1', {})],
+    });
+    expect(result.status).toBe(200);
+    expect(result.body.upserted).toBe(1);
+    expect(result.body.rejected).toEqual([
+      { kind: 'task_hologram', id: 'H1', reason: 'kind is not known to this server' },
+      { kind: 'beam', id: 'B1', reason: 'kind is not known to this server' },
+    ]);
+    const status = await json(`${server.url}/v1/bridge/status`, { token: device });
+    expect(status.body.mirroredRecords).toEqual({ tasks: 1 });
+    // Records must still have their shape.
+    expect((await upload({ timeZoneIdentifier: 'UTC', upserts: [{ module: 'tasks', kind: 'task', id: 'bad id', updatedAt: 'x', payload: {} }] })).status)
+      .toBe(400);
   });
 
   it('encrypts mirrored content at rest', async () => {

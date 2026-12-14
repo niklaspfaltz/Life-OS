@@ -56,11 +56,15 @@ three default to `off`, also for saved settings from before a module existed.
   Records that still carry an unconfirmed optimistic change, from a command in
   `pending`, are kept.
 * **`upserts`**: at most 5000 per request. A record is rejected and listed in
-  `rejected` in either of these cases:
+  `rejected` in any of these cases:
+  * its `kind` or `module` is not known to this server (a newer app; the rest of the
+    upload still goes through, and the server takes the kind once it is updated);
   * its `kind` does not belong to its `module` (see the table below);
   * its module is not currently allowed.
+  A record without the shape below (id, date, payload) fails the whole request.
+* **`replaceModules`** naming a module the server does not know leaves it alone.
 * **`deletions`**: `"kind:id"` strings. The reference is split at the **first** colon,
-  so ids may contain colons.
+  so ids may contain colons. A kind the server does not know matches nothing.
 * **ids**: must match `[A-Za-z0-9._:-]{1,64}`. App entities use their UUID. Apple
   Calendar events, whose EventKit identifiers are long and differ per occurrence, use
   `ek-` followed by the first 32 hex characters of

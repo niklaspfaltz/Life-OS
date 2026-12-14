@@ -14,6 +14,8 @@ export const ENTITY_KINDS = [
   'free_time_entry', 'free_time_profile', 'free_time_day', 'mail_mailbox', 'mail_waiting', 'mail_draft',
 ] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
+export const isEntityKind = (value: unknown): value is EntityKind =>
+  typeof value === 'string' && (ENTITY_KINDS as readonly string[]).includes(value);
 
 /** Module each mirrored kind belongs to; uploads that disagree are rejected. */
 export const KIND_MODULE: Partial<Record<EntityKind, (typeof AI_MODULES)[number]>> = {
@@ -54,16 +56,22 @@ export const bridgeRecordSchema = z.object({
 });
 export type BridgeRecord = z.infer<typeof bridgeRecordSchema>;
 
-/** "kind:id" — split at the first colon, so ids may contain colons ("period_summary:week:2026-06-08"). */
-const entityRefSchema = z
-  .string()
-  .regex(/^[a-z_]+:[A-Za-z0-9._:-]{1,64}$/)
-  .refine((v) => (ENTITY_KINDS as readonly string[]).includes(v.slice(0, v.indexOf(':'))), 'unknown entity kind');
+/**
+ * An uploaded record. Kinds and modules this server does not know yet (from a newer app) are
+ * rejected one by one in Mirror.applyUpload, so they never block the rest of the upload.
+ */
+const uploadedRecordSchema = bridgeRecordSchema.extend({
+  module: z.string().min(1).max(32),
+  kind: z.string().min(1).max(32),
+});
 
 export const bridgeUploadSchema = z.object({
-  replaceModules: z.array(z.enum(AI_MODULES)).default([]),
-  upserts: z.array(bridgeRecordSchema).max(5000).default([]),
-  deletions: z.array(entityRefSchema).max(5000).default([]),
+  /** Unknown modules are left alone. */
+  replaceModules: z.array(z.string().min(1).max(32)).max(64).default([]),
+  upserts: z.array(uploadedRecordSchema).max(5000).default([]),
+  /** "kind:id", split at the first colon, so ids may contain colons ("period_summary:week:2026-06-08").
+   *  Refs of kinds this server does not know match nothing. */
+  deletions: z.array(z.string().regex(/^[a-z_]+:[A-Za-z0-9._:-]{1,64}$/)).max(5000).default([]),
   timeZoneIdentifier: z.string().min(1).max(64),
 });
 export type BridgeUpload = z.infer<typeof bridgeUploadSchema>;

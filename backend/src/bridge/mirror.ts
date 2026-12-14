@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { DB, Queryable } from '../db.js';
 import type { Sealer } from '../lib/crypto.js';
-import { levelFor, type AIAccess, type AIModule, type ClaudePermissions } from '../lib/permissions.js';
+import { isAIModule, levelFor, type AIAccess, type AIModule, type ClaudePermissions } from '../lib/permissions.js';
 import {
-  KIND_MODULE, type BridgeCommand, type BridgeRecord, type BridgeUpload, type CommandStatus, type EntityKind,
+  KIND_MODULE, isEntityKind, type BridgeCommand, type BridgeRecord, type BridgeUpload, type CommandStatus, type EntityKind,
 } from './types.js';
 
 /**
@@ -45,7 +45,7 @@ export class Mirror {
   async applyUpload(userId: string, upload: BridgeUpload, permissions: ClaudePermissions): Promise<UploadResult> {
     return this.db.transaction(async (tx) => {
       const result: UploadResult = { upserted: 0, deleted: 0, rejected: [] };
-      for (const module of upload.replaceModules) {
+      for (const module of upload.replaceModules.filter(isAIModule)) {
         // Keep optimistic records of commands the app has not processed yet.
         await tx.run(
           `DELETE FROM mirror_records WHERE user_id = ? AND module = ? AND (pending_command_id IS NULL OR pending_command_id NOT IN
@@ -53,7 +53,14 @@ export class Mirror {
           [userId, module, userId],
         );
       }
-      for (const record of upload.upserts) {
+      for (const uploaded of upload.upserts) {
+        const { module, kind } = uploaded;
+        if (!isEntityKind(kind) || !isAIModule(module)) {
+          // A newer app: the server learns the kind when it is updated.
+          result.rejected.push({ kind, id: uploaded.id, reason: 'kind is not known to this server' });
+          continue;
+        }
+        const record: BridgeRecord = { ...uploaded, module, kind };
         const expected = KIND_MODULE[record.kind];
         if (!expected || expected !== record.module) {
           result.rejected.push({ kind: record.kind, id: record.id, reason: 'kind is not mirrored for this module' });

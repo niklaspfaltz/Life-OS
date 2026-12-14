@@ -1563,3 +1563,19 @@ or by their Claude.
   with split and queue); StandardCore: `log_free_time` parsing, the last-week
   check, the shared record with and without focus labels, `daySplits` read.
 * **Not verified yet:** compiling in Xcode, and on a phone.
+
+### Server: uploads from a newer app no longer fail as a whole
+
+* Found while preparing the update: the deployed server knew neither the mail
+  kinds nor `free_time_day`. Its upload check refused the **whole** upload
+  when one record had a kind it did not know, so an app with Free time shared
+  would have stopped updating everything Claude reads until the server was
+  updated.
+* Now a record of a kind or module the server does not know is listed in
+  `rejected` on its own ("kind is not known to this server") and the rest is
+  stored. Unknown modules in `replaceModules` are left alone; deletions of
+  unknown kinds match nothing. Malformed records still fail the request.
+* This helps from this server version on; the server on Vercel still needs
+  the update for the new app.
+* Tests: backend 113 (new: a newer app's upload; the old "unknown kind in a
+  deletion is a 400" check now expects that it matches nothing).
