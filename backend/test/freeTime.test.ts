@@ -3,11 +3,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { MirrorRecord } from '../src/bridge/mirror.js';
 import { dayKey } from '../src/lib/time.js';
-import { activityKey, parseRatings, rateFreeTime } from '../src/mcp/freeTime.js';
+import { activityKey, duration, logFreeTime, parseRatings, rateFreeTime } from '../src/mcp/freeTime.js';
 import { connectClient, devLogin, json, permissions, setPermissions, startServer, type TestServer } from './helpers.js';
 
-// These cases mirror FreeTimeTests.swift and the rate_free_time rules in ToolWriteApplier:
-// the device checks every rating again.
+// These cases mirror FreeTimeTests.swift, ToolWriteParserTests and the rate_free_time and
+// log_free_time rules in ToolWriteApplier: the device checks every write again.
 
 const message = (fn: () => unknown) => {
   try {
@@ -63,6 +63,45 @@ describe('free time rules', () => {
       ],
       options: { ratings: ['productive', 'neutral', 'unproductive'] },
     });
+  });
+
+  it('checks a free-time log like the app', () => {
+    const log = (args: Record<string, unknown>, entries: MirrorRecord[] = ENTRIES) => logFreeTime(args, entries, NOW, 'Europe/Berlin');
+    expect(message(() => log({ activity: 'Gaming', minutes: 30 }))).toBe('date is required.');
+    expect(message(() => log({ date: '2026-6-9', activity: 'Gaming', minutes: 30 }))).toBe('date must be a date like 2026-03-01.');
+    expect(message(() => log({ date: '2026-02-30', activity: 'Gaming', minutes: 30 }))).toBe('date must be a date like 2026-03-01.');
+    expect(message(() => log({ date: '2026-06-09', activity: '  ', minutes: 30 }))).toBe('activity must have 1 to 60 characters.');
+    expect(message(() => log({ date: '2026-06-09', activity: 'x'.repeat(61), minutes: 30 }))).toBe('activity must have 1 to 60 characters.');
+    for (const minutes of [0, 1441, 1.5, '30', undefined]) {
+      expect(message(() => log({ date: '2026-06-09', activity: 'Gaming', minutes }))).toBe('minutes must be a whole number from 1 to 1440.');
+    }
+    // Today (10 June in Berlin) and the six days before.
+    expect(message(() => log({ date: '2026-06-11', activity: 'Gaming', minutes: 30 })))
+      .toBe('date must be today or one of the 6 days before (2026-06-04 to 2026-06-10).');
+    expect(message(() => log({ date: '2026-06-03', activity: 'Gaming', minutes: 30 })))
+      .toBe('date must be today or one of the 6 days before (2026-06-04 to 2026-06-10).');
+    expect(log({ date: '2026-06-04', activity: 'Gaming', minutes: 30 }).id).toBeNull();
+  });
+
+  it('adds to the day\'s entry of the activity or makes a new one', () => {
+    const log = (args: Record<string, unknown>, entries: MirrorRecord[] = ENTRIES) => logFreeTime(args, entries, NOW, 'Europe/Berlin');
+    // Another spelling of the same activity joins its entry, which keeps its name.
+    expect(log({ date: '2026-06-08', activity: '  GAMING ', minutes: 45 })).toEqual({
+      id: 'a',
+      payload: { date: '2026-06-08', activity: 'Gaming', minutes: 135, createdAt: '2026-06-08T20:00:00+02:00', updatedAt: '2026-06-10T12:00:00+02:00' },
+    });
+    expect(log({ date: '2026-06-09', activity: ' Board   games ', minutes: 60 })).toEqual({
+      id: null,
+      payload: { date: '2026-06-09', activity: 'Board games', minutes: 60, createdAt: '2026-06-10T12:00:00+02:00', updatedAt: '2026-06-10T12:00:00+02:00' },
+    });
+    // A day has 24 hours: an entry stops at 24 hours, and so does the day.
+    const full = [entry('x', '2026-06-09', 'Sleepover', 1400), entry('y', '2026-06-09', 'Reading', 30)];
+    expect(message(() => log({ date: '2026-06-09', activity: 'Gaming', minutes: 20 }, full)))
+      .toBe('A day has 24 hours. Together the entries of this day would be 24 h 10 min.');
+    expect(message(() => log({ date: '2026-06-09', activity: 'sleepover', minutes: 60 }, full)))
+      .toBe('A day has 24 hours. Together the entries of this day would be 24 h 30 min.');
+    expect(log({ date: '2026-06-09', activity: 'Reading', minutes: 10 }, full).payload.minutes).toBe(40);
+    expect([duration(45), duration(120), duration(90)]).toEqual(['45 min', '2 h', '1 h 30 min']);
   });
 
   it('keeps at most 300 rated activities', () => {
@@ -140,12 +179,64 @@ describe('free time over MCP', () => {
     await client.close();
   });
 
+  it('logs free time that reads show at once, beside the day\'s split', async () => {
+    const today = dayKey(new Date(), 'Europe/Berlin');
+    const split = record('free_time_day', today, {
+      date: today, activeMinutes: 900, calendarMinutes: 510, focusMinutes: 120.4,
+      focus: [{ label: 'Homework', minutes: 120 }, { label: '', minutes: 5 }, { minutes: 3 }], freeMinutes: 270,
+    });
+    const broken = record('free_time_day', '2026-01-05', { date: '2026-01-05', activeMinutes: -1, calendarMinutes: 0, focusMinutes: 0, freeMinutes: 0 });
+    const { tokens } = await connectClient(server, device, ['freeTime:write']);
+    const client = await mcpClient(server, tokens.access_token);
+    const upload = await json(`${server.url}/v1/bridge/mirror`, {
+      method: 'POST', token: device,
+      body: JSON.stringify({
+        timeZoneIdentifier: 'Europe/Berlin', replaceModules: ['freeTime'],
+        upserts: [PROFILE, split, broken, entry('a', today, 'Gaming', 90)]
+          .map((r) => ({ module: r.module, kind: r.kind, id: r.id, updatedAt: r.updatedAt, payload: r.payload })),
+      }),
+    });
+    expect(upload.body.rejected).toEqual([]);
+
+    const before = parse(await client.callTool({ name: 'get_free_time', arguments: { weekOf: today } }));
+    expect(before.daySplits).toEqual([{
+      date: today, activeMinutes: 900, calendarMinutes: 510, focusMinutes: 120, focus: [{ label: 'Homework', minutes: 120 }],
+      freeMinutes: 270, loggedMinutes: 90, unloggedMinutes: 180,
+    }]);
+
+    const refused = await client.callTool({ name: 'log_free_time', arguments: { date: today, activity: 'Sleepover', minutes: 1400 } });
+    expect(refused.isError).toBe(true);
+    expect(parse(refused).error).toBe('A day has 24 hours. Together the entries of this day would be 24 h 50 min.');
+
+    const joined = parse(await client.callTool({ name: 'log_free_time', arguments: { date: today, activity: 'gaming', minutes: 30 } }));
+    expect(joined).toMatchObject({ status: 'queued', id: 'a' });
+    const added = parse(await client.callTool({ name: 'log_free_time', arguments: { date: today, activity: 'Football', minutes: 60 } }));
+    expect(added.status).toBe('queued');
+    expect(added.id).toMatch(/^[0-9A-F-]{36}$/);
+
+    const after = parse(await client.callTool({ name: 'get_free_time', arguments: { weekOf: today } }));
+    // Ordered by when each entry was made; the fixture's entry is made at 20:00, so sort here.
+    expect(after.days[0].entries.map((e: { id: string; activity: string; minutes: number }) => [e.id, e.activity, e.minutes])
+      .sort((x: string[], y: string[]) => (x[1]! < y[1]! ? -1 : 1)))
+      .toEqual([[added.id, 'Football', 60], ['a', 'Gaming', 120]]);
+    expect(after.daySplits[0]).toMatchObject({ loggedMinutes: 180, unloggedMinutes: 90 });
+
+    const queue = await json(`${server.url}/v1/bridge/commands`, { token: device });
+    expect(queue.body.commands.map((c: { toolName: string; access: string; assignedEntityID: string | null }) =>
+      [c.toolName, c.access, c.assignedEntityID !== null])).toEqual([
+      ['log_free_time', 'create', true], ['log_free_time', 'create', true],
+    ]);
+    expect(queue.body.commands[1].assignedEntityID).toBe(added.id);
+    await client.close();
+  });
+
   it('is unavailable without the scope', async () => {
     const { tokens } = await connectClient(server, device, ['tasks:write']);
     const client = await mcpClient(server, tokens.access_token);
     const names = (await client.listTools()).tools.map((t) => t.name);
     expect(names).not.toContain('rate_free_time');
     expect(names).not.toContain('get_free_time');
+    expect(names).not.toContain('log_free_time');
     await client.close();
   });
 });

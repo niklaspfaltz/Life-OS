@@ -1099,6 +1099,94 @@
    }
   },
   {
+   "module": "freeTime",
+   "kind": "free_time_day",
+   "id": "2026-06-08",
+   "updatedAt": "2026-06-10T06:00:00Z",
+   "payload": {
+    "date": "2026-06-08",
+    "activeMinutes": 900,
+    "calendarMinutes": 510,
+    "focusMinutes": 120.5,
+    "focus": [
+     {
+      "label": "Homework",
+      "minutes": 90
+     },
+     {
+      "label": "Piano",
+      "minutes": 30.5
+     },
+     {
+      "label": "",
+      "minutes": 5
+     },
+     {
+      "minutes": 3
+     },
+     {
+      "label": "Bad",
+      "minutes": -2
+     },
+     "x"
+    ],
+    "freeMinutes": 269.5
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_day",
+   "id": "2026-06-09",
+   "updatedAt": "2026-06-10T06:00:00Z",
+   "payload": {
+    "date": "2026-06-09",
+    "activeMinutes": 840,
+    "calendarMinutes": 0,
+    "focusMinutes": 0,
+    "freeMinutes": 840
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_day",
+   "id": "2026-06-10",
+   "updatedAt": "2026-06-10T06:00:00Z",
+   "payload": {
+    "date": "2026-06-10",
+    "activeMinutes": 900,
+    "calendarMinutes": 60,
+    "focusMinutes": -5,
+    "freeMinutes": 845
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_day",
+   "id": "2026-06-11",
+   "updatedAt": "2026-06-10T06:00:00Z",
+   "payload": {
+    "date": "2026-6-11",
+    "activeMinutes": 900,
+    "calendarMinutes": 0,
+    "focusMinutes": 0,
+    "freeMinutes": 900
+   }
+  },
+  {
+   "module": "freeTime",
+   "kind": "free_time_day",
+   "id": "2026-06-05",
+   "updatedAt": "2026-06-10T06:00:00Z",
+   "payload": {
+    "date": "2026-06-05",
+    "activeMinutes": 600,
+    "calendarMinutes": 100,
+    "focusMinutes": 0,
+    "focus": "Homework",
+    "freeMinutes": 500
+   }
+  },
+  {
    "module": "mail",
    "kind": "mail_mailbox",
    "id": "A0000000-0000-0000-0000-00000000000A",
@@ -3167,6 +3255,36 @@
       ]
      }
     ],
+    "daySplits": [
+     {
+      "date": "2026-06-08",
+      "activeMinutes": 900,
+      "calendarMinutes": 510,
+      "focusMinutes": 121,
+      "freeMinutes": 270,
+      "loggedMinutes": 120,
+      "unloggedMinutes": 150,
+      "focus": [
+       {
+        "label": "Homework",
+        "minutes": 90
+       },
+       {
+        "label": "Piano",
+        "minutes": 31
+       }
+      ]
+     },
+     {
+      "date": "2026-06-09",
+      "activeMinutes": 840,
+      "calendarMinutes": 0,
+      "focusMinutes": 0,
+      "freeMinutes": 840,
+      "loggedMinutes": 85,
+      "unloggedMinutes": 755
+     }
+    ],
     "activities": [
      {
       "activity": "GAMING",
@@ -3254,6 +3372,17 @@
       ]
      }
     ],
+    "daySplits": [
+     {
+      "date": "2026-06-05",
+      "activeMinutes": 600,
+      "calendarMinutes": 100,
+      "focusMinutes": 0,
+      "freeMinutes": 500,
+      "loggedMinutes": 0,
+      "unloggedMinutes": 500
+     }
+    ],
     "activities": [
      {
       "activity": "Gaming",
@@ -3301,6 +3430,7 @@
      "unrated": 0
     },
     "days": [],
+    "daySplits": [],
     "activities": [],
     "unratedActivities": [],
     "previousWeek": {

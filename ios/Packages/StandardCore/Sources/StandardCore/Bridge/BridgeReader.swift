@@ -56,7 +56,7 @@ public struct BridgeReader {
         case "get_custom_modules", "get_custom_entries": [.customModule, .customEntry]
         case "get_app_layout": [.appLayout]
         case "get_day_context": [.dayContext, .planningProfile]
-        case "get_free_time": [.freeTimeEntry, .freeTimeProfile]
+        case "get_free_time": [.freeTimeEntry, .freeTimeProfile, .freeTimeDay]
         case "get_waiting_mail": [.mailMailbox, .mailWaiting, .mailDraft]
         default: []
         }
@@ -663,9 +663,34 @@ public struct BridgeReader {
             return .object(o)
         }
 
+        // Each day's split as Life OS worked it out (the last week), with what is logged of it.
+        func minutes(_ value: JSONValue?) -> Int? {
+            guard let number = value?.doubleValue, number.isFinite, number >= 0 else { return nil }
+            return Int(number.rounded())
+        }
+        let splits: [JSONValue] = list([.freeTimeDay]).compactMap { record -> (String, JSONValue)? in
+            guard let date = record.payload["date"]?.stringValue, date.count == 10, DayMath.parseDayKey(date, calendar: calendar) != nil,
+                  date >= start, date <= end,
+                  let active = minutes(record.payload["activeMinutes"]), let busy = minutes(record.payload["calendarMinutes"]),
+                  let focused = minutes(record.payload["focusMinutes"]), let free = minutes(record.payload["freeMinutes"]) else { return nil }
+            let logged = (byDay[date] ?? []).reduce(0) { $0 + $1.minutes }
+            var o: [String: JSONValue] = [
+                "date": .string(date), "activeMinutes": int(active), "calendarMinutes": int(busy), "focusMinutes": int(focused),
+                "freeMinutes": int(free), "loggedMinutes": int(logged), "unloggedMinutes": int(max(0, free - logged)),
+            ]
+            if let focus = record.payload["focus"]?.arrayValue {
+                o["focus"] = .array(focus.compactMap { item -> JSONValue? in
+                    guard let label = item["label"]?.stringValue, !label.isEmpty, let value = minutes(item["minutes"]) else { return nil }
+                    return ["label": .string(label), "minutes": int(value)]
+                })
+            }
+            return (date, .object(o))
+        }.sorted { $0.0 < $1.0 }.map(\.1)
+
         var result: [String: JSONValue] = [
             "timeZone": .string(calendar.timeZone.identifier), "weekStart": .string(start), "weekEnd": .string(end),
             "totalMinutes": int(weekTotals.total), "minutesByRating": weekTotals.minutes, "days": .array(days),
+            "daySplits": .array(splits),
             "activities": .array(activityList),
             "unratedActivities": .array(ordered.filter { ratings[$0.key] == nil }.map { .string($0.title) }),
             "previousWeek": ["weekStart": .string(previousStart), "totalMinutes": int(previousTotals.total),

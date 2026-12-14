@@ -40,6 +40,7 @@ export const WRITE_TARGETS: Record<string, WriteTarget> = {
   add_custom_entry: { kind: 'custom_entry', mode: 'create' },
   update_custom_entry: { kind: 'custom_entry', mode: 'update' },
   draft_email: { kind: 'mail_draft', mode: 'create' },
+  log_free_time: { kind: 'free_time_entry', mode: 'create' },
 };
 
 /** Mirror kinds an entityType of `request_deletion` may refer to. */

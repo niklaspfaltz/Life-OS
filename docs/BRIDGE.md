@@ -101,6 +101,7 @@ The payloads are plain JSON. Dates are ISO 8601 with an offset or `Z`. Day keys 
 | `planning_profile` | planner | One record, id `current`: `activeHours`, `morningPlanner`, `morningPlannerUntil` (`HH:mm`), `suggestTasks`, `rules` [{ `id`, `match` (`title`/`calendar`), `value`, `category`, `origin` (`user`/`claude`) }], `customIdeas` [{ `id`, `title`, `minutes`, `category`, `times`, `freeDaysOnly`, `origin`, `notInterested` }], `notInterested` [{ `id`, `title` }] (ideas the user turned down), `oftenPlanned` [{ `id`, `title`, `count` }] (at most 10), `options` (`categories`, `ideaCategories`, `timesOfDay`). |
 | `free_time_entry` | freeTime | `date` (day key), `activity`, `minutes`, `createdAt`, `updatedAt`. What the user did in their free time, logged in the evening review or in Free time. Only entries of the last 84 days are uploaded. |
 | `free_time_profile` | freeTime | One record, id `current`: `ratings` [{ `activity`, `rating` (`productive`/`neutral`/`unproductive`), `reason`?, `ratedBy` (`user`/`claude`), `updatedAt` }] (one per activity, matched without case, accents or extra spaces), `options` (`ratings`). |
+| `free_time_day` | freeTime | One record per day of the last seven (id = day key), worked out by the app: `date`, `activeMinutes` (the active hours), `calendarMinutes` (entries that block time and concern the user), `focusMinutes`, `focus` [{ `label`, `minutes` }] (only with Claude's Focus access), `freeMinutes` (the rest). The day's screen time is not shared. `get_free_time` adds `loggedMinutes` and `unloggedMinutes` from the entries. |
 | `mail_mailbox` | mail | One per mailbox that is on; the id is the account's UUID. `address`, `name`? (only when it differs from the address), `isDefault` (the mailbox the user sends from by default). |
 | `mail_waiting` | mail | Mail that waits for the user's reply, as Life OS shows it (spam, newsletters, advertising and mail the user set aside are left out). Id `<account UUID>-<IMAP UID>`. `from` { `name`?, `email` }, `replyAddress`? (the Reply-To address), `subject`, `receivedAt`, `mailbox` (address), `unread`, `direct` (the user is in To). Never the message text. |
 | `mail_draft` | mail | Drafts Claude wrote; the user's own drafts are never uploaded. `mailbox`?, `to` [{ `name`?, `email` }], `cc` (same), `subject`, `body`, `replyTo`? (the id of the `mail_waiting` record it answers), `note`?, `createdAt`, `updatedAt`. |
@@ -160,6 +161,11 @@ Returns the open commands, oldest first:
   `get_free_time` shows the ratings at once. The server refuses ratings for activities
   not logged in the last 84 days and for activities the user rated themselves; the app
   checks the same again and never replaces a rating the user made.
+* `log_free_time` is `pending` and gets an optimistic `free_time_entry` record, so
+  `get_free_time` shows the time at once: time for an activity the day already has joins
+  that entry (the result's `id` is the entry's), otherwise a new entry with the
+  `assignedEntityID`. Only today and the six days before, and a day's entries together stay
+  within 24 hours; the app checks the same again.
 
 The app re-checks every command against its own current permissions and validator
 before it applies anything.

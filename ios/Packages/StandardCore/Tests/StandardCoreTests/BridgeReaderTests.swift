@@ -153,6 +153,41 @@ private func berlinCalendar() -> Calendar {
                 == "“GAMING” is listed twice.")
     }
 
+    @Test func freeTimeLogsFollowTheServerRules() throws {
+        let day = try #require(DayMath.parseDayKey("2026-06-09", calendar: calendar))
+        let ok = try parse("log_free_time", ["date": "2026-06-09", "activity": "  Board   games ", "minutes": 90])
+        #expect(ok == .logFreeTime(FreeTimeLogDraft(day: day, activity: "Board games", minutes: 90)))
+        #expect(ok.summary(calendar: calendar).hasPrefix("Log free time: Board games, 1 h 30 min on "))
+        #expect(failure("log_free_time", ["activity": "Gaming", "minutes": 30]) == "date is required.")
+        #expect(failure("log_free_time", ["date": "2026-6-9", "activity": "Gaming", "minutes": 30]) == "date must be a date like 2026-03-01.")
+        #expect(failure("log_free_time", ["date": "2026-06-09", "activity": "  ", "minutes": 30]) == "activity must have 1 to 60 characters.")
+        #expect(failure("log_free_time", ["date": "2026-06-09", "activity": .string(String(repeating: "x", count: 61)), "minutes": 30])
+                == "activity must have 1 to 60 characters.")
+        for minutes: JSONValue in [0, 1441, 1.5, "30"] {
+            #expect(failure("log_free_time", ["date": "2026-06-09", "activity": "Gaming", "minutes": minutes])
+                    == "minutes must be a whole number from 1 to 1440.")
+        }
+    }
+
+    @Test func claudeLogsFreeTimeOnlyForTheLastWeek() throws {
+        // 10 June 2026, noon in Berlin: today and the six days before.
+        let now = try #require(ISO8601DateFormatter().date(from: "2026-06-10T12:00:00+02:00"))
+        func check(_ key: String) -> String? {
+            do {
+                try FreeTimeLogDraft.checkDay(DayMath.parseDayKey(key, calendar: calendar)!, now: now, calendar: calendar)
+                return nil
+            } catch let error as ToolWriteError {
+                return error.message
+            } catch {
+                return "\(error)"
+            }
+        }
+        #expect(check("2026-06-10") == nil)
+        #expect(check("2026-06-04") == nil)
+        #expect(check("2026-06-03") == "date must be today or one of the 6 days before (2026-06-04 to 2026-06-10).")
+        #expect(check("2026-06-11") == "date must be today or one of the 6 days before (2026-06-04 to 2026-06-10).")
+    }
+
     @Test func tasksDistinguishAllDayAndTimedDueDates() throws {
         guard case .createTask(let allDay) = try parse("create_task", ["title": "Pay rent", "dueDate": "2026-06-12", "priority": "high"]) else {
             Issue.record("wrong case")

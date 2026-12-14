@@ -1528,3 +1528,38 @@ are not logged; only what they did in the rest of the day is.
   not block time, focus capped at the focused time and counted once, more
   logged than free, and short pieces left after a cut.
 * **Not verified yet:** compiling in Xcode, and on a phone.
+
+### Free time: Claude sees the split and can log free time (user request)
+
+The same request: "…man logt nur am abend was man in der freien zeit gemacht
+hat oder claude logt es". The free time is logged in the evening by the user,
+or by their Claude.
+
+* **New record `free_time_day`** (one per day of the last seven, id = day
+  key): active, calendar, focus and free minutes as the app worked them out.
+  * Focus labels go along only with Claude's Focus access.
+  * The day's screen time is not shared.
+  * Without calendar access only the minutes are shared, never titles (as the
+    day planner does). The sync now loads Apple Calendar events for the last
+    week whenever Free time is shared.
+* **`get_free_time` → `daySplits`**: each day of the week with a split, plus
+  `loggedMinutes` and `unloggedMinutes` from the entries. Same rules in
+  `BridgeReader` and the server (parity fixture has 5 new records: fractions,
+  bad focus items, a negative value, a bad date, the week before).
+* **New tool `log_free_time`** (Free time, create): one activity per call.
+  * Rules on both sides: date today or the six days before (user's time
+    zone), activity 1–60 characters, minutes 1–1440, a day's entries within
+    24 hours.
+  * Time for an activity the day already has joins its entry (any spelling);
+    otherwise a new entry with the id the server assigned. The server's
+    optimistic record does the same, so reads show it at once.
+  * The device checks everything again (`FreeTimeLogDraft.checkDay`,
+    `FreeTimeRepository.add(…, id:)`) and says what it refuses.
+* The app's own split (evening reflection, Free time) now comes from
+  `RecordExporter.freeTimeOverview`, so it is the same split Claude reads.
+* Server instructions, App Guide and the routine's rating step say to log
+  only what the user told Claude; the routine reminds instead of guessing.
+* **Tests:** backend 112 (new: log rules, joining, 24-hour limit, MCP flow
+  with split and queue); StandardCore: `log_free_time` parsing, the last-week
+  check, the shared record with and without focus labels, `daySplits` read.
+* **Not verified yet:** compiling in Xcode, and on a phone.

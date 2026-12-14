@@ -241,7 +241,10 @@ tools = [
    "What the user did in their free time in one week (Monday to Sunday) and for how long, as they logged it in the "
    "evening reflection or under Free time: minutes by rating (productive, neutral, unproductive, unrated), each day's "
    "entries, every activity with its time, on how many days, its rating, who rated it (the user or Claude) and why, the "
-   "activities nobody has rated yet, and the week before for comparison. Shared for the last 12 weeks.",
+   "activities nobody has rated yet, and the week before for comparison. Shared for the last 12 weeks. daySplits shows "
+   "for each of the last seven days how Life OS split the user's active hours: time in calendar entries and focus "
+   "sessions (with their labels when Focus is shared) counts by itself, the rest is free time; loggedMinutes is what is "
+   "logged of it and unloggedMinutes what is still open.",
    obj({"weekOf": {"type": "string", "description": "Any day of the week, YYYY-MM-DD in the user's time zone (default this week)."}})),
   ("rate_free_time", "freeTime", "update",
    "Rate activities the user did in their free time as productive, neutral or unproductive, with one short reason the "
@@ -257,6 +260,16 @@ tools = [
           "reason": {"type": "string", "maxLength": 200, "description": "One short sentence the user sees."}},
          ["activity", "rating"])}},
        ["ratings"])),
+  ("log_free_time", "freeTime", "create",
+   "Log what the user did in their free time, as they told you: one activity per call, e.g. \"Gaming\" for 90 minutes. "
+   "Log only free time: calendar entries and focus sessions count by themselves (get_free_time daySplits shows how much "
+   "is still unlogged). Time for an activity the day already has is added to its entry. Today or one of the six days "
+   "before; a day's entries together stay within 24 hours. The user sees it under Free time and can change it.",
+   obj({"date": {"type": "string", "description": "The day, YYYY-MM-DD in the user's time zone: today or one of the six days before."},
+        "activity": {"type": "string", "minLength": 1, "maxLength": 60,
+                     "description": "What the user did, in their words; the same spelling as earlier entries keeps it one activity."},
+        "minutes": {"type": "integer", "minimum": 1, "maximum": 1440}},
+       ["date", "activity", "minutes"])),
   # MAIL
   ("get_waiting_mail", "mail", "read",
    "Mail that waits for the user's reply, as Life OS shows it on Home: who sent it, the subject, when it came and to "

@@ -124,6 +124,16 @@ public final class RecordExporter {
             if let profile = external.freeTime {
                 records.append(builder.freeTimeProfile(profile, updatedAt: now))
             }
+            if let planning = external.planning {
+                // How the last week's days split, so Claude logs only free time. Focus labels only
+                // with Focus access; the day's screen time stays on the device.
+                let today = calendar.startOfDay(for: now)
+                for back in (0...FreeTimeLogDraft.daysBack).reversed() {
+                    let overview = freeTimeOverview(day: DayMath.addDays(-back, to: today, calendar: calendar),
+                                                    appleEvents: external.appleEvents, profile: planning)
+                    records.append(builder.freeTimeDay(overview, includeFocusLabels: modules.contains(.focus), updatedAt: now))
+                }
+            }
         }
         if modules.contains(.mail), let mail = external.mail {
             // Sender, subject and time of mail that waits, the mailboxes and Claude's drafts; never message text.
@@ -196,6 +206,32 @@ public final class RecordExporter {
                                    tasks: fetch(TaskItem.self).filter { taskIDs.contains($0.id) }.map { [windows = windowStarts] in $0.snapshot(windows: windows) },
                                    habits: fetch(Habit.self).filter { !$0.isArchived }.map(\.snapshot),
                                    profile: profile, calendar: calendar)
+    }
+
+    /// Where a day's active hours went: calendar entries that concern the user and focus
+    /// sessions count by themselves; what is left is the free time to log.
+    /// - Parameters:
+    ///   - appleEvents: Apple Calendar events covering the day.
+    ///   - screenTimeMinutes: the day's screen time the user logged, shown on the device only.
+    public func freeTimeOverview(day: Date, appleEvents: [AgendaEvent], profile: PlanningProfile,
+                                 screenTimeMinutes: Int? = nil) -> FreeTimeDayOverview {
+        let window = DayMath.dayInterval(containing: day, calendar: calendar)
+        var events: [AgendaEvent] = []
+        for event in fetch(StandardEvent.self) { events += event.occurrences(in: window, calendar: calendar) }
+        events += appleEvents.filter { $0.start < window.end && $0.end > window.start }
+        return FreeTimeDayOverview.build(
+            day: window.start, events: CalendarGrid.deduplicate(events), rules: profile.rules, activeHours: profile.activeHours,
+            focusSessions: fetch(FocusSession.self).filter { $0.startedAt < window.end && $0.endedAt > window.start }.map(\.snapshot),
+            logged: fetch(FreeTimeEntry.self).filter { $0.day >= window.start && $0.day < window.end }.map(\.snapshot),
+            screenTimeMinutes: screenTimeMinutes, calendar: calendar)
+    }
+
+    /// The days whose split Claude sees (today and the six days before), as Apple Calendar
+    /// events must cover them.
+    public func freeTimeWindow(now: Date) -> DateInterval {
+        let today = calendar.startOfDay(for: now)
+        return DateInterval(start: DayMath.addDays(-FreeTimeLogDraft.daysBack, to: today, calendar: calendar),
+                            end: DayMath.addDays(1, to: today, calendar: calendar))
     }
 
     /// Everything `InsightsCalculator` needs, from the store.

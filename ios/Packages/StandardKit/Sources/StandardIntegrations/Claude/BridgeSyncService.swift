@@ -280,12 +280,17 @@ public final class BridgeSyncService {
         // The day planner needs Apple Calendar events of the next two weeks even without calendar
         // access: it shares free and busy times, and entry titles only with calendar access.
         let now = Date()
-        let eventWindow: DateInterval? = if wanted.contains(.calendar) {
+        var eventWindow: DateInterval? = if wanted.contains(.calendar) {
             store.exporter.eventWindow(now: now)
         } else if wanted.contains(.planner) {
             store.exporter.plannerWindow(now: now)
         } else {
             nil
+        }
+        // Free time shares how the last week's days split: their calendar minutes, never titles.
+        if wanted.contains(.freeTime) {
+            let recent = store.exporter.freeTimeWindow(now: now)
+            eventWindow = eventWindow.map { DateInterval(start: min($0.start, recent.start), end: max($0.end, recent.end)) } ?? recent
         }
         let data = await external.load(eventWindow: eventWindow, includeHealth: includeHealth && wanted.contains(.health))
         return store.exporter.records(for: wanted, external: data, includeHealth: includeHealth)

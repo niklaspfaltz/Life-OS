@@ -35,6 +35,9 @@ public enum EntityKind: String, Codable, CaseIterable, Sendable {
     case freeTimeEntry = "free_time_entry"
     /// Bridge-only: which free-time activities count as productive (id = "current").
     case freeTimeProfile = "free_time_profile"
+    /// Bridge-only: how one day's active hours split into calendar, focus and free time
+    /// (id = day key), as Life OS worked it out.
+    case freeTimeDay = "free_time_day"
     /// Bridge-only: a mailbox the user connected (id = its UUID), only with Claude's Mail access.
     case mailMailbox = "mail_mailbox"
     /// Bridge-only: a mail that waits for the user's reply: sender, subject and time, never its text

@@ -44,6 +44,43 @@ import Testing
         #expect(overview.calendarMinutes + overview.focusMinutes + overview.freeMinutes == overview.activeMinutes)
     }
 
+    @Test func claudeSeesTheSplitWithoutScreenTimeAndLabelsOnlyWithFocus() {
+        let overview = FreeTimeDayOverview.build(
+            day: day, events: [event("Schule", date(2026, 12, 9, 8), date(2026, 12, 9, 15))], rules: [], activeHours: .standard,
+            focusSessions: [session(date(2026, 12, 9, 16), date(2026, 12, 9, 17), focused: 60, label: "Homework")],
+            logged: [entry(day, "Gaming", 60)], screenTimeMinutes: 200, calendar: testCalendar)
+        let builder = BridgePayloadBuilder(calendar: testCalendar)
+        let shared = builder.freeTimeDay(overview, includeFocusLabels: true, updatedAt: day)
+        #expect(shared.kind == .freeTimeDay)
+        #expect(shared.module == .freeTime)
+        #expect(shared.id == "2026-12-09")
+        #expect(shared.payload["date"] == "2026-12-09")
+        #expect(shared.payload["activeMinutes"] == 900)
+        #expect(shared.payload["calendarMinutes"] == 420)
+        #expect(shared.payload["focusMinutes"] == 60)
+        #expect(shared.payload["focus"] == [["label": "Homework", "minutes": 60]])
+        #expect(shared.payload["freeMinutes"] == 420)
+        // What is logged comes from the entries; screen time stays on the device.
+        #expect(shared.payload["loggedMinutes"] == nil)
+        #expect(!shared.payload.jsonString().contains("200"))
+
+        let withoutFocus = builder.freeTimeDay(overview, includeFocusLabels: false, updatedAt: day)
+        #expect(withoutFocus.payload["focus"] == nil)
+        #expect(withoutFocus.payload["focusMinutes"] == 60)
+        #expect(!withoutFocus.payload.jsonString().contains("Homework"))
+
+        // get_free_time joins the split with what is logged that day.
+        let profile = builder.freeTimeProfile(FreeTimeProfile(), updatedAt: day)
+        let reader = BridgeReader(calendar: testCalendar, now: date(2026, 12, 9, 21), records: [
+            profile, shared, builder.freeTimeEntry(entry(day, "Gaming", 60)),
+        ])
+        let week = try? reader.run("get_free_time", arguments: [:])
+        #expect(week?["daySplits"] == [[
+            "date": "2026-12-09", "activeMinutes": 900, "calendarMinutes": 420, "focusMinutes": 60,
+            "focus": [["label": "Homework", "minutes": 60]], "freeMinutes": 420, "loggedMinutes": 60, "unloggedMinutes": 360,
+        ]])
+    }
+
     @Test func entriesThatDoNotBlockTimeStayFreeTime() {
         let rule = AvailabilityRule(match: .title, value: "Hockey", category: .flexible, origin: .user, createdAt: day)
         let events = [event("Weihnachtsessen Hockey", date(2026, 12, 9, 18), date(2026, 12, 9, 21))]

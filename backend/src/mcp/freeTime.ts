@@ -5,8 +5,10 @@ import { ToolInputError, type ReadContext } from './reads.js';
 
 /**
  * Free time: what the user did in their free time and for how long (`free_time_entry`, one
- * per activity and day) and how each activity counts (`free_time_profile`). The rules match
- * FreeTimeLog, FreeTimeProfile and BridgeReader in StandardCore (shared/fixtures/read-parity.json).
+ * per activity and day), how each activity counts (`free_time_profile`) and how each recent
+ * day's active hours split into calendar, focus and free time (`free_time_day`, worked out by
+ * the app). The rules match FreeTimeLog, FreeTimeProfile, FreeTimeLogDraft and BridgeReader in
+ * StandardCore (shared/fixtures/read-parity.json).
  */
 
 type Args = Record<string, unknown>;
@@ -23,6 +25,10 @@ export const RATINGS_PER_CALL = 30;
 /** Days of entries the app shares (12 weeks). */
 export const SHARED_DAYS = 84;
 export const PROFILE_ID = 'current';
+/** Minutes of one entry, and of everything logged for one day together. */
+export const DAY_MINUTES = 24 * 60;
+/** Days before today Claude may log free time for: the last week, as daySplits show it. */
+export const LOG_DAYS_BACK = 6;
 
 const isRating = (value: unknown): value is Rating => typeof value === 'string' && (RATINGS as readonly string[]).includes(value);
 const length = (text: string) => [...text].length;
@@ -35,6 +41,13 @@ export function collapse(text: string): string {
 /** FreeTimeLog.key: spaces collapsed, case and accents folded, ß as ss. */
 export function activityKey(text: string): string {
   return normalize(collapse(text)).replace(/ß/g, 'ss');
+}
+
+/** FreeTimeLog.duration: "45 min", "2 h", "1 h 30 min". */
+export function duration(minutes: number): string {
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
 const time = (v: unknown): number | undefined => {
@@ -122,6 +135,33 @@ export async function getFreeTime(ctx: ReadContext, args: Args): Promise<unknown
     })),
   }));
 
+  // Each day's split as Life OS worked it out (the last week), with what is logged of it.
+  const minutesOf = (value: unknown): number | undefined =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value) : undefined;
+  const daySplits: Array<[string, Payload]> = [];
+  for (const record of await ctx.list(['free_time_day'])) {
+    const { date } = record.payload;
+    if (typeof date !== 'string' || date.length !== 10 || !parseDayKey(date) || date < start || date > end) continue;
+    const active = minutesOf(record.payload.activeMinutes), busy = minutesOf(record.payload.calendarMinutes);
+    const focused = minutesOf(record.payload.focusMinutes), free = minutesOf(record.payload.freeMinutes);
+    if (active === undefined || busy === undefined || focused === undefined || free === undefined) continue;
+    const logged = (byDay.get(date) ?? []).reduce((sum, item) => sum + item.minutes, 0);
+    const split: Payload = {
+      date, activeMinutes: active, calendarMinutes: busy, focusMinutes: focused,
+      freeMinutes: free, loggedMinutes: logged, unloggedMinutes: Math.max(0, free - logged),
+    };
+    if (Array.isArray(record.payload.focus)) {
+      split.focus = (record.payload.focus as unknown[]).flatMap((item) => {
+        if (typeof item !== 'object' || item === null) return [];
+        const { label } = item as Payload;
+        const minutes = minutesOf((item as Payload).minutes);
+        return typeof label === 'string' && label.length > 0 && minutes !== undefined ? [{ label, minutes }] : [];
+      });
+    }
+    daySplits.push([date, split]);
+  }
+  daySplits.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
   const activities = new Map<string, { key: string; title: string; minutes: number; days: Set<string> }>();
   for (const item of week) {
     const activity = activities.get(item.key) ?? { key: item.key, title: item.activity, minutes: 0, days: new Set<string>() };
@@ -136,6 +176,7 @@ export async function getFreeTime(ctx: ReadContext, args: Args): Promise<unknown
   const result: Payload = {
     timeZone: ctx.timeZone, weekStart: start, weekEnd: end,
     totalMinutes: weekTotals.total, minutesByRating: weekTotals.minutes, days,
+    daySplits: daySplits.map(([, split]) => split),
     activities: ordered.map((activity) => {
       const rated = ratings.get(activity.key);
       return {
@@ -216,4 +257,49 @@ export function rateFreeTime(args: Args, profile: MirrorRecord | null, entryReco
     })),
     options: { ratings: [...RATINGS] },
   };
+}
+
+export interface FreeTimeLogResult {
+  /** The entry the time is added to, or null for a new entry (the command's assigned id). */
+  id: string | null;
+  payload: Payload;
+}
+
+/**
+ * Checks log_free_time (FreeTimeLogDraft, ToolWriteParser and FreeTimeLog.add in StandardCore)
+ * and returns the entry as the device will have it afterwards: added to the activity's entry
+ * of that day if it has one, else a new entry. Only today and the six days before; a day's
+ * entries together stay within 24 hours.
+ */
+export function logFreeTime(args: Args, entryRecords: MirrorRecord[], now: Date, timeZone: string): FreeTimeLogResult {
+  if (args.date === undefined || args.date === null) throw new ToolInputError('date is required.');
+  if (typeof args.date !== 'string' || args.date.length !== 10 || !parseDayKey(args.date)) {
+    throw new ToolInputError('date must be a date like 2026-03-01.');
+  }
+  const date = args.date;
+  const activity = typeof args.activity === 'string' ? collapse(args.activity) : '';
+  if (!activity || length(activity) > ACTIVITY_LIMIT) throw new ToolInputError(`activity must have 1 to ${ACTIVITY_LIMIT} characters.`);
+  const minutes = args.minutes;
+  if (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 1 || minutes > DAY_MINUTES) {
+    throw new ToolInputError(`minutes must be a whole number from 1 to ${DAY_MINUTES}.`);
+  }
+  const today = dayKey(now, timeZone);
+  const first = addDays(today, -LOG_DAYS_BACK);
+  if (date < first || date > today) {
+    throw new ToolInputError(`date must be today or one of the ${LOG_DAYS_BACK} days before (${first} to ${today}).`);
+  }
+
+  const day = entriesOf(entryRecords).filter((entry) => entry.date === date);
+  const key = activityKey(activity);
+  const existing = day.find((entry) => entry.key === key);
+  const updated = existing ? Math.min(existing.minutes + minutes, DAY_MINUTES) : minutes;
+  const total = day.reduce((sum, entry) => sum + (entry === existing ? 0 : entry.minutes), 0) + updated;
+  if (total > DAY_MINUTES) {
+    throw new ToolInputError(`A day has 24 hours. Together the entries of this day would be ${duration(total)}.`);
+  }
+  const stamp = formatZoned(now, timeZone);
+  if (existing) {
+    return { id: existing.record.id, payload: { ...existing.record.payload, minutes: updated, updatedAt: stamp } };
+  }
+  return { id: null, payload: { date, activity, minutes, createdAt: stamp, updatedAt: stamp } };
 }

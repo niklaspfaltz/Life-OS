@@ -11,7 +11,7 @@ export const ENTITY_KINDS = [
   'task', 'subtask', 'task_list', 'event', 'external_event', 'daily_plan', 'time_block', 'habit',
   'journal_entry', 'collection_item', 'collection', 'note', 'goal', 'milestone', 'focus_session',
   'health_day', 'period_summary', 'custom_module', 'custom_entry', 'app_layout', 'day_context', 'planning_profile',
-  'free_time_entry', 'free_time_profile', 'mail_mailbox', 'mail_waiting', 'mail_draft',
+  'free_time_entry', 'free_time_profile', 'free_time_day', 'mail_mailbox', 'mail_waiting', 'mail_draft',
 ] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
@@ -36,6 +36,7 @@ export const KIND_MODULE: Partial<Record<EntityKind, (typeof AI_MODULES)[number]
   planning_profile: 'planner',
   free_time_entry: 'freeTime',
   free_time_profile: 'freeTime',
+  free_time_day: 'freeTime',
   mail_mailbox: 'mail',
   mail_waiting: 'mail',
   mail_draft: 'mail',

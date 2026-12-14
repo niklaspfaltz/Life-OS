@@ -23,6 +23,7 @@ const INSTRUCTIONS = `Life OS is the user's personal life operating system (cale
 - Write tools queue a change that the app applies on the user's device. Daily plans and Apple Calendar changes wait for the user's confirmation.
 - Nothing can be deleted directly: request_deletion asks the user to approve the deletion inside Life OS.
 - Mail: you see who wrote and the subject, never the text, and you cannot send. draft_email leaves a draft in Life OS that the user checks and sends.
+- Free time: calendar entries and focus sessions count by themselves. Log with log_free_time only what the user told you they did with the rest of the day.
 - Health data is recorded by Apple Health and is not medical advice. Collector prices are recorded purchase prices, not market values.
 - Times are ISO 8601 with an offset; use the user's time zone reported by the tools.`;
 

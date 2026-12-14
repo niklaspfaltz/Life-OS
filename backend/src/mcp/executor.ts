@@ -8,7 +8,7 @@ import { scopesAllow } from '../lib/scopes.js';
 import type { Store } from '../store.js';
 import { READ_TOOLS, ToolInputError, type ReadContext } from './reads.js';
 import { checkCustomWrite } from './custom.js';
-import { PROFILE_ID, rateFreeTime } from './freeTime.js';
+import { PROFILE_ID, logFreeTime, rateFreeTime } from './freeTime.js';
 import { draftEmail } from './mail.js';
 import { DELETION_KINDS, WRITE_TARGETS, checkSemantics, optimisticPayload } from './writes.js';
 
@@ -110,6 +110,11 @@ export async function executeExternalTool(ctx: ExternalCallContext, toolName: st
       ? rateFreeTime(args, await ctx.mirror.get(ctx.userId, 'free_time_profile', PROFILE_ID),
         await ctx.mirror.list(ctx.userId, ['free_time_entry']), now, timeZone)
       : null;
+    // log_free_time: checked against the day's shared entries; the time joins the activity's
+    // entry of that day when it has one, as on the device.
+    const freeTimeLog = toolName === 'log_free_time'
+      ? logFreeTime(args, await ctx.mirror.list(ctx.userId, ['free_time_entry']), now, timeZone)
+      : null;
     // draft_email: checked against the shared mailboxes and waiting mail.
     const mailDraft = toolName === 'draft_email'
       ? draftEmail(args, await ctx.mirror.list(ctx.userId, ['mail_mailbox', 'mail_waiting']), now)
@@ -118,6 +123,8 @@ export async function executeExternalTool(ctx: ExternalCallContext, toolName: st
     // Upper case, as the app writes UUIDs: its upload then replaces the optimistic record
     // instead of adding a second one.
     const assignedEntityID = writeTarget?.mode === 'create' ? randomUUID().toUpperCase() : null;
+    // The entry Claude's time ends up in: the new one, or the day's entry of the activity.
+    const entityID = freeTimeLog?.id ?? assignedEntityID;
     const awaitingUser = decision.kind !== 'execute';
     const command = await ctx.mirror.enqueue(ctx.userId, {
       toolName,
@@ -138,13 +145,15 @@ export async function executeExternalTool(ctx: ExternalCallContext, toolName: st
       }, command.id);
     }
     if (!awaitingUser && writeTarget) {
-      const payload = customPayload !== undefined ? customPayload : mailDraft ?? optimisticPayload(toolName, args, target, now, timeZone);
+      const payload = customPayload !== undefined
+        ? customPayload
+        : mailDraft ?? freeTimeLog?.payload ?? optimisticPayload(toolName, args, target, now, timeZone);
       if (payload) {
         mirrored = true;
         await ctx.mirror.put(ctx.userId, {
           module: decision.module,
           kind: target?.kind ?? writeTarget.kind,
-          id: assignedEntityID ?? target!.id,
+          id: entityID ?? target!.id,
           updatedAt: now.toISOString(),
           payload,
         }, command.id);
@@ -175,7 +184,7 @@ export async function executeExternalTool(ctx: ExternalCallContext, toolName: st
     return {
       isError: false,
       result: {
-        status: 'queued', requestId: command.id, ...(assignedEntityID ? { id: assignedEntityID } : {}),
+        status: 'queued', requestId: command.id, ...(entityID ? { id: entityID } : {}),
         message: mirrored
           ? 'Accepted. Life OS applies the change on the user’s device the next time it syncs; reads already reflect it.'
           // Without a mirror record (e.g. planner rules), reads change only once the device has applied it.

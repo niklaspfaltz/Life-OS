@@ -28,6 +28,7 @@ public enum ToolWrite: Equatable, Sendable {
     case setAvailabilityRule(AvailabilityRuleDraft)
     case addActivityIdea(ActivityIdeaDraft)
     case rateFreeTime([FreeTimeRatingDraft])
+    case logFreeTime(FreeTimeLogDraft)
     case draftEmail(EmailDraftRequest)
     case requestDeletion(DeletionRequest)
 
@@ -76,6 +77,32 @@ public struct FreeTimeRatingDraft: Equatable, Sendable {
         self.activity = activity
         self.rating = rating
         self.reason = reason
+    }
+}
+
+/// `log_free_time`: what the user did in their free time on one day, as they told Claude.
+public struct FreeTimeLogDraft: Equatable, Sendable {
+    public var day: Date
+    public var activity: String
+    public var minutes: Int
+
+    /// Days before today Claude may log: the last week, as `get_free_time` shows its split.
+    public static let daysBack = 6
+
+    public init(day: Date, activity: String, minutes: Int) {
+        self.day = day
+        self.activity = activity
+        self.minutes = minutes
+    }
+
+    /// Today or one of the `daysBack` days before it, in the user's calendar.
+    public static func checkDay(_ day: Date, now: Date, calendar: Calendar) throws {
+        let today = calendar.startOfDay(for: now)
+        let first = DayMath.addDays(-daysBack, to: today, calendar: calendar)
+        let start = calendar.startOfDay(for: day)
+        guard start >= first, start <= today else {
+            throw ToolWriteError("date must be today or one of the \(daysBack) days before (\(DayMath.dayKey(first, calendar: calendar)) to \(DayMath.dayKey(today, calendar: calendar))).")
+        }
     }
 }
 
@@ -587,6 +614,17 @@ public enum ToolWriteParser {
                 drafts.append(FreeTimeRatingDraft(activity: activity, rating: rating, reason: reason))
             }
             return .rateFreeTime(drafts)
+        case "log_free_time":
+            // Same rules as checkLogFreeTime in backend/src/mcp/freeTime.ts; the day is checked
+            // against today where the write is applied.
+            guard let day = try a.day("date") else { throw ToolWriteError("date is required.") }
+            guard let raw = a.value("activity")?.stringValue, let activity = try? FreeTimeLog.validatedActivity(raw) else {
+                throw ToolWriteError("activity must have 1 to \(FreeTimeLog.activityLimit) characters.")
+            }
+            guard let minutes = a.int("minutes"), FreeTimeLog.minutesRange.contains(minutes) else {
+                throw ToolWriteError("minutes must be a whole number from \(FreeTimeLog.minutesRange.lowerBound) to \(FreeTimeLog.minutesRange.upperBound).")
+            }
+            return .logFreeTime(FreeTimeLogDraft(day: day, activity: activity, minutes: minutes))
         case "draft_email":
             // Same rules as checkDraftEmail in backend/src/mcp/mail.ts.
             let replyTo = a.string("replyTo")
@@ -843,6 +881,8 @@ public extension ToolWrite {
         case .rateFreeTime(let ratings):
             let listed = ratings.prefix(3).map { "\($0.activity) \($0.rating.title.lowercased())" }.joined(separator: ", ")
             return "Rate free time: " + listed + (ratings.count > 3 ? " and \(ratings.count - 3) more" : "")
+        case .logFreeTime(let l):
+            return "Log free time: \(l.activity), \(FreeTimeLog.duration(l.minutes)) on \(l.day.formatted(day))"
         case .draftEmail(let d):
             let first = d.to.first.map { $0.name.isEmpty ? $0.email : $0.name }
             if d.replyTo != nil { return "Draft a reply" + (first.map { " to \($0)" } ?? "") }

@@ -41,10 +41,14 @@ public final class FreeTimeRepository {
         return Set(entries(in: DateInterval(start: start, end: .distantFuture)).map { FreeTimeLog.key($0.activity) })
     }
 
-    /// Adds time to a day: to the activity's entry if the day has one.
-    public func add(_ activity: String, minutes: Int, on day: Date, now: Date = Date()) throws {
+    /// Adds time to a day: to the activity's entry if the day has one, else to a new entry
+    /// (with `id` when given: the id Claude's command was promised). Returns the entry's id.
+    @discardableResult
+    public func add(_ activity: String, minutes: Int, on day: Date, id: UUID? = nil, now: Date = Date()) throws -> UUID {
         let edits = try FreeTimeLog.add(activity, minutes: minutes, to: entries(on: day).map(\.snapshot))
-        try apply(edits, on: day, now: now)
+        let newID = id ?? UUID()
+        try apply(edits, on: day, now: now, insertIDs: [newID])
+        return edits.updates.first?.id ?? newID
     }
 
     /// Changes an entry; renamed to another activity of its day, the two become one.
@@ -60,8 +64,8 @@ public final class FreeTimeRepository {
     }
 
     /// Applies changes worked out for one day. Checks everything first, so either all of
-    /// them are saved or none.
-    public func apply(_ edits: FreeTimeChanges, on day: Date, now: Date = Date()) throws {
+    /// them are saved or none. New entries take `insertIDs` in order, then fresh ids.
+    public func apply(_ edits: FreeTimeChanges, on day: Date, now: Date = Date(), insertIDs: [UUID] = []) throws {
         guard !edits.isEmpty else { return }
         let start = calendar.startOfDay(for: day)
         let existing = entries(on: start)
@@ -87,8 +91,9 @@ public final class FreeTimeRepository {
         for id in edits.deletions {
             if let entry = byID[id] { context.delete(entry) }
         }
-        for insert in edits.inserts {
-            context.insert(FreeTimeEntry(day: start, activity: insert.activity, minutes: insert.minutes, now: now))
+        for (index, insert) in edits.inserts.enumerated() {
+            let id = index < insertIDs.count ? insertIDs[index] : UUID()
+            context.insert(FreeTimeEntry(id: id, day: start, activity: insert.activity, minutes: insert.minutes, now: now))
         }
         try changes.commit(.freeTime)
     }

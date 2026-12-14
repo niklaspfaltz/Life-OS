@@ -178,7 +178,8 @@ public struct ClaudeRoutine: Codable, Hashable, Sendable {
                 + "in one run. You cannot send mail: I check the drafts and send them myself."
         case .rateFreeTime:
             "Rate my free time. Call get_free_time for this week and rate the activities nobody has rated yet with "
-                + "rate_free_time, each with one short reason. Never change a rating I made myself."
+                + "rate_free_time, each with one short reason. Never change a rating I made myself. If daySplits shows free "
+                + "time I have not logged yet, remind me in the summary; never log free time I did not tell you about."
         }
     }
 

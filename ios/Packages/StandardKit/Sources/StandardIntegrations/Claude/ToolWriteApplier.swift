@@ -218,6 +218,20 @@ public final class ToolWriteApplier {
                            result: ["status": "applied", "kind": "free_time_profile", "id": .string(BridgePayloadBuilder.freeTimeProfileID),
                                     "message": .string("Rated \(count). The user sees the ratings in the weekly review under Free time and can change them.")])
 
+        case .logFreeTime(let draft):
+            // Only free time: calendar entries and focus sessions count by themselves. The time
+            // joins the activity's entry of that day when it has one, as the server expects.
+            try FreeTimeLogDraft.checkDay(draft.day, now: Date(), calendar: calendar)
+            let id: UUID
+            do {
+                id = try store.freeTime.add(draft.activity, minutes: draft.minutes, on: draft.day, id: newID)
+            } catch let error as FreeTimeError {
+                throw ToolWriteError(error.message)
+            }
+            return Outcome(entityRef: "free_time_entry:\(id.uuidString)", summary: write.summary(calendar: calendar),
+                           result: ["status": "applied", "kind": "free_time_entry", "id": .string(id.uuidString),
+                                    "message": .string("Logged \(FreeTimeLog.duration(draft.minutes)) of “\(draft.activity)”. The user sees it under Free time and can change it.")])
+
         case .requestDeletion(let request):
             let pending = try store.claude.requestDeletion(request, source: source, clientName: clientName, remoteCommandID: remoteCommandID)
             return Outcome(entityRef: pending.entityRef, summary: "Asked to delete “\(pending.entityTitle)”",
