@@ -34,18 +34,18 @@ widgets or Live Activity at runtime.
 ## Phase 2 — Core productivity
 | Item | Status |
 |---|---|
-| Home dashboard you arrange like the iOS Home Screen (touch and hold: remove with −, small or wide, drag to move, widget gallery; screen time and flip clock cards) | ✅ layout rules (tested) · 🟡 UI (next CI run) |
+| Home dashboard you arrange like the iOS Home Screen (touch and hold: remove with −, small or wide, drag to move, widget gallery; screen time and flip clock cards) | ✅ layout rules (tested) · ✅ UI compiles, UI tests pass (d81026a) |
 | Planner: day timeline, week strip, event + time-block editors, Plan my day | 🟡 |
 | Time blocking, conflict detection, free time, plan suggestion, reschedule | ✅ logic · 🟡 UI |
 | Tasks: lists, views, subtasks, recurrence, search/filter/sort | ✅ logic · 🟡 UI |
 | Habits: schedules, streaks, history, routines | ✅ logic · 🟡 UI |
-| Day planner: what calendar entries mean (work, school, time off, holiday; tap to correct), free time, suggestions (ideas, tasks, habits, goals) with Plan · Not today · Not interested, opens in the morning, Home card "Ideas for today" | ✅ logic (tested) · 🟡 device flow test and UI (next CI run) |
+| Day planner: what calendar entries mean (work, school, time off, holiday; tap to correct), free time, suggestions (ideas, tasks, habits, goals) with Plan · Not today · Not interested, opens in the morning, Home card "Ideas for today" | ✅ logic (tested) · ✅ device flow test and UI (d81026a) |
 
 ## Phase 3 — Personal modules
 | Item | Status |
 |---|---|
 | Journal (mood, gratitude, photos, tags, search) | 🟡 |
-| Journal schedule (whenever / mornings / evenings / both, times, reminders), seven designs, evening reflection (plan done / not done, habits, free time, highlight; ticks off tasks and habits) | ✅ logic (tested) · 🟡 store tests and UI (next CI run) |
+| Journal schedule (whenever / mornings / evenings / both, times, reminders), seven designs, evening reflection (plan done / not done, habits, free time, highlight; ticks off tasks and habits) | ✅ logic (tested) · ✅ store tests and UI (d81026a) |
 | Journal app lock (Face ID / passcode, locks in background, guards export) | 🟡 |
 | Collector (categories, items, photos, grid/list, wishlist, stats) | ✅ stats · 🟡 UI |
 | Knowledge (notes, kinds, tags, favorites) | 🟡 |
@@ -54,7 +54,7 @@ widgets or Live Activity at runtime.
 | Insights (week / month) | ✅ logic · 🟡 UI |
 | My modules: user-defined trackers (typed fields, day summary, chart, goal, Home card, history with undo) | ✅ logic, SwiftData tests and UI smoke test (CI) · 🟡 on a device |
 | Look: accent presets, density, appearance (Settings → Look; widgets and Live Activity follow the accent) | ✅ presets and contrast (tested) · 🟡 UI |
-| App guide (every feature, choices for look, journal, day planner, connections; reopen in Settings → Help; "New in Life OS" on Home) and Settings grouped by topic | ✅ guide content (tested) · 🟡 UI (next CI run) |
+| App guide (every feature, choices for look, journal, day planner, connections; reopen in Settings → Help; "New in Life OS" on Home) and Settings grouped by topic | ✅ guide content (tested) · ✅ UI (d81026a) |
 
 ## Phase 3b — Session 3 additions
 | Item | Status |
@@ -65,16 +65,16 @@ widgets or Live Activity at runtime.
 | Standby screens (flip clock, weather, today, next up, day progress, world clock, prayer) | ✅ weather/standby logic (tested) · 🟡 UI on device |
 | Travel: Swiss public transport, live delays, tied to calendar entries | ✅ parsing and planning (tested) · 🟡 live API on device |
 | Map: 19 designs, routes, saved places, offline area images | ✅ themes (tested) · 🟡 rendering on device |
-| Map directions: which bus or train (nearest stops, trips worth taking, platform, stops, live delays), walk and drive from Apple Maps, drawn by line | ✅ planning and steps (tested) · 🟡 compile (next CI run) · 🟡 live API on device |
+| Map directions: which bus or train (nearest stops, trips worth taking, platform, stops, live delays), walk and drive from Apple Maps, drawn by line | ✅ planning and steps (tested) · ✅ compiles (d81026a) · 🟡 live API on device |
 | Step-by-step navigation on foot, by car and by public transport (screen on, optional voice, VoiceOver, new route when you leave it, get-off warning) | ✅ progress, rerouting and stop counting (tested) · ✅ compiles (1e67865) · 🟡 on device |
-| Life OS name, eight app icons with dark and tinted images | ✅ choices and assets in step (tested) · 🟡 compile (next CI run) |
+| Life OS name, eight app icons with dark and tinted images | ✅ choices and assets in step (tested) · ✅ compiles (d81026a) |
 | Faith: optional, device only; prayer times (sun-based), reminders, morning card, Home line | ✅ solar times and schedule (tested) · 🟡 UI on device |
 | Journal photo of the day, album, year in review | ✅ album logic (tested) · 🟡 camera and UI on device |
 | Screen time: log + goal + trend, mindful pause (Shortcuts), phone-free times, bedtime, weekly check-in | ✅ logic (tested) · 🟡 Shortcuts flow on device · ❌ app blocking (needs Family Controls entitlement) |
 | Standby from the charger: Open Standby shortcut action (per screen), ShortcutsLink + automation steps, links per screen, open/close with the charger in the app, standby above open sheets | ✅ links and power logic (tested) · 🟡 automation and presentation on device |
 | Free time: what you did and how long (evening reflection or Free time), week in review with the unproductive share and the week before, Home card | ✅ logic and migration rules (tested) · ✅ compiles (21fab36) · 🟡 on device |
-| Free time worked out by the app: calendar entries that concern the user and focus sessions count by themselves, the rest is free time to log; the split (Calendar · Focus · Free time, logged of free, screen time if logged) in the evening reflection and on Free time (Today) | ✅ logic (tested) · 🟡 compile (next CI run) · 🟡 on device · ❌ time per app (needs Family Controls) |
-| Claude and free time: `get_free_time` shows each day's split of the last week (calendar, focus, free, logged, unlogged); `log_free_time` logs what the user told Claude (today or six days back, joins the activity's entry, 24-hour limit) | ✅ logic + server (tested) · 🟡 compile (next CI run) · 🟡 on device |
+| Free time worked out by the app: calendar entries that concern the user and focus sessions count by themselves, the rest is free time to log; the split (Calendar · Focus · Free time, logged of free, screen time if logged) in the evening reflection and on Free time (Today) | ✅ logic (tested) · ✅ compiles, UI tests pass (d81026a) · 🟡 on device · ❌ time per app (needs Family Controls) |
+| Claude and free time: `get_free_time` shows each day's split of the last week (calendar, focus, free, logged, unlogged); `log_free_time` logs what the user told Claude (today or six days back, joins the activity's entry, 24-hour limit) | ✅ logic + server (tested) · ✅ compiles (d81026a), server deployed · 🟡 on device |
 | Hide what this install cannot use (iCloud sync, Sign in with Apple, instant delivery when the app is signed without those entitlements, e.g. a free Apple ID) | ✅ profile reading (tested) · ✅ compiles (21fab36) · 🟡 on device |
 | Handwriting in Knowledge (Apple Pencil or finger, PencilKit tools, blank/lined/grid/dotted paper, page that grows, zoom, undo/redo, text recognised on the device for search and the title, share as a picture) | ✅ page, paper and title rules (tested) · ✅ compiles (17feb73) · 🟡 on device |
 | Settings → Connections: every connection this install can use (Apple Calendar, calendar subscriptions, Apple Reminders, mail, Apple Health, Screen Time, location, notifications, iCloud, Claude) with its state; a tap connects, opens its page, or opens the Settings app after a refusal; Screen Time explained honestly (logged by hand: iOS shares it only with Family Controls) | ✅ states, actions and counts (tested) · ✅ compiles (17feb73) · 🟡 on device |
@@ -87,16 +87,16 @@ widgets or Live Activity at runtime.
 | Into the calendar from the day planner: Calendar button on every suggestion, + for a new entry, move a time block into the calendar; warns about an entry with the same title at about that time ("Add anyway"); remembers the last calendar | ✅ duplicate rule (tested) · ✅ compiles (1e67865) · 🟡 on device |
 | Journal: 40 evening and 24 morning questions, "Another question", 12 templates | ✅ rotation and templates (tested) · ✅ compiles (1e67865) · 🟡 on device |
 | Mail in the day planner: "Answer your mail" when someone waits for a reply (today, in free time, longer for more messages), Mail button, switch in Settings → Day planner; the suggestion is made on the device. Mail easier to find: Connect mail on the Home card and in the first-run guide | ✅ suggestion, switch, kept from Claude (tested) · ✅ compiles (1e67865) · 🟡 on device |
-| Hands-on tour after the first-run guide (Start), from "What's new" and from Settings → Help: a card on the real screen says what to try (touch and hold a card, then Edit Home; arrange; pull down; the day's ideas; then each tab and More), a ring shows where; the step moves on when the user does it, Next or Skip this step always work, End tour stops it | ✅ steps, events, following the tabs (tested) · 🟡 compile (next CI run) · 🟡 UI test (next CI run) · 🟡 on device |
-| Segmented choices (look, focus mode, insights period, goals, habits, collector, Claude log, Home widget size) with labels that grow with the text size and stack at the largest sizes | 🟡 compile (next CI run) · 🟡 largest-text audit (next CI run) · 🟡 on device |
+| Hands-on tour after the first-run guide (Start), from "What's new" and from Settings → Help: a card on the real screen says what to try (touch and hold a card, then Edit Home; arrange; pull down; the day's ideas; then each tab and More), a ring shows where; the step moves on when the user does it, Next or Skip this step always work, End tour stops it | ✅ steps, events, following the tabs (tested) · ✅ compiles, UI test passes (d81026a) · 🟡 on device |
+| Segmented choices (look, focus mode, insights period, goals, habits, collector, Claude log, Home widget size) with labels that grow with the text size and stack at the largest sizes | ✅ compiles, largest-text audit passes (d81026a) · 🟡 on device |
 
 ## Phase 4 — Apple integrations
 | Item | Status |
 |---|---|
 | EventKit calendars (read, create, edit one occurrence with confirmation, hide calendars, default calendar) | 🟡 |
-| Mail: 19 providers (iCloud, Gmail, Outlook/Microsoft 365, Yahoo, AOL, GMX, WEB.DE, T-Online, freenet, mail.de, mailbox.org, IONOS, Posteo, Bluewin, Sunrise, Infomaniak, Hostpoint, Fastmail, Zoho) and any IMAP server; password/app password or OAuth with PKCE (when client IDs are configured); "Waiting for your reply" on Home (unanswered mail from people, last 14 days; set aside; opens Apple Mail) | ✅ IMAP parsing, headers, filter, OAuth (tested) · 🟡 store tests, network client and UI (next CI run / device) |
-| Mail: important mail only (spam-filter verdicts, bulk mail and newsletter software left out; Gmail without Promotions and Social); answer or write in Life OS and send over SMTP (TLS/STARTTLS, password or XOAUTH2; Answered flag, copy in Sent), save to the mailbox's Drafts and open the mail app, or continue in Mail, Gmail or Outlook; several mailboxes with a default to send from; kept drafts on Home | ✅ filter, message builder, SMTP, folders (tested) · 🟡 store tests and compile (next CI run) · 🟡 sending from a real mailbox on a device |
-| Calendar accounts overview (Google, Outlook, Exchange, Yahoo, iCloud, CalDAV through Apple Calendar), setup help for 13 providers, subscriptions by link (iCalendar parser with recurrence, exceptions, time zones; hourly refresh, offline copy, read only) | ✅ parser and models (tested) · 🟡 store tests and UI (next CI run) |
+| Mail: 19 providers (iCloud, Gmail, Outlook/Microsoft 365, Yahoo, AOL, GMX, WEB.DE, T-Online, freenet, mail.de, mailbox.org, IONOS, Posteo, Bluewin, Sunrise, Infomaniak, Hostpoint, Fastmail, Zoho) and any IMAP server; password/app password or OAuth with PKCE (when client IDs are configured); "Waiting for your reply" on Home (unanswered mail from people, last 14 days; set aside; opens Apple Mail) | ✅ IMAP parsing, headers, filter, OAuth (tested) · ✅ store tests and compile (d81026a) · 🟡 network client and UI on a device |
+| Mail: important mail only (spam-filter verdicts, bulk mail and newsletter software left out; Gmail without Promotions and Social); answer or write in Life OS and send over SMTP (TLS/STARTTLS, password or XOAUTH2; Answered flag, copy in Sent), save to the mailbox's Drafts and open the mail app, or continue in Mail, Gmail or Outlook; several mailboxes with a default to send from; kept drafts on Home | ✅ filter, message builder, SMTP, folders (tested) · ✅ store tests and compile (d81026a) · 🟡 sending from a real mailbox on a device |
+| Calendar accounts overview (Google, Outlook, Exchange, Yahoo, iCloud, CalDAV through Apple Calendar), setup help for 13 providers, subscriptions by link (iCalendar parser with recurrence, exceptions, time zones; hourly refresh, offline copy, read only) | ✅ parser and models (tested) · ✅ store tests and UI (d81026a) |
 | Apple Reminders in the planner (optional, read only) | 🟡 |
 | HealthKit (sleep, steps, distance, energy, heart rate, workouts; read only) | ✅ sleep maths · 🟡 integration |
 | CloudKit via SwiftData (local fallback, account status in Settings) | 🟡 (needs team + container) |
@@ -123,14 +123,14 @@ Anthropic API proxy were removed.
 | Permissions UI (per module, separate health consent, journal confirmation) | 🟡 |
 | Activity log (device + server) | 🟡 |
 | Claude proposes modules and module changes (approval with a list of changes, undo); entries via tools | ✅ policy and tools (tested on both sides) · 🟡 app |
-| Claude proposes look and layout changes (accent, appearance, density, Home cards, tab bar; approval, history, undo part by part) | ✅ policy, tools and history (tested on both sides) · 🟡 device flow test and UI (next CI run) |
-| Claude reads 14 days of free and busy time, day kinds and suggestions (`get_day_context`); sets rules for what entries mean and adds ideas (never over the user's rules) | ✅ policy, tools and read parity (tested on both sides) · 🟡 device flow test (next CI run) |
-| Claude reads the free-time week (`get_free_time`) and rates activities as productive, neutral or unproductive (`rate_free_time`, never over the user's own ratings) | ✅ policy, tools and read parity (tested on both sides) · 🟡 app (next CI run) |
-| Mail (off by default, confirmation when turned on): Claude reads mailboxes and waiting mail without its text (`get_waiting_mail`) and writes drafts (`draft_email`) that wait in Life OS; only the user sends | ✅ policy, tools and read parity (tested on both sides) · 🟡 app (next CI run) |
-| Automatic routine: the user's Claude checks in twice a day as scheduled tasks in their Claude account (times and steps in Settings → Claude → Claude apps; Life OS writes the message for Claude): plan the day, draft replies, rate free time, plan tomorrow; only proposals, drafts and ratings | ✅ message and rules (tested) · 🟡 compile (next CI run) · 🟡 with a real Claude account |
+| Claude proposes look and layout changes (accent, appearance, density, Home cards, tab bar; approval, history, undo part by part) | ✅ policy, tools and history (tested on both sides) · ✅ device flow test and UI (d81026a) |
+| Claude reads 14 days of free and busy time, day kinds and suggestions (`get_day_context`); sets rules for what entries mean and adds ideas (never over the user's rules) | ✅ policy, tools and read parity (tested on both sides) · ✅ device flow test (d81026a) |
+| Claude reads the free-time week (`get_free_time`) and rates activities as productive, neutral or unproductive (`rate_free_time`, never over the user's own ratings) | ✅ policy, tools and read parity (tested on both sides) · ✅ app compiles (d81026a) |
+| Mail (off by default, confirmation when turned on): Claude reads mailboxes and waiting mail without its text (`get_waiting_mail`) and writes drafts (`draft_email`) that wait in Life OS; only the user sends | ✅ policy, tools and read parity (tested on both sides) · ✅ app compiles (d81026a), server deployed |
+| Automatic routine: the user's Claude checks in twice a day as scheduled tasks in their Claude account (times and steps in Settings → Claude → Claude apps; Life OS writes the message for Claude): plan the day, draft replies, rate free time, plan tomorrow; only proposals, drafts and ratings | ✅ message and rules (tested) · ✅ compiles (d81026a) · 🟡 with a real Claude account |
 | Sign in with Apple; debug-only developer sign-in | 🟡 |
-| Personal server: set up on the first device, sign in with an account key (no Apple account needed) | ✅ backend (tested, deployed) · 🟡 app (next CI run, then on the device) |
-| Server address in Settings (replaces the built-in one; switching signs out and pauses sharing with Claude apps) | ✅ rules (tested) · 🟡 app (next CI run, then on the device) |
+| Personal server: set up on the first device, sign in with an account key (no Apple account needed) | ✅ backend (tested, deployed) · ✅ app compiles (d81026a) · 🟡 on the device |
+| Server address in Settings (replaces the built-in one; switching signs out and pauses sharing with Claude apps) | ✅ rules (tested) · ✅ app compiles (d81026a) · 🟡 on the device |
 
 ## Phase 7 — External MCP
 | Item | Status |
@@ -149,7 +149,8 @@ Anthropic API proxy were removed.
 ## Phase 8 — Quality
 CI runs on GitHub-hosted runners, which are free while the repository is public. While
 it is private, the macOS minutes count 10x against the account's plan. Rows marked
-"next CI run" wait for it (the last run, 7047d0c, passed every job).
+"next CI run" wait for it (the last run, d81026a, passed every test; its iOS job only ran
+past the old 55-minute limit).
 
 | Item | Status |
 |---|---|

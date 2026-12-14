@@ -65,7 +65,8 @@ jobs:
     # macOS runner minutes count 10x against the quota of a private repository.
     name: iOS app build (Simulator, unsigned)
     runs-on: macos-latest
-    timeout-minutes: 55
+    # A full run takes about an hour; the UI tests alone about 40 minutes.
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v5
       - run: brew install xcodegen

@@ -1575,7 +1575,20 @@ or by their Claude.
   `rejected` on its own ("kind is not known to this server") and the rest is
   stored. Unknown modules in `replaceModules` are left alone; deletions of
   unknown kinds match nothing. Malformed records still fail the request.
-* This helps from this server version on; the server on Vercel still needs
-  the update for the new app.
+* This helps from this server version on. The server on Vercel runs this
+  version (d81026a) since 2026-12-14 06:50 UTC, deployed with the Vercel CLI
+  after the backend job passed; health: ok, database postgres.
 * Tests: backend 113 (new: a newer app's upload; the old "unknown kind in a
   deletion is a 400" check now expects that it matches nothing).
+
+### CI d81026a: everything passed, the iOS job ran past its time limit
+
+* StandardCore, backend and Dynamic Type passed. The iOS job built the app
+  with both free-time parts (their first Xcode compile) and the IPA, then
+  passed the UI smoke test, the hands-on tour fixed in 8dcc458 and the
+  largest-text audit included, and the screenshot tour.
+* The job took 56.7 minutes and reached its 55-minute limit as it finished,
+  so GitHub marked it cancelled. The UI tests alone now take about 38
+  minutes (largest text 10, every screen 8, accessibility audit 6, hands-on
+  tour 3). The limit is now 80 minutes; the repository is public, so macOS
+  minutes do not count against a quota.
