@@ -1,24 +1,41 @@
+import { createHash } from 'node:crypto';
+import qrcode from 'qrcode-generator';
+import { requestDetails } from './connect.js';
 import express, { type Request, type Response, type Router } from 'express';
 import { InvalidGrantError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
-import { MODULE_TITLES, isSensitive, type AIModule } from '../lib/permissions.js';
+import { isSensitive } from '../lib/permissions.js';
 import { describeScope, normalizeScopes, type Scope } from '../lib/scopes.js';
 import { RateLimiter } from '../lib/rateLimit.js';
 import type { DB } from '../db.js';
 import type { Store } from '../store.js';
 import { MAX_CONSENT_ATTEMPTS, type PendingAuthorization, type StandardOAuthProvider } from './provider.js';
 
-/**
- * Consent page for connecting an external Claude client. The user proves they own the
- * STANDARD account with a pairing code from Settings → Claude → Connect Claude, and chooses
- * which modules the client may read or change.
- */
+// The browser keeps its own request secret. Only an independent app ID goes in the QR code.
+const POLL = `
+const form = document.getElementById('finish');
+async function check() {
+  if (!document.hidden) {
+    try {
+      const result = await fetch('/oauth/consent/check', {
+        method: 'POST', body: new URLSearchParams(new FormData(form)), cache: 'no-store'
+      });
+      if (result.status === 410 || (result.ok && (await result.json()).ready)) {
+        form.submit();
+        return;
+      }
+    } catch { /* Offline: try again while the page is open. */ }
+  }
+  setTimeout(check, 3000);
+}
+check();`;
+const scriptHash = createHash('sha256').update(POLL).digest('base64');
 
 const escape = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const STYLE = `
-  :root { color-scheme: light dark; --bg:#FAF8F4; --card:#FFFFFF; --text:#1F1E1C; --muted:#8A8680; --line:#E3DDD2; --accent:#A88B57; --danger:#A24A3F; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#121211; --card:#242320; --text:#F2EFE9; --muted:#8F8A83; --line:#2E2C29; --accent:#C9AE7C; --danger:#CC7468; } }
+  :root { color-scheme: light dark; --bg:#FAF8F4; --card:#FFFFFF; --text:#1F1E1C; --muted:#645F58; --line:#E3DDD2; --accent:#785825; --danger:#A24A3F; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121211; --card:#242320; --text:#F2EFE9; --muted:#C3BBB1; --line:#49453F; --accent:#C9AE7C; --danger:#EC958E; } }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }
   main { max-width: 520px; margin: 0 auto; padding: 40px 20px 60px; }
@@ -36,9 +53,15 @@ const STYLE = `
   .sens { font-size:12px; color:var(--accent); margin-left:6px; }
   .error { color: var(--danger); font-weight:500; }
   .actions { display:flex; gap:12px; margin-top:22px; }
-  button { flex:1; font: 600 16px/1 inherit; padding:15px; border-radius:14px; border:1px solid var(--line); cursor:pointer; }
+  button { flex:1; font:inherit; font-weight:600; padding:15px; border-radius:14px; border:1px solid var(--line); cursor:pointer; }
   button.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
   button.secondary { background: transparent; color: var(--text); }
+  .connect { text-align:center; }
+  .connect svg { display:block; width:196px; max-width:100%; height:auto; margin:16px auto; }
+  .open { display:block; background:var(--text); color:var(--bg); border-radius:14px; text-decoration:none; font-weight:600; padding:14px; }
+  .connect button { width:100%; }
+  summary { font-weight:600; cursor:pointer; padding:12px 0; }
+  h1, strong { overflow-wrap:anywhere; }
   small { color: var(--muted); display:block; margin-top: 14px; }
 `;
 
@@ -53,7 +76,7 @@ function send(res: Response, status: number, html: string): void {
     .set({
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      'Content-Security-Policy': `default-src 'none'; connect-src 'self'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'`,
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'no-referrer',
     })
@@ -61,37 +84,55 @@ function send(res: Response, status: number, html: string): void {
 }
 
 function scopeTable(pending: PendingAuthorization, checked: Set<string>): string {
-  const modules = new Map<AIModule, { read: boolean; write: boolean }>();
-  for (const scope of pending.scopes as Scope[]) {
-    const { module, write } = describeScope(scope);
-    const entry = modules.get(module) ?? { read: false, write: false };
-    if (write) entry.write = true; else entry.read = true;
-    modules.set(module, entry);
-  }
-  const rows = [...modules.entries()].map(([module, offered]) => {
+  const rows = requestDetails(pending).modules.map(offered => {
+    const { module, title, sensitive } = offered;
     const box = (kind: 'read' | 'write', available: boolean) =>
       available
-        ? `<input type="checkbox" name="scope" value="${module}:${kind}" aria-label="${kind} ${MODULE_TITLES[module]}"${checked.has(`${module}:${kind}`) ? ' checked' : ''}>`
+        ? `<input type="checkbox" name="scope" value="${module}:${kind}" aria-label="${kind} ${title}"${checked.has(`${module}:${kind}`) ? ' checked' : ''}>`
         : '—';
-    return `<tr><td>${MODULE_TITLES[module]}${isSensitive(module) ? '<span class="sens">sensitive</span>' : ''}</td>
+    return `<tr><td>${title}${sensitive ? '<span class="sens">sensitive</span>' : ''}</td>
       <td class="c">${box('read', offered.read)}</td><td class="c">${box('write', offered.write)}</td></tr>`;
   });
   return `<table><thead><tr><th>Module</th><th class="c">Read</th><th class="c">Change</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
 
+function appCard(pending: PendingAuthorization): string {
+  if (!pending.appId) return '';
+  const link = `standard://claude/connect?request=${encodeURIComponent(pending.appId)}`;
+  const qr = qrcode(0, 'M');
+  qr.addData(link);
+  qr.make();
+  return `<div class="card connect">
+    ${pending.answer ? '<p>Life OS received your decision.</p>' : `
+      <a class="open" href="${escape(link)}">Allow in Life OS</a>
+      ${qr.createSvgTag({ scalable: true })}
+      <p>On another device? Scan with your iPhone camera. Review permissions in Life OS, then return here.</p>
+      <p>Only approve a connection you started. Never share this QR code.</p>`}
+    <form method="post" id="finish">
+      <input type="hidden" name="request" value="${escape(pending.id)}">
+      <input type="hidden" name="action" value="finish">
+      <button class="secondary" type="submit">Continue after answering</button>
+    </form>
+    <script>${POLL}</script>
+  </div>`;
+}
+
 function consentHTML(pending: PendingAuthorization, checked: Set<string>, error?: string): string {
-  let host = pending.redirectUri;
-  try { host = new URL(pending.redirectUri).host; } catch { /* keep raw */ }
-  return page('Connect Claude', `
-    <h1>Connect ${escape(pending.clientName)}</h1>
-    <p>${escape(pending.clientName)} (returns to <strong>${escape(host)}</strong>) wants to access your Life OS data.</p>
+  const { returnHost, isClaude } = requestDetails(pending);
+  const header = `<h1>Connect <bdi>${escape(pending.clientName)}</bdi></h1>
+    <p>Returns to <strong dir="ltr">${escape(returnHost)}</strong>. Check the address before you allow access.</p>
+    ${isClaude ? '' : '<p class="error">This address is outside claude.ai and claude.com.</p>'}
+    ${appCard(pending)}`;
+  if (pending.answer) return page('Connect Claude', header);
+  return page('Connect Claude', `${header}
+    <details${error || !pending.appId ? ' open' : ''}><summary>Use a pairing code instead</summary>
     <form method="post" action="">
       <input type="hidden" name="request" value="${escape(pending.id)}">
       <div class="card">
         <label class="code" for="code">Pairing code</label>
         <input id="code" type="text" name="pairing_code" inputmode="text" autocomplete="one-time-code" maxlength="12" required
-          placeholder="XXXX-XXXX" autofocus>
-        <small>Open Life OS → Settings → Claude → Connect Claude to get a code. It is valid for 10 minutes.</small>
+          placeholder="XXXX-XXXX">
+        <small>Open Life OS → Settings → Claude → Claude apps to get a code. It is valid for 10 minutes.</small>
         ${error ? `<p class="error" role="alert">${escape(error)}</p>` : ''}
       </div>
       <div class="card">${scopeTable(pending, checked)}
@@ -102,7 +143,7 @@ function consentHTML(pending: PendingAuthorization, checked: Set<string>, error?
         <button class="secondary" type="submit" name="action" value="deny" formnovalidate>Deny</button>
         <button class="primary" type="submit" name="action" value="approve">Allow</button>
       </div>
-    </form>`);
+    </form></details>`);
 }
 
 export function consentRouter(provider: StandardOAuthProvider, store: Store, db: DB): Router {
@@ -119,11 +160,33 @@ export function consentRouter(provider: StandardOAuthProvider, store: Store, db:
     send(res, 200, consentHTML(pending, defaults));
   });
 
-  router.post('/', express.urlencoded({ extended: false, limit: '16kb' }), async (req: Request, res: Response) => {
-    const body = req.body as Record<string, string | string[] | undefined>;
+  router.use(express.urlencoded({ extended: false, limit: '16kb' }));
+  router.post('/check', async (req, res) => {
+    const pending = await provider.getPending(String(req.body?.request ?? ''));
+    res.set('Cache-Control', 'no-store').status(pending ? 200 : 410).json({ ready: !!pending?.answer });
+  });
+
+  router.post('/', async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Record<string, string | string[] | undefined>;
     const pending = await provider.getPending(String(body.request ?? ''));
     if (!pending) return expired(res);
-    if (body.action === 'deny') return res.redirect(302, await provider.deny(pending));
+    const finish = async (userId: string | null, scopes: string[]) => {
+      try {
+        if (!userId || !scopes.length) return res.redirect(302, await provider.deny(pending));
+        const redirect = await provider.approve(pending, userId, scopes);
+        await store.audit({ userId, channel: 'system', clientName: pending.clientName, toolName: 'connect', outcome: 'approved', detail: scopes.join(' ') });
+        return res.redirect(302, redirect);
+      } catch (error) {
+        if (error instanceof InvalidGrantError) return expired(res);
+        throw error;
+      }
+    };
+    if (body.action === 'finish') {
+      if (!pending.answer) return send(res, 200, consentHTML(pending, new Set()));
+      return finish(pending.answer.userId, pending.answer.scopes);
+    }
+    if (pending.answer) return expired(res);
+    if (body.action === 'deny') return finish(null, []);
 
     const selected = normalizeScopes(([] as string[]).concat(body.scope ?? [])).filter((s) => pending.scopes.includes(s));
     if (selected.length === 0) {
@@ -138,15 +201,7 @@ export function consentRouter(provider: StandardOAuthProvider, store: Store, db:
       if (attempts >= MAX_CONSENT_ATTEMPTS) return expired(res);
       return send(res, 400, consentHTML(pending, new Set(selected), 'That code is not valid or has expired.'));
     }
-    let redirect: string;
-    try {
-      redirect = await provider.approve(pending, userId, selected);
-    } catch (error) {
-      if (error instanceof InvalidGrantError) return expired(res);
-      throw error;
-    }
-    await store.audit({ userId, channel: 'system', clientName: pending.clientName, toolName: 'connect', outcome: 'approved', detail: selected.join(' ') });
-    return res.redirect(302, redirect);
+    return finish(userId, selected);
   });
 
   return router;

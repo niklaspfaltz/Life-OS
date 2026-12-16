@@ -15,6 +15,16 @@ final class DeepLinkTests: XCTestCase {
         XCTAssertEqual(DeepLink.standby(page: nil).url.absoluteString, "standard://standby")
     }
 
+    func testConnectRequestUsesOnlyAnOpaqueID() throws {
+        let id = String(repeating: "aB_9-", count: 6) + "cd"
+        let link = DeepLink.claudeConnect(id)
+        XCTAssertEqual(DeepLink(url: link.url), link)
+        for query in ["", "request=short", "request=\(id)&request=\(id)", "request=\(id)&server=other",
+                      "request=" + String(repeating: "%2F", count: 32)] {
+            XCTAssertNil(DeepLink(url: try XCTUnwrap(URL(string: "standard://claude/connect?\(query)"))))
+        }
+    }
+
     func testEveryLinkRoundTrips() {
         let links: [DeepLink] = [
             .module(.tasks), .task(UUID()), .newTask, .newJournalEntry, .startFocus(minutes: 25), .startFocus(minutes: nil),

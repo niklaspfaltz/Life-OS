@@ -1592,3 +1592,21 @@ or by their Claude.
   minutes (largest text 10, every screen 8, accessibility audit 6, hands-on
   tour 3). The limit is now 80 minutes; the repository is public, so macOS
   minutes do not count against a quota.
+
+## 2026-12-16 — Review Claude connections in Life OS
+
+* Base: `5e7cee6`. [CI run 49238446110](https://github.com/niklaspfaltz/Life-OS/actions/runs/49238446110)
+  passed all four jobs including the Settings → Connections smoke test.
+* The OAuth page offers an app link and a local QR alongside the pairing-code
+  option. Only the original browser finishes the request. The signed-in device
+  reviews the return host and selects scopes within current permissions.
+* The second database migration extends pending requests. Older requests
+  can still finish using the pairing form. Deploy the backend before the app.
+* Backend coverage includes a shared server with two accounts, refusal, expiry,
+  concurrent answers, account disconnection and the token exchange. The push
+  test now controls the debounce clock and waits for the fake delivery.
+* iOS checks here cover source syntax and Dynamic Type. Still to run in Xcode:
+  StandardCore, DeepLinkTests, the iOS build and the simulator suite. On a phone
+  verify opening the link, scanning from another device, declining a request,
+  granting a single read-only module, returning to the browser and revoking it.
+  Verify the pairing-code fallback on an older app too.

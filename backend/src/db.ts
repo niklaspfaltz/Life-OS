@@ -161,6 +161,11 @@ const MIGRATIONS: string[] = [
     created_at BIGINT NOT NULL
   );
   `,
+  `
+  ALTER TABLE oauth_pending ADD COLUMN app_id TEXT UNIQUE,
+    ADD COLUMN answered_by TEXT REFERENCES users(id) ON DELETE CASCADE,
+    ADD COLUMN answer_scopes TEXT;
+  `,
 ];
 
 export type Params = readonly unknown[];

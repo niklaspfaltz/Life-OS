@@ -183,6 +183,7 @@ struct ClaudeSettingsView: View {
 
 struct ClaudeConnectionsView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
     @State private var pairing: PairingCode?
     @State private var clients: [ConnectedClient] = []
     @State private var loaded = false
@@ -243,6 +244,9 @@ struct ClaudeConnectionsView: View {
         .navigationTitle("Claude apps")
         .accountKeyReveal(app)
         .task(id: app.account.status) { await load() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await load() } }
+        }
         .refreshable { await load() }
         .confirmationDialog("Disconnect all Claude apps?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
             Button("Disconnect", role: .destructive) {
@@ -270,7 +274,7 @@ struct ClaudeConnectionsView: View {
                 }
             }
         } message: { _ in
-            Text("The app loses access immediately. You can connect it again with a new code.")
+            Text("The app loses access immediately. You can connect it again from Claude.")
         }
         .errorAlert($error)
     }
@@ -295,6 +299,10 @@ struct ClaudeConnectionsView: View {
         }
 
         Section {
+            Label("On the approval page, tap Allow in Life OS or scan the QR code with your iPhone camera.", systemImage: "qrcode.viewfinder")
+            Text("Review the return address and permissions, then return to Claude. Only approve a connection you started.")
+                .font(StandardFont.footnote)
+                .foregroundStyle(StandardColor.textSecondary)
             if let pairing, pairing.expiresAt > Date() {
                 Text(pairing.code)
                     .font(StandardFont.metric)
@@ -314,10 +322,10 @@ struct ClaudeConnectionsView: View {
                 }
             }
         } header: {
-            Text("2 · Approve with a code")
+            Text("2 · Approve in Life OS")
                 .sectionText()
         } footer: {
-            Text("When Claude opens the Life OS approval page, enter this code and choose what the app may do.")
+            Text("If the link does not open, create a code here and choose “Use a pairing code instead” on the approval page.")
                 .sectionText()
         }
 

@@ -17,7 +17,7 @@ import { normalizeScopes, SUPPORTED_SCOPES } from '../lib/scopes.js';
  * OAuth 2.1 authorization server for external Claude clients (claude.ai, Claude Desktop).
  * Dynamic client registration, PKCE S256 (verified by the SDK's token handler), RFC 8707
  * resource binding, short-lived access tokens, rotating refresh tokens with reuse detection.
- * The user approves a client on the consent page with a pairing code from the STANDARD app.
+ * The user approves a client on the consent page in Life OS or with a single-use pairing code.
  */
 
 export const ACCESS_TOKEN_TTL_S = 3600;
@@ -35,6 +35,10 @@ export interface PendingAuthorization {
   scopes: string[];
   codeChallenge: string;
   failedAttempts: number;
+  expiresAt: number;
+  /** Independent of the browser secret. Older pending requests only support pairing. */
+  appId: string | null;
+  answer: { userId: string; scopes: string[] } | null;
 }
 
 /** Outcome of redeeming a code or refresh token: new tokens, or a replay of a spent one. */
@@ -130,25 +134,53 @@ export class StandardOAuthProvider implements OAuthServerProvider {
       scopes: requested,
       codeChallenge: params.codeChallenge,
     };
-    await this.db.run('INSERT INTO oauth_pending (id, client_id, params_json, created_at, expires_at) VALUES (?, ?, ?, ?, ?)', [
-      id, client.client_id, JSON.stringify(pending), this.now(), this.now() + PENDING_TTL_MS,
+    await this.db.run('INSERT INTO oauth_pending (id, client_id, params_json, created_at, expires_at, app_id) VALUES (?, ?, ?, ?, ?, ?)', [
+      id, client.client_id, JSON.stringify(pending), this.now(), this.now() + PENDING_TTL_MS, randomToken(24),
     ]);
     res.redirect(302, `${this.consentPath}?request=${encodeURIComponent(id)}`);
   }
 
-  async getPending(id: string): Promise<PendingAuthorization | null> {
-    const row = await this.db.one<{ client_id: string; params_json: string; expires_at: number; failed_attempts: number }>(
-      'SELECT client_id, params_json, expires_at, failed_attempts FROM oauth_pending WHERE id = ?',
+  async getPending(id: string, by: 'id' | 'app_id' = 'id'): Promise<PendingAuthorization | null> {
+    const row = await this.db.one<{
+      id: string; client_id: string; params_json: string; expires_at: number; failed_attempts: number;
+      app_id: string | null; answered_by: string | null; answer_scopes: string | null;
+    }>(
+      `SELECT id, client_id, params_json, expires_at, failed_attempts, app_id, answered_by, answer_scopes
+       FROM oauth_pending WHERE ${by} = ?`,
       [id],
     );
     if (!row || row.expires_at <= this.now() || row.failed_attempts >= MAX_CONSENT_ATTEMPTS) return null;
-    const params = JSON.parse(row.params_json) as Omit<PendingAuthorization, 'id' | 'clientId' | 'failedAttempts'>;
-    return { id, clientId: row.client_id, failedAttempts: row.failed_attempts, ...params };
+    if (by === 'app_id' && row.answered_by) return null;
+    return {
+      ...JSON.parse(row.params_json), id: row.id, clientId: row.client_id, failedAttempts: row.failed_attempts,
+      appId: row.app_id, expiresAt: row.expires_at,
+      answer: row.answered_by ? { userId: row.answered_by, scopes: row.answer_scopes?.split(' ').filter(Boolean) ?? [] } : null,
+    };
+  }
+
+  /** Only the waiting browser can convert a device decision into a redirect. No code is stored here. */
+  async answerInApp(appId: string, userId: string, scopes: string[]): Promise<boolean> {
+    const count = await this.db.run(
+      `UPDATE oauth_pending SET answered_by = ?, answer_scopes = ?
+       WHERE app_id = ? AND answered_by IS NULL AND expires_at > ? AND failed_attempts < ?`,
+      [userId, scopes.join(' '), appId, this.now(), MAX_CONSENT_ATTEMPTS],
+    );
+    return count === 1;
+  }
+
+  /** Stop a stale pairing form from racing a device answer. Either path consumes the request once. */
+  private async consume(db: Queryable, pending: PendingAuthorization): Promise<void> {
+    const count = await db.run(
+      `DELETE FROM oauth_pending WHERE id = ? AND expires_at > ? AND failed_attempts < ?
+       AND answered_by IS NOT DISTINCT FROM ?`,
+      [pending.id, this.now(), MAX_CONSENT_ATTEMPTS, pending.answer?.userId ?? null],
+    );
+    if (count !== 1) throw new InvalidGrantError('This request expired or was already answered.');
   }
 
   async recordFailedAttempt(id: string): Promise<number> {
     const row = await this.db.one<{ failed_attempts: number }>(
-      'UPDATE oauth_pending SET failed_attempts = failed_attempts + 1 WHERE id = ? RETURNING failed_attempts',
+      'UPDATE oauth_pending SET failed_attempts = failed_attempts + 1 WHERE id = ? AND answered_by IS NULL RETURNING failed_attempts',
       [id],
     );
     return row?.failed_attempts ?? MAX_CONSENT_ATTEMPTS;
@@ -156,7 +188,7 @@ export class StandardOAuthProvider implements OAuthServerProvider {
 
   /** Denial: forget the request and return the redirect carrying `access_denied`. */
   async deny(pending: PendingAuthorization): Promise<string> {
-    await this.db.run('DELETE FROM oauth_pending WHERE id = ?', [pending.id]);
+    await this.consume(this.db, pending);
     const url = new URL(pending.redirectUri);
     url.searchParams.set('error', 'access_denied');
     url.searchParams.set('error_description', 'The user declined the connection.');
@@ -171,8 +203,7 @@ export class StandardOAuthProvider implements OAuthServerProvider {
     const code = randomToken();
     await this.db.transaction(async (tx) => {
       // The pending request is used once, even if the form is sent twice at the same time.
-      const removed = await tx.run('DELETE FROM oauth_pending WHERE id = ?', [pending.id]);
-      if (removed !== 1) throw new InvalidGrantError('This request was already answered.');
+      await this.consume(tx, pending);
       const grantId = randomUUID();
       await tx.run('INSERT INTO oauth_grants (id, user_id, client_id, client_name, scopes, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
         grantId, userId, pending.clientId, pending.clientName, scopes.join(' '), this.now(),
@@ -300,6 +331,7 @@ export class StandardOAuthProvider implements OAuthServerProvider {
   }
 
   async revokeAllGrants(userId: string): Promise<number> {
+    await this.db.run('DELETE FROM oauth_pending WHERE answered_by = ?', [userId]);
     const grants = await this.db.all<{ id: string }>('SELECT id FROM oauth_grants WHERE user_id = ? AND revoked_at IS NULL', [userId]);
     for (const g of grants) await this.revokeGrant(userId, g.id);
     return grants.length;

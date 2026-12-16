@@ -77,7 +77,7 @@ widgets or Live Activity at runtime.
 | Claude and free time: `get_free_time` shows each day's split of the last week (calendar, focus, free, logged, unlogged); `log_free_time` logs what the user told Claude (today or six days back, joins the activity's entry, 24-hour limit) | ✅ logic + server (tested) · ✅ compiles (d81026a), server deployed · 🟡 on device |
 | Hide what this install cannot use (iCloud sync, Sign in with Apple, instant delivery when the app is signed without those entitlements, e.g. a free Apple ID) | ✅ profile reading (tested) · ✅ compiles (21fab36) · 🟡 on device |
 | Handwriting in Knowledge (Apple Pencil or finger, PencilKit tools, blank/lined/grid/dotted paper, page that grows, zoom, undo/redo, text recognised on the device for search and the title, share as a picture) | ✅ page, paper and title rules (tested) · ✅ compiles (17feb73) · 🟡 on device |
-| Settings → Connections: every connection this install can use (Apple Calendar, calendar subscriptions, Apple Reminders, mail, Apple Health, Screen Time, location, notifications, iCloud, Claude) with its state; a tap connects, opens its page, or opens the Settings app after a refusal; Screen Time explained honestly (logged by hand: iOS shares it only with Family Controls) | ✅ states, actions and counts (tested) · ✅ compiles (17feb73) · 🟡 on device |
+| Settings → Connections: every connection this install can use (Apple Calendar, calendar subscriptions, Apple Reminders, mail, Apple Health, Screen Time, location, notifications, iCloud, Claude) with its state; a tap connects, opens its page, or opens the Settings app after a refusal; Screen Time explained honestly (logged by hand: iOS shares it only with Family Controls) | ✅ states, actions and counts (tested) · ✅ simulator smoke (5e7cee6) · 🟡 on device |
 | Fixes from the 17feb73 build: the name keyboard closes in onboarding, its page dots sit below the page; switching Light/Dark fades instead of flashing and standby no longer leaves the app dark; Look uses segments and previews the spacing; every icon and switch in the accent | ✅ compiles (0f50af2) · 🟡 on device |
 | Pull to refresh (Home, planner): calendar accounts sync, subscriptions download again, Home's entries are read again before the spinner ends; weather and mail come along on Home | ✅ compiles (0f50af2) · 🟡 on device |
 | Standby always landscape on iPhone, also with Portrait Orientation Lock (Settings → Standby → Display, on by default) | ✅ setting (tested) · ✅ compiles (0f50af2) · 🟡 on device |
@@ -136,21 +136,21 @@ Anthropic API proxy were removed.
 | Item | Status |
 |---|---|
 | Remote MCP server (Streamable HTTP) | ✅ (tested) |
-| OAuth 2.1 + PKCE + DCR + pairing-code consent | ✅ (tested) |
+| OAuth 2.1 + PKCE + DCR + device and pairing-code consent | ✅ (tested) |
 | Scoped permissions, audit log, pending deletions | ✅ (tested) |
 | Bridge wire contract (Swift ↔ TS, docs/BRIDGE.md) | ✅ (tested on both sides) |
 | App bridge sync (mirror upload, command apply, acks) | ✅ type-checked |
-| Claude apps screen (pairing code, connected apps, revoke, disconnect all) | 🟡 |
+| Claude apps screen (link, QR, pairing code, connected apps, revoke, disconnect all) | 🟡 new approval sheet needs Xcode and device checks |
 | Background push so commands are applied without opening the app (APNs, debounced, token only for the answering device) | ✅ backend (tested) · 🟡 app |
 | Backend Docker image | ✅ runtime stage verified · build stage not run here (no npm access inside docker build) |
 | Postgres data layer (Neon/`pg`, embedded PGlite locally), rate limits in the database | ✅ (94 tests on PGlite and Postgres 17) |
 | Free hosting on Vercel with Neon (function, daily housekeeping cron, `backend/README.md`) | ✅ deployed and checked (health, options, OAuth metadata, MCP auth) · 🟡 first cron run, app against it |
 
 ## Phase 8 — Quality
-CI runs on GitHub-hosted runners, which are free while the repository is public. While
-it is private, the macOS minutes count 10x against the account's plan. Rows marked
-"next CI run" wait for it (the last run, d81026a, passed every test; its iOS job only ran
-past the old 55-minute limit).
+The repository is private. Check the account's Actions budget before scheduling macOS jobs.
+[CI on 5e7cee6](https://github.com/niklaspfaltz/Life-OS/actions/runs/49238446110) passed
+all four jobs, including the simulator tour of Settings → Connections. That run predates
+the in-app Claude approval sheet.
 
 | Item | Status |
 |---|---|
@@ -174,5 +174,5 @@ past the old 55-minute limit).
 3. Deploy the backend (see `backend/README.md`), set
    `DATA_ENCRYPTION_KEY`, `APPLE_BUNDLE_ID`, `PUBLIC_BASE_URL`, and put the
    URL in `STANDARD_BACKEND_URL`.
-4. Connect Claude to `<PUBLIC_BASE_URL>/mcp` with a pairing code from
-   Settings → Claude → Claude apps.
+4. Connect Claude to `<PUBLIC_BASE_URL>/mcp` using the link or QR. Also try the
+   fallback pairing code from Settings → Claude → Claude apps.

@@ -101,7 +101,14 @@ Settings → Claude → Activity.
   short-lived codes (5 min, single use; a replayed code revokes the tokens it
   issued), access tokens 1 h, refresh tokens 30 days with rotation and reuse
   detection (reuse revokes the whole token family), revocation endpoint.
-  User consent requires a pairing code generated in the app (8 chars,
+  The consent page uses a separate random app ID for its link and locally
+  generated QR. The link carries no browser secret, account, token or server URL.
+  A signed-in device can answer once within 10 minutes. The server checks scopes
+  against the request and the user's current module permissions. Only the browser
+  holding the original request can finish and receive a redirect. Check the return
+  host and never approve a QR or link sent by someone else. The registered display
+  name is supplied by the client. Disconnecting cancels uncollected answers.
+  The fallback uses a pairing code generated in the app (8 chars,
   10 minutes, single use, rate-limited, at most 5 failed attempts per pending
   request). The consent page forbids framing (CSP `frame-ancestors 'none'`).
 * Mirror records, queued commands, OAuth client data and APNs device

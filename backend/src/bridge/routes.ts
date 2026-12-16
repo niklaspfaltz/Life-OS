@@ -1,6 +1,7 @@
 import express, { type Request, type Response, type Router } from 'express';
 import { parsePermissions } from '../lib/permissions.js';
 import { RateLimiter } from '../lib/rateLimit.js';
+import { connectRouter } from '../oauth/connect.js';
 import type { StandardOAuthProvider } from '../oauth/provider.js';
 import type { PushNotifier } from '../push/notifier.js';
 import type { DB } from '../db.js';
@@ -18,6 +19,8 @@ export function bridgeRouter(store: Store, db: DB, mirror: Mirror, oauth: Standa
   const limiter = new RateLimiter(db, 'bridge', { capacity: 60, refillPerMinute: 60 }, store.now);
   router.use(async (req, res, next) => ((await limiter.take(req.userId!)) ? next() : void res.status(429).json({ error: 'rate_limited' })));
   router.use(express.json({ limit: '8mb' }));
+
+  router.use('/connect-requests', connectRouter(oauth, store));
 
   router.get('/permissions', async (req: Request, res: Response) => {
     res.json(await store.getPermissions(req.userId!));

@@ -145,13 +145,18 @@ docker run -p 8787:8787 -v standard-data:/data \
 ## Connect Claude (remote MCP)
 
 1. In the app, open **Settings → Claude** and choose the modules and access levels.
-   Then open **Claude apps**, sign in if asked, turn on *Allow Claude apps* and tap
-   **Create pairing code**. The code is valid for 10 minutes and works once.
+   Then open **Claude apps**, sign in if asked, turn on *Allow Claude apps* and copy
+   the connector address.
 2. In Claude, add a custom connector with the URL `https://<your-host>/mcp`:
    - **claude.ai / Claude Desktop**: Settings → Connectors → Add custom connector.
    - **Claude Code**: `claude mcp add --transport http standard https://<your-host>/mcp`.
-3. Claude opens the STANDARD consent page. Enter the pairing code and review the
-   requested modules. Health and journal start unchecked. Then approve.
+3. On the consent page, tap **Allow in Life OS** or scan the QR code with the
+   iPhone camera. Only approve a connection you started. Check the return host,
+   choose access per module in Life OS and return to the browser within 10 minutes.
+   The page finishes automatically, with a Continue button if scripts are disabled.
+4. If the link does not open, choose **Use a pairing code instead** on the page.
+   Tap **Create pairing code** in Claude apps. Enter the single-use code in the
+   browser and review the scopes. Health, Journal and Mail start unchecked.
 
 The tools a client sees are the intersection of the OAuth scopes it was granted and
 the app's current permissions, and that intersection is re-read on every request.
@@ -164,8 +169,7 @@ A client keeps the scopes it was granted. When a new module appears in the app
 (for example *My modules*, scopes `custom:read` and `custom:write`, or *Look and
 layout*, scopes `appearance:read` and `appearance:write`), a client
 connected before it does not see its tools: turn the module on in
-**Settings → Claude**, then remove and add the connector again (with a new pairing
-code) and approve the new module on the consent page.
+**Settings → Claude**, then reconnect and approve the new module.
 
 ## Endpoints
 
@@ -174,7 +178,9 @@ code) and approve the new module on the consent page.
 | `GET /health` | – | Liveness |
 | `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource/mcp` | – | OAuth metadata (RFC 8414, RFC 9728) |
 | `POST /register`, `GET /authorize`, `POST /token`, `POST /revoke` | OAuth | DCR, authorization code + PKCE, refresh rotation, revocation |
-| `GET/POST /oauth/consent` | pending request + pairing code | Consent page |
+| `GET/POST /oauth/consent` | browser request | Consent via device decision or pairing code |
+| `POST /oauth/consent/check` | browser request | Check whether the device answered |
+| `GET/POST /v1/bridge/connect-requests/:id` | device session + app ID | Review or answer the request |
 | `POST /mcp` | Bearer (OAuth) | MCP Streamable HTTP, stateless JSON responses |
 | `GET /v1/auth/options` | – | Which sign-in methods the server offers, and whether a personal server is set up |
 | `POST /v1/auth/claim` | – | Sets up a personal server: the first caller becomes the owner and gets the account key; 409 afterwards |
@@ -194,8 +200,8 @@ Each of these is covered by tests in `test/`:
   Refresh tokens rotate, and reusing an old one revokes the whole family.
 - Tokens are bound to the `/mcp` resource (RFC 8707). Redirect URIs must be https
   or loopback.
-- Consent requires a pairing code from the signed-in app. A pending request allows
-  at most 5 failed attempts. The consent page sends `frame-ancestors 'none'`.
+- Consent requires a signed-in device decision or a code from that device.
+  A pending request allows at most 5 failed code attempts. The consent page sends `frame-ancestors 'none'`.
 - Nothing is deleted directly. `request_deletion` waits for approval in the app.
   Daily plans, Apple Calendar changes and new or changed custom modules also wait
   for the user.

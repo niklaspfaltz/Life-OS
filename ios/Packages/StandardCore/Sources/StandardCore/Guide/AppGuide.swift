@@ -137,6 +137,7 @@ public enum AppGuide {
                 summary: "Life OS has no AI of its own. Connect your Claude and it can plan, add and sort things for you, within what you allow.",
                 modules: [],
                 features: [
+                    Feature(title: "Connect Claude", detail: "In Settings → Claude → Claude apps, turn on access and copy the address into a custom connector in Claude. Tap Allow in Life OS or scan the QR code, choose permissions and return to Claude."),
                     Feature(title: "You decide", detail: "Turn access on per module. Journal, Health and Mail stay off unless you turn them on."),
                     Feature(title: "Drafts for you", detail: "With Mail on, ask Claude to answer a mail or write one. The draft waits on Home under Drafts to check; you change it if you like and send it. Claude never sends mail and never sees what a mail says."),
                     Feature(title: "Twice a day on its own", detail: "In Settings → Claude → Claude apps → Automatic routine, choose times and what Claude does, then copy the message into Claude. Claude sets up scheduled tasks that plan your day, draft replies and rate your free time; you approve and send."),

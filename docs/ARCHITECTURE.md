@@ -257,9 +257,9 @@ The MCP server uses the official TypeScript SDK with Streamable HTTP transport
 (stateless, JSON responses; a fresh server per request lists only the tools the
 connection may use right now).
 Authentication is OAuth 2.1 with PKCE (S256), dynamic client registration and
-protected-resource metadata. The user approves a client on a consent page by
-entering a short-lived pairing code generated in STANDARD → Settings → Claude →
-Claude apps.
+protected-resource metadata. The consent page opens Life OS directly or by QR code.
+The signed-in device chooses scopes and the original browser finishes the exchange.
+A pairing code from Settings → Claude → Claude apps remains available.
 
 ## 7. Backend
 

@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { createServer as createHttp2Server } from 'node:http2';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decodeProtectedHeader, importSPKI, jwtVerify } from 'jose';
 import { loadConfig } from '../src/config.js';
 import { http2Transport, normalisePrivateKey, type ApnsConfig, type PushRequest, type PushResponse } from '../src/push/notifier.js';
@@ -57,8 +57,18 @@ describe('push for Claude requests', () => {
     const token = await devLogin(server);
     await json(`${server.url}/v1/bridge/push-token`, { method: 'PUT', token, body: JSON.stringify({ token: DEVICE_TOKEN, environment: 'development' }) });
     const userId = (await server.store.sessionUser(token))!;
-    await Promise.all([enqueue(server, userId), enqueue(server, userId), enqueue(server, userId)]);
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    // Control only the debounce window. Signing and database I/O can take longer on busy runners.
+    const flush = vi.spyOn(server.push, 'flush');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await Promise.all([enqueue(server, userId), enqueue(server, userId), enqueue(server, userId)]);
+      expect(flush).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(20);
+      expect(flush).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    await expect(flush.mock.results[0]!.value).resolves.toBe('sent');
     expect(transport.requests).toHaveLength(1);
     const request = transport.requests[0]!;
     expect(request.origin).toBe('https://api.sandbox.push.apple.com');

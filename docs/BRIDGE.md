@@ -193,6 +193,8 @@ before it applies anything.
 |---|---|
 | `GET /v1/bridge/status` | `mirrorSyncedAt`, `commandsPulledAt`, `mirroredRecords` per module, `openCommands`, `connectedClients`, `pushEnabled` (APNs configured), `pushRegistered` (a device token is stored) |
 | `PUT /v1/bridge/push-token`, `DELETE /v1/bridge/push-token` | `{ "token": "<hex>", "environment": "development" \| "production" }`: the APNs token of the device that answers Claude. When a command is queued the server sends it one background push (`content-available`, payload `{"standard":"commands"}`), debounced per user |
+| `GET /v1/bridge/connect-requests/:id` | With the app ID from the QR or link, get `clientName`, `returnHost`, `isClaude`, `expiresAt` and requested modules with read/write flags |
+| `POST /v1/bridge/connect-requests/:id` | Answer once with `{"allow":true,"scopes":["tasks:read"]}` or `{"allow":false,"scopes":[]}`. Returns 204. Unknown, answered or expired IDs return 404 |
 | `POST /v1/bridge/pairing-code` | A single-use 8-character code (`ABCD-EFGH`), valid for 10 minutes, for the OAuth consent page |
 | `GET /v1/bridge/clients`, `DELETE /v1/bridge/clients/:grantId` | List or revoke connected MCP clients |
 | `GET /v1/bridge/audit` | Audit entries (tool, module, outcome; never content) and recent commands |

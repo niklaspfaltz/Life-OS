@@ -370,6 +370,16 @@ public final class BackendClient: @unchecked Sendable {
         try await send("POST", "/v1/bridge/pairing-code", body: Optional<String>.none)
     }
 
+    public func connectRequest(_ id: String) async throws -> ConnectRequest {
+        try await send("GET", "/v1/bridge/connect-requests/\(escape(id))", body: Optional<String>.none)
+    }
+
+    public func answerConnectRequest(_ id: String, allow: Bool, scopes: [String]) async throws {
+        struct Answer: Encodable { var allow: Bool; var scopes: [String] }
+        try await sendEmpty("POST", "/v1/bridge/connect-requests/\(escape(id))",
+                            body: Answer(allow: allow, scopes: allow ? scopes : []))
+    }
+
     public func connectedClients() async throws -> [ConnectedClient] {
         struct List: Decodable { var clients: [ConnectedClient] }
         let list: List = try await send("GET", "/v1/bridge/clients", body: Optional<String>.none)

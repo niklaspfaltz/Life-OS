@@ -28,6 +28,7 @@ enum RootSheet: Identifiable, Equatable {
     case task(UUID)
     case newJournalEntry
     case claudeRequests
+    case claudeConnect(String)
     case dayPlanner
     case journal(JournalMoment)
     case prayer
@@ -40,6 +41,7 @@ enum RootSheet: Identifiable, Equatable {
         case .task(let id): "task-\(id)"
         case .newJournalEntry: "newJournal"
         case .claudeRequests: "claudeRequests"
+        case .claudeConnect(let id): "claudeConnect-\(id)"
         case .dayPlanner: "dayPlanner"
         case .journal(let moment): "journal-\(moment.rawValue)"
         case .prayer: "prayer"
@@ -108,6 +110,7 @@ public struct RootView: View {
             case .task(let id): TaskEditor(task: app.store.tasks.task(id: id))
             case .newJournalEntry: JournalEditor(entry: nil, day: Date())
             case .claudeRequests: NavigationStack { ClaudeRequestsView() }
+            case .claudeConnect(let id): ClaudeConnectRequestView(requestID: id)
             case .dayPlanner: DayPlannerView()
             case .journal(.morning): JournalEditor(entry: nil, day: Date(), moment: .morning)
             case .journal(.evening): EveningReflectionView()
@@ -215,6 +218,7 @@ public struct RootView: View {
         case .habit: show(.habits, primary: primary)
         case .collectionItem: show(.collector, primary: primary)
         case .claudeRequests: sheet = .claudeRequests
+        case .claudeConnect(let id): sheet = .claudeConnect(id)
         case .dayPlanner: sheet = .dayPlanner
         case .journal(let moment): sheet = .journal(moment)
         case .prayer: sheet = .prayer

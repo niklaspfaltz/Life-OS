@@ -132,6 +132,7 @@ public enum DeepLink: Hashable, Sendable {
     case habit(UUID)
     case collectionItem(UUID)
     case claudeRequests
+    case claudeConnect(String)
     /// The day planner sheet (the morning reminder opens it).
     case dayPlanner
     /// The journal at a moment: the morning page editor or the evening reflection.
@@ -160,6 +161,12 @@ public enum DeepLink: Hashable, Sendable {
         case ("habits", let id?): guard let uuid = UUID(uuidString: id) else { return nil }; self = .habit(uuid)
         case ("collector", let id?): guard let uuid = UUID(uuidString: id) else { return nil }; self = .collectionItem(uuid)
         case ("claude", "requests"): self = .claudeRequests
+        case ("claude", "connect"):
+            guard parts.count == 1, query.count == 1, query.first?.name == "request",
+                  let id = query.first?.value, id.utf8.count == 32,
+                  id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") })
+            else { return nil }
+            self = .claudeConnect(id)
         case ("planner", "day"): self = .dayPlanner
         case ("faith", "today"): self = .prayer
         case ("journal", "photo"): self = .photoOfDay
@@ -190,6 +197,7 @@ public enum DeepLink: Hashable, Sendable {
         case .habit(let id): text = "standard://habits/\(id.uuidString)"
         case .collectionItem(let id): text = "standard://collector/\(id.uuidString)"
         case .claudeRequests: text = "standard://claude/requests"
+        case .claudeConnect(let id): text = "standard://claude/connect?request=\(id)"
         case .dayPlanner: text = "standard://planner/day"
         case .journal(let moment): text = "standard://journal/\(moment.rawValue)"
         case .prayer: text = "standard://faith/today"
