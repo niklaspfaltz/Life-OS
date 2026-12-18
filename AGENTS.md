@@ -7,19 +7,21 @@ the "Claimed work" table current so nothing is built twice.
 ## Who works where
 
 - Integration branch: `claude/adoring-hypatia-pocgvn` (draft PR #1 into `main`).
-- New work goes on its own branch cut from the latest integration branch
-  (`codex/<topic>` or `claude/<topic>`), with a pull request into the integration branch.
-- Before you start, look at the open pull requests, the `codex/*` and `claude/*`
-  branches and the table below. If someone has claimed the work, build on their
-  branch or choose something else.
+- Codex works on its own branch cut from the latest integration branch
+  (`codex/<topic>`), with a pull request into the integration branch. Claude's cloud
+  session may push only to the integration branch, so Claude commits there directly
+  and claims its work in the table first.
+- Before you start, fetch, then look at the open pull requests, the `codex/*` and
+  `claude/*` branches and the table below. If someone has claimed the work, build on
+  their branch or choose something else.
 - Claim work in the table in the first commit of your branch. Remove the row once
-  the pull request is in the integration branch.
+  the work is in the integration branch.
 
 ## Claimed work
 
 | What | Who | Branch / PR | Since |
 |---|---|---|---|
-| Review and take over PR #2 (approve Claude in Life OS by link or QR), follow-ups | Claude | `claude/adoring-hypatia-pocgvn` | 2026-12-18 |
+| Shared server: anyone with the app can create an account; server address built into the CI app (`OPEN_SIGN_UP`, `STANDARD_BACKEND_URL`) | Claude | `claude/adoring-hypatia-pocgvn` | 2026-12-18 |
 
 ## Checks before you push
 
