@@ -16,6 +16,7 @@ struct EveningReflectionView: View {
     @State private var review: EveningReview?
     /// Calendar, focus and free time of the day, worked out when the reflection opened.
     @State private var overview: FreeTimeDayOverview?
+    @State private var taskTime: [UUID: TimeInterval] = [:]
     @State private var answers = EveningReviewAnswers()
     @State private var other = ""
     @State private var gratitude = ["", "", ""]
@@ -46,6 +47,16 @@ struct EveningReflectionView: View {
             .errorAlert($error)
         }
         .onAppear(perform: load)
+        .task {
+            await app.recoverTodayTravel()
+            if let review { overview = app.freeTimeOverview(for: review.day) }
+        }
+        .onChange(of: app.recentSleep) { _, _ in
+            if let review { overview = app.freeTimeOverview(for: review.day) }
+        }
+        .onChange(of: app.transit.states) { _, _ in
+            if let review { overview = app.freeTimeOverview(for: review.day) }
+        }
     }
 
     private func form(_ review: EveningReview) -> some View {
@@ -68,6 +79,31 @@ struct EveningReflectionView: View {
             }
             .listRowBackground(JournalPaper(theme: theme))
             .environment(\.colorScheme, theme.prefersDarkControls ? .dark : colorScheme)
+
+            Section {
+                Picker("How productive did today feel?", selection: $answers.productivity) {
+                    Text("Skip").tag(Int?.none)
+                    ForEach(1...5, id: \.self) { score in Text("\(score) / 5").tag(Optional(score)) }
+                }
+            } footer: {
+                Text("Your own rating, from 1 (very little) to 5 (very productive).").sectionText()
+            }
+
+            if let plan = app.bedtimeForTomorrow() {
+                Section {
+                    Text(plan.summary)
+                    BedtimeReminderControls()
+                } header: { Text("Bedtime helper").sectionText() }
+            }
+
+            if !taskTime.isEmpty {
+                Section {
+                    ForEach(taskTime.keys.sorted(by: { taskTime[$0, default: 0] > taskTime[$1, default: 0] }), id: \.self) { id in
+                        LabeledContent(app.store.tasks.task(id: id)?.title ?? "Task",
+                                       value: DurationText.hoursMinutes(taskTime[id, default: 0]))
+                    }
+                } header: { Text("Tracked focus by task").sectionText() }
+            }
 
             if !review.plan.isEmpty {
                 Section {
@@ -217,6 +253,12 @@ struct EveningReflectionView: View {
         answers.prefillFreeTime(logged)
         prefilled = Set(logged.map { FreeTimeLog.key($0.activity) })
         overview = app.freeTimeOverview(for: built.day)
+        let range = DayMath.dayInterval(containing: built.day, calendar: app.store.tasks.calendar)
+        for session in app.store.focus.sessions(in: range) where session.startedAt >= range.start {
+            if let id = session.taskID, session.focusedSeconds > 0 {
+                taskTime[id, default: 0] += session.focusedSeconds
+            }
+        }
         review = built
     }
 

@@ -47,7 +47,7 @@ struct SleepWidgetView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .widgetURL(DeepLink.module(.health).url)
-        .standardWidgetBackground()
+        .standardWidgetBackground(shortcut: .module(.health), title: "Health")
     }
 }
 
@@ -93,7 +93,7 @@ struct GoalsWidgetView: View {
             Spacer(minLength: 0)
         }
         .widgetURL(DeepLink.module(.goals).url)
-        .standardWidgetBackground()
+        .standardWidgetBackground(shortcut: .module(.goals), title: "Goals")
     }
 }
 
@@ -128,7 +128,7 @@ struct JournalWidgetView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .widgetURL(journal.hasEntryToday ? DeepLink.module(.journal).url : DeepLink.newJournalEntry.url)
-        .standardWidgetBackground()
+        .standardWidgetBackground(shortcut: .module(.journal), title: "Journal")
     }
 }
 
@@ -175,7 +175,7 @@ struct CollectorWidgetView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .widgetURL(collector.featuredItemID.map { DeepLink.collectionItem($0).url } ?? DeepLink.module(.collector).url)
-        .standardWidgetBackground()
+        .standardWidgetBackground(shortcut: .module(.collector), title: "Collector")
     }
 }
 
@@ -217,7 +217,7 @@ struct InsightsWidgetView: View {
             }
         }
         .widgetURL(DeepLink.module(.insights).url)
-        .standardWidgetBackground()
+        .standardWidgetBackground(shortcut: .module(.insights), title: "Insights")
     }
 
     private func metric(_ value: String, _ label: String) -> some View {
@@ -277,6 +277,6 @@ struct LockScreenWidgetView: View {
             }
         }
         .widgetURL(DeepLink.module(.planner).url)
-        .standardWidgetBackground()
+        .standardWidgetBackground(shortcut: .module(.planner), title: "Planner")
     }
 }

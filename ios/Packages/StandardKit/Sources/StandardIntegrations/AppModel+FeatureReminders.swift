@@ -7,13 +7,13 @@ import StandardData
 /// data other than tasks, habits and events (those re-plan reminders anyway).
 extension AppModel {
     func featureTimedReminders(now: Date = Date()) -> [TimedReminder] {
-        cleanUpReminders(now: now)
+        cleanUpReminders(now: now) + dailyBriefingReminders(now: now)
     }
 
     /// Reminders are planned a week ahead; these are planned afresh each time the app opens, so the monthly
     /// clean-up reminder is planned in the week before the 1st with a count that is still right.
     var replansFeatureRemindersOnOpen: Bool {
-        preferences.featureReminders.monthlyCleanUp
+        preferences.featureReminders.monthlyCleanUp || dailyAlertsEnabled
     }
 
     /// Whether a change in `domains` changes what these reminders say.

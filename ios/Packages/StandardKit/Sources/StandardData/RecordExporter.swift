@@ -108,7 +108,7 @@ public final class RecordExporter {
         }
         if modules.contains(.focus) {
             let cutoff = DayMath.addDays(-365, to: now, calendar: calendar)
-            records += fetch(FocusSession.self).filter { $0.startedAt >= cutoff }.map { builder.focusSession($0.snapshot) }
+            records += fetch(FocusSession.self).filter { $0.startedAt >= cutoff }.map { builder.focusSession($0.snapshot, taskID: modules.contains(.tasks) ? $0.taskID : nil) }
         }
         if modules.contains(.custom) {
             let cutoff = DayMath.addDays(-Self.customEntryDaysBack, to: calendar.startOfDay(for: now), calendar: calendar)
@@ -214,7 +214,8 @@ public final class RecordExporter {
     ///   - appleEvents: Apple Calendar events covering the day.
     ///   - screenTimeMinutes: the day's screen time the user logged, shown on the device only.
     public func freeTimeOverview(day: Date, appleEvents: [AgendaEvent], profile: PlanningProfile,
-                                 screenTimeMinutes: Int? = nil) -> FreeTimeDayOverview {
+                                 screenTimeMinutes: Int? = nil, sleep: [DateInterval] = [],
+                                 travel: [DateInterval] = []) -> FreeTimeDayOverview {
         let window = DayMath.dayInterval(containing: day, calendar: calendar)
         var events: [AgendaEvent] = []
         for event in fetch(StandardEvent.self) { events += event.occurrences(in: window, calendar: calendar) }
@@ -223,7 +224,7 @@ public final class RecordExporter {
             day: window.start, events: CalendarGrid.deduplicate(events), rules: profile.rules, activeHours: profile.activeHours,
             focusSessions: fetch(FocusSession.self).filter { $0.startedAt < window.end && $0.endedAt > window.start }.map(\.snapshot),
             logged: fetch(FreeTimeEntry.self).filter { $0.day >= window.start && $0.day < window.end }.map(\.snapshot),
-            screenTimeMinutes: screenTimeMinutes, calendar: calendar)
+            screenTimeMinutes: screenTimeMinutes, calendar: calendar, sleep: sleep, travel: travel)
     }
 
     /// The days whose split Claude sees (today and the six days before), as Apple Calendar

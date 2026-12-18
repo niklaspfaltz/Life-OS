@@ -44,26 +44,34 @@ struct LegStrip: View {
 
     var body: some View {
         let rides = trip.connection.legs.filter { !$0.isWalk }
-        HStack(spacing: 4) {
-            if trip.walkToStop >= 60 { walk(trip.walkToStop) }
-            ForEach(Array(rides.prefix(3).enumerated()), id: \.offset) { index, leg in
-                if index > 0 || trip.walkToStop >= 60 { separator }
-                LineChip(leg: leg)
+        VStack(alignment: .leading, spacing: 3) {
+            if let first = rides.first {
+                Text("Board at \(first.from.name)").font(StandardFont.caption).foregroundStyle(StandardColor.textPrimary)
+                if let last = rides.last {
+                    Text("Get off at \(last.to.name)").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                }
             }
-            if rides.count > 3 {
-                Text("+\(rides.count - 3)").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+            HStack(spacing: 4) {
+                if trip.walkToStop >= 60 { walk(trip.walkToStop) }
+                ForEach(Array(rides.prefix(3).enumerated()), id: \.offset) { index, leg in
+                    if index > 0 || trip.walkToStop >= 60 { separator }
+                    LineChip(leg: leg)
+                }
+                if rides.count > 3 {
+                    Text("+\(rides.count - 3)").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                }
+                if trip.walkFromStop >= 60 {
+                    separator
+                    walk(trip.walkFromStop)
+                }
+                Text("· \(DurationText.hoursMinutes(trip.duration))")
+                    .font(StandardFont.caption)
+                    .foregroundStyle(StandardColor.textSecondary)
+                    .lineLimit(1)
             }
-            if trip.walkFromStop >= 60 {
-                separator
-                walk(trip.walkFromStop)
-            }
-            Text("· \(DurationText.hoursMinutes(trip.duration))")
-                .font(StandardFont.caption)
-                .foregroundStyle(StandardColor.textSecondary)
-                .lineLimit(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spokenSummary(rides))
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spokenSummary(rides))
     }
 
     private var separator: some View {

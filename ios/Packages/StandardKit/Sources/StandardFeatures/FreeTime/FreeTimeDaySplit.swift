@@ -17,6 +17,12 @@ struct FreeTimeDaySplit: View {
                     Circle().fill(StandardColor.textTertiary)
                 }
             }
+            if overview.sleepMinutes > 0 {
+                row("Sleep", minutes: overview.sleepMinutes) { Circle().fill(.indigo) }
+            }
+            if overview.travelMinutes > 0 {
+                row("Planned travel", minutes: overview.travelMinutes) { Circle().fill(.teal) }
+            }
             if overview.focusMinutes > 0 {
                 row("Focus", minutes: overview.focusMinutes, detail: focusDetail) {
                     Circle().fill(StandardColor.accent)
@@ -59,12 +65,16 @@ struct FreeTimeDaySplit: View {
         let logged = loggedMinutes ?? overview.loggedMinutes
         var parts = ["Logged \(FreeTimeLog.duration(logged)) of \(FreeTimeLog.duration(overview.freeMinutes)) free time."]
         if let screen = overview.screenTimeMinutes { parts.append("Screen time \(FreeTimeLog.duration(screen)).") }
-        parts.append("Calendar entries and focus sessions count by themselves; log only your free time.")
+        parts.append("Productive time totals \(FreeTimeLog.duration(overview.productiveMinutes)) in your active hours. Overlaps count once.")
+        if overview.recordedSleepMinutes > 0 {
+            parts.append("You slept \(FreeTimeLog.duration(overview.recordedSleepMinutes)) today. Sleep during active hours counts as productive.")
+        }
+        if overview.travelMinutes > 0 { parts.append("Travel is estimated from trips linked to events.") }
         return parts.joined(separator: " ")
     }
 }
 
-/// The active hours as one bar: calendar, focus, and free time as the empty rest.
+/// Calendar, sleep, travel and focus share the bar. The empty part represents free time.
 private struct FreeTimeDayBar: View {
     let overview: FreeTimeDayOverview
 
@@ -75,6 +85,14 @@ private struct FreeTimeDayBar: View {
                 if overview.calendarMinutes > 0 {
                     Capsule().fill(StandardColor.textTertiary)
                         .frame(width: max(geometry.size.width * Double(overview.calendarMinutes) / total - 2, 2))
+                }
+                if overview.sleepMinutes > 0 {
+                    Capsule().fill(.indigo)
+                        .frame(width: max(geometry.size.width * Double(overview.sleepMinutes) / total - 2, 2))
+                }
+                if overview.travelMinutes > 0 {
+                    Capsule().fill(.teal)
+                        .frame(width: max(geometry.size.width * Double(overview.travelMinutes) / total - 2, 2))
                 }
                 if overview.focusMinutes > 0 {
                     Capsule().fill(StandardColor.accent)

@@ -1765,3 +1765,49 @@ build its address into the CI app, so nobody has to type an address or a key.
   image (20261207) the previous green run's first audit had reported "25 min" and
   "Pomodoro" on Focus; this run reported neither. Its first audit reported two elements
   elsewhere, both under the system bars ("Today" on Planner, "Done" on Day planner).
+
+## 2026-12-18 — Day review, Home, trips and local defaults
+
+* New installs keep iCloud sync off until enabled. Existing choices survive the update.
+  A launch indicator follows the initial day refresh and times out after 1.5 seconds.
+  Widgets receive a first local snapshot. Without a shared App Group they open their module.
+* Home keeps the card footprint in the drag preview and scrolls near either edge.
+  Mail can show 1–50 recent messages waiting for a reply. The iCloud setup links to Apple Account.
+* Trips look ahead seven days, match event titles across spacing and punctuation, show upcoming
+  departures in order and open stop details. Timetable supports choosing a time and paging.
+  Map directions use the boarding and alighting stops and one estimate for each walk.
+* The evening review offers a personal rating and tracked time by task. The local split deducts
+  overlap with sleep and estimated event trips once. Only focus sessions exported with Tasks access
+  include task IDs. Existing Claude routines need the updated evening instructions.
+  Habit suggestions use a saved duration. Morning and evening prompts also check while active.
+* Windows checks passed for TypeScript, 125 backend tests, Dynamic Type and whitespace.
+  Added StandardCore coverage for routing, timing, preferences and review. Xcode and StandardCore
+  checks run in the pull request. Real-device checks remain open.
+
+### Review of the daily changes
+
+* The initial simulator build succeeded. All 378 StandardCore tests passed in CI and in
+  Claude Code's independent Linux run. The Linux mirror and Dynamic Type checks passed.
+* Documented the optional task link and kept the Free time export separate from device
+  sleep and travel. The Claude prompt leaves unlogged time unrated.
+* Home refreshes the upcoming trip each minute. The local review can look up a missed
+  scheduled trip from its saved stop pair and time, including a first visit after the event.
+  Additional tests cover delayed trains, the side of the trip with the walk and station aliases.
+* The first device build also succeeded. The UI audit flagged the Map label on Travel at
+  maximum text size. The revised row gives its text room to grow and omits the redundant
+  icon at accessibility sizes. The audit is unchanged.
+
+### 2026-12-18 — Morning briefing, bedtime and Calm mode
+
+* Integrated the shared reminder planner from 736b52a. Morning briefing and bedtime
+  alerts each have one device setting mirrored on both relevant screens. Both start off.
+  They share the existing seven-day request budget. Event, weather and task changes
+  refresh the notification plan. The morning text uses a matching forecast if available.
+* The evening card and review work back from the first appointment to show a bedtime.
+  Defaults are eight hours of sleep, 45 minutes to get ready and a 30-minute reminder lead.
+  All are adjustable. No appointment means no recommendation.
+* Calm mode preserves the dashboard layout and shows one appointment, up to three
+  open tasks for today and today’s habits. The leaf button and Settings control it.
+* Added tests for preferences, calendar selection, forecast matching, daylight saving
+  and returning from Calm mode. Windows checks passed for TypeScript, 132 backend
+  tests and Dynamic Type. Updated iOS checks run in PR #3.

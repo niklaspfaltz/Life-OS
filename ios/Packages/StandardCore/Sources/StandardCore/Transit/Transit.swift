@@ -124,7 +124,10 @@ public struct TransitConnection: Codable, Hashable, Sendable, Identifiable {
         self.legs = legs
     }
 
-    public var id: String { "\(from.id)-\(to.id)-\(departure.planned.timeIntervalSince1970)-\(legs.first?.line ?? "")" }
+    public var id: String {
+        let path = legs.map { "\($0.from.id)-\($0.line ?? "walk")-\($0.to.id)" }.joined(separator: "/")
+        return "\(from.id)-\(to.id)-\(departure.planned.timeIntervalSince1970)-\(arrival.planned.timeIntervalSince1970)-\(path)"
+    }
 
     /// The first ride, for the "B 31 → Hegibachplatz" line.
     public var firstRide: TransitLeg? { legs.first { !$0.isWalk } }
@@ -178,7 +181,8 @@ public struct TransitRoute: Codable, Hashable, Sendable, Identifiable {
     public func matches(_ event: AgendaEvent) -> Bool {
         let keyword = eventKeyword.trimmingCharacters(in: .whitespaces)
         guard !keyword.isEmpty, !event.isAllDay else { return false }
-        return Self.fold(event.title).contains(Self.fold(keyword))
+        let needle = Self.fold(keyword)
+        return !needle.isEmpty && Self.fold(event.title).contains(needle)
     }
 
     /// Lower case without accents, and "ß" as "ss", so "Fußball" matches "Fussball".
@@ -186,6 +190,7 @@ public struct TransitRoute: Codable, Hashable, Sendable, Identifiable {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .replacingOccurrences(of: "ß", with: "ss")
             .lowercased()
+            .filter { $0.isLetter || $0.isNumber }
     }
 }
 
@@ -207,9 +212,9 @@ public struct TransitQuery: Hashable, Sendable {
 public enum TransitPlanner {
     /// The trip to look up for `route` now: after the matching entry that ends next (or
     /// ended up to 45 minutes ago), before the matching entry that starts next, or simply now.
-    /// nil when the route waits for an entry and none is coming in the next 24 hours.
+    /// nil when the route waits for an entry and none is coming in the next seven days.
     public static func query(for route: TransitRoute, events: [AgendaEvent], now: Date) -> TransitQuery? {
-        let horizon = now.addingTimeInterval(24 * 3600)
+        let horizon = now.addingTimeInterval(7 * 24 * 3600)
         let walk = TimeInterval(route.walkMinutes * 60)
         switch route.timing {
         case .now:
@@ -225,7 +230,28 @@ public enum TransitPlanner {
         }
     }
 
-    /// Connections worth showing: not gone yet (allowing for the delay), in order.
+    /// Deduct walking at the event end of the route only. A delayed arrival past
+    /// the deadline or a departure before the walk finishes is unusable.
+    public static func matchesTime(_ ride: TransitConnection, query: TransitQuery) -> Bool {
+        guard ride.arrival.best > ride.departure.best else { return false }
+        return query.isArrivalTime ? ride.arrival.best <= query.time : ride.departure.best >= query.time
+    }
+
+    /// Estimate travel spent on a linked event. Excludes spare time before or after the event.
+    public static func plannedInterval(for route: TransitRoute, query: TransitQuery,
+                                       connections: [TransitConnection]) -> DateInterval? {
+        guard route.timing != .now, let event = query.event, route.matches(event) else { return nil }
+        let walk = TimeInterval(route.walkMinutes * 60)
+        let options = connections.filter { matchesTime($0, query: query) }
+        if query.isArrivalTime {
+            guard let ride = options.max(by: { $0.departure.best < $1.departure.best }) else { return nil }
+            return DateInterval(start: ride.departure.best, end: ride.arrival.best.addingTimeInterval(walk))
+        }
+        guard let ride = options.min(by: { $0.departure.best < $1.departure.best }) else { return nil }
+        return DateInterval(start: ride.departure.best.addingTimeInterval(-walk), end: ride.arrival.best)
+    }
+
+    /// Departures still within reach, ordered by the latest available time.
     public static func upcoming(_ connections: [TransitConnection], now: Date, limit: Int = 4) -> [TransitConnection] {
         Array(connections.filter { $0.departure.best > now.addingTimeInterval(-30) }
             .sorted { $0.departure.best < $1.departure.best }

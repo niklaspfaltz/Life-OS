@@ -323,6 +323,7 @@ public struct MailDraft: Codable, Hashable, Sendable, Identifiable {
 public struct MailPreferences: Codable, Hashable, Sendable {
     public var sendingAccountID: UUID?
     public var app: MailApp
+    public var recentCount: Int = 4
 
     public init(sendingAccountID: UUID? = nil, app: MailApp = .automatic) {
         self.sendingAccountID = sendingAccountID
@@ -333,6 +334,7 @@ public struct MailPreferences: Codable, Hashable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         sendingAccountID = try container.decodeIfPresent(UUID.self, forKey: .sendingAccountID)
         app = (try? container.decodeIfPresent(MailApp.self, forKey: .app)) ?? .automatic
+        recentCount = min(50, max(1, (try? container.decode(Int.self, forKey: .recentCount)) ?? 4))
     }
 
     /// The mailbox new mail is sent from: the chosen one while it is on, else the first one on.

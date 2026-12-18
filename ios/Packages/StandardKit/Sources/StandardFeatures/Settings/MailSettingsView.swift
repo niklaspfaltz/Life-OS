@@ -41,6 +41,8 @@ struct MailSettingsView: View {
             }
             if mail.hasAccounts {
                 Section {
+                    Stepper("Recent messages on Home · \(preferences.mailSettings.recentCount)",
+                            value: $preferences.mailSettings.recentCount, in: 1...50)
                     let enabled = mail.accounts.filter(\.isEnabled)
                     if mail.canSend, !enabled.isEmpty {
                         Picker("Send from", selection: Binding(get: { mail.sendingAccount?.id },
@@ -190,6 +192,9 @@ struct AddMailAccountView: View {
                         Text(step)
                     }
                     .accessibilityElement(children: .combine)
+                }
+                if provider.id == "icloud", let url = URL(string: "https://account.apple.com/") {
+                    Link("Open Apple Account for an app password", destination: url)
                 }
             } header: { Text("How to connect").sectionText() }
 

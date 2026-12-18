@@ -382,8 +382,14 @@ struct LayoutSettingsView: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        let preferences = app.preferences
+        @Bindable var preferences = app.preferences
         Form {
+            Section {
+                Toggle("Calm mode", isOn: $preferences.calmMode)
+                    .accessibilityIdentifier("settings.calmMode")
+            } footer: {
+                Text("Show only the next appointment, up to three tasks and today’s habits on Home. Turn it off to return to your saved layout.").sectionText()
+            }
             Section {
                 NavigationLink("Tab bar") { TabBarSettingsView() }
                 NavigationLink("Home cards") { DashboardArrangeList() }
@@ -771,6 +777,9 @@ struct NotificationSettingsView: View {
                 }
             } header: { Text("Daily routines").sectionText() }
             Section {
+                MorningBriefingControls()
+                BedtimeReminderControls(showPlanSettings: false)
+                NavigationLink("Bedtime helper") { BedtimeSettingsView() }
                 Toggle("Monthly clean-up", isOn: $preferences.featureReminders.monthlyCleanUp)
             } header: { Text("More reminders").sectionText() }
         }

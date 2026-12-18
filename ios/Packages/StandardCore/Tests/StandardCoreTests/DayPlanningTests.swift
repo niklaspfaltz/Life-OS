@@ -326,6 +326,18 @@ private func timed(_ title: String, _ day: Int, _ from: Int, _ to: Int, calendar
         #expect(tasks[0].interval.start == date(2026, 6, 13, 10))
     }
 
+    @Test func customHabitDurationSurvivesRelaunchAndReservesTheCalendarInterval() throws {
+        let habit = HabitSnapshot(name: "Stretch", routine: .morning, createdAt: date(2026, 1, 1))
+        var profile = try JSONDecoder().decode(PlanningProfile.self, from: Data("{}".utf8))
+        #expect(profile.minutes(forHabit: habit.id) == 15)
+        profile.habitMinutes[habit.id.uuidString] = 35
+        let loaded = try JSONDecoder().decode(PlanningProfile.self, from: JSONEncoder().encode(profile))
+        let ideas = DaySuggestionEngine.suggest(for: free(wednesday, events: []), habits: [habit],
+                                                profile: loaded, calendar: testCalendar)
+        let idea = try #require(ideas.first { $0.kind == .habit })
+        #expect(idea.interval.duration == 35 * 60)
+    }
+
     @Test func habitsDueTodayAreSuggestedAtTheirTime() {
         let morning = HabitSnapshot(name: "Stretch", routine: .morning, createdAt: date(2026, 1, 1))
         let doneToday = HabitSnapshot(name: "Water", createdAt: date(2026, 1, 1), completionDays: [date(2026, 6, 10, 8)])

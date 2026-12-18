@@ -8,8 +8,19 @@ import WidgetKit
 // MARK: Shared pieces
 
 extension View {
-    func standardWidgetBackground() -> some View {
-        containerBackground(for: .widget) { StandardColor.background }
+    @ViewBuilder func standardWidgetBackground(shortcut: DeepLink, title: String) -> some View {
+        if SharedStore.shared.hasSharedContainer {
+            self.containerBackground(for: .widget) { StandardColor.background }
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(title, systemImage: "arrow.up.forward.app").font(.headline)
+                Text("Tap to open · Live data needs App Groups").font(.caption)
+                    .foregroundStyle(StandardColor.textSecondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .widgetURL(shortcut.url)
+            .containerBackground(for: .widget) { StandardColor.background }
+        }
     }
 }
 
@@ -150,7 +161,7 @@ struct TodayWidgetView: View {
             }
         }
         .widgetURL(DeepLink.module(.home).url)
-        .standardWidgetBackground()
+        .standardWidgetBackground(shortcut: .module(.home), title: "Life OS")
     }
 
     private var snapshot: WidgetSnapshot { entry.snapshot }
@@ -252,7 +263,7 @@ struct AgendaWidgetView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .widgetURL(DeepLink.module(.planner).url)
-        .standardWidgetBackground()
+        .standardWidgetBackground(shortcut: .module(.planner), title: "Planner")
     }
 
     private var limit: Int {
@@ -303,7 +314,7 @@ struct TasksWidgetView: View {
             Spacer(minLength: 0)
         }
         .widgetURL(DeepLink.module(.tasks).url)
-        .standardWidgetBackground()
+        .standardWidgetBackground(shortcut: .module(.tasks), title: "Tasks")
     }
 
     private var limit: Int {
@@ -364,7 +375,7 @@ struct HabitsWidgetView: View {
             Spacer(minLength: 0)
         }
         .widgetURL(DeepLink.module(.habits).url)
-        .standardWidgetBackground()
+        .standardWidgetBackground(shortcut: .module(.habits), title: "Habits")
     }
 }
 
@@ -414,7 +425,7 @@ struct FocusWidgetView: View {
             if family == .accessoryCircular { circular } else { small }
         }
         .widgetURL(DeepLink.module(.focus).url)
-        .standardWidgetBackground()
+        .standardWidgetBackground(shortcut: .module(.focus), title: "Focus")
     }
 
     private var circular: some View {
@@ -505,6 +516,6 @@ struct ProgressWidgetView: View {
             }
         }
         .widgetURL(DeepLink.module(.home).url)
-        .standardWidgetBackground()
+        .standardWidgetBackground(shortcut: .module(.home), title: "Life OS")
     }
 }

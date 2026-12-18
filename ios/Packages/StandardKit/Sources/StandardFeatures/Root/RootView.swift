@@ -113,9 +113,13 @@ public struct RootView: View {
             case .newJournalEntry: JournalEditor(entry: nil, day: Date())
             case .claudeRequests: NavigationStack { ClaudeRequestsView() }
             case .claudeConnect(let id): ClaudeConnectRequestView(requestID: id)
-            case .dayPlanner: DayPlannerView()
+            case .dayPlanner: DayPlannerView().onAppear {
+                    app.preferences.morningPlannerShownDay = DayMath.dayKey(Date(), calendar: app.store.planner.calendar)
+                }
             case .journal(.morning): JournalEditor(entry: nil, day: Date(), moment: .morning)
-            case .journal(.evening): EveningReflectionView()
+            case .journal(.evening): EveningReflectionView().onAppear {
+                    app.preferences.eveningReflectionShownDay = DayMath.dayKey(Date(), calendar: app.store.journal.calendar)
+                }
             case .prayer: NavigationStack { PrayerTodayView() }
             case .photoOfDay: NavigationStack { PhotoOfDaySheet() }
             case .mindfulPause(let app): MindfulPauseView(appName: app)
@@ -160,8 +164,17 @@ public struct RootView: View {
             guard phase == .active, watchesPower else { return }
             powerChanged(to: .current, active: true, opens: false)
         }
-        // Last, so the sheets and covers above get them too (an environment set inside a
-        // `.sheet` does not reach the sheet): the spacing, and every switch in the accent.
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                if sheet == nil && app.preferences.onboardingCompleted && app.pendingDeepLink == nil {
+                    app.openMorningPlannerIfDue()
+                    app.openEveningReflectionIfDue()
+                }
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+        // Apply these after presentation modifiers so sheets inherit the same styling.
         .environment(\.standardDensity, app.preferences.density)
         .toggleStyle(StandardToggleStyle())
     }

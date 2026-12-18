@@ -34,10 +34,11 @@ struct MailWaitingCard: View {
 
     private var waiting: some View {
         let mail = app.mail
-        let items = mail.waiting
-        let shown = showsAll ? Array(items.prefix(15)) : Array(items.prefix(4))
+        let items = mail.waiting.sorted { $0.received > $1.received }
+        let limit = app.preferences.mailSettings.recentCount
+        let shown = showsAll ? items : Array(items.prefix(limit))
         return VStack(alignment: .leading, spacing: StandardSpacing.s) {
-            SectionHeader("Waiting for your reply", actionTitle: items.count > 4 ? (showsAll ? "Less" : "All \(items.count)") : nil) {
+            SectionHeader("Waiting for your reply", actionTitle: items.count > limit ? (showsAll ? "Less" : "All \(items.count)") : nil) {
                 showsAll.toggle()
             }
             StandardCard(padding: StandardSpacing.xs) {

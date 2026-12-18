@@ -26,6 +26,11 @@ struct DayPlannerSettingsView: View {
             }
 
             Section {
+                MorningBriefingControls()
+                NavigationLink("Bedtime helper") { BedtimeSettingsView() }
+            } header: { Text("Start and end of day").sectionText() }
+
+            Section {
                 Toggle("Open in the morning", isOn: binding(\.morningPlanner))
                 if profile.morningPlanner {
                     MinutesTimePicker(title: "Until", minutes: Binding(

@@ -15,6 +15,10 @@ struct MapScreen: View {
     @State private var visibleRegion: MKCoordinateRegion?
     @State private var selection: String?
     @State private var query = ""
+    @FocusState private var searchFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var transitTime = Date()
+    @State private var transitLimit = 5
     @State private var results: [MKMapItem] = []
     @State private var searching = false
     @State private var travelMode: TravelMode = .walking
@@ -52,7 +56,7 @@ struct MapScreen: View {
             UserAnnotation()
             ForEach(places) { place in
                 Marker(place.name, systemImage: "star.fill", coordinate: place.coordinate)
-                    .tint(.yellow)
+                    .tint(.indigo)
                     .tag("place:\(place.id)")
             }
             ForEach(Array(results.enumerated()), id: \.offset) { index, item in
@@ -61,7 +65,10 @@ struct MapScreen: View {
             ForEach(stops) { stop in
                 if let coordinate = stop.coordinate {
                     Annotation(stop.name, coordinate: coordinate) {
-                        Image(systemName: "tram.circle.fill").font(.title3).foregroundStyle(.white, .blue)
+                        Image(systemName: "tram.fill").font(.headline).foregroundStyle(.white)
+                            .padding(7).background(.blue, in: Circle())
+                            .overlay(Circle().stroke(.white, lineWidth: 2))
+                            .shadow(color: .black.opacity(0.4), radius: 3)
                     }
                     .tag("stop:\(stop.id)")
                 }
@@ -86,15 +93,39 @@ struct MapScreen: View {
         .onMapCameraChange(frequency: .onEnd) { context in visibleRegion = context.region }
         .ignoresSafeArea(edges: .bottom)
         .safeAreaInset(edge: .bottom) { bottomPanel(services: services) }
-        .searchable(text: $query, prompt: "Search places")
-        .onSubmit(of: .search) { Task { await search() } }
+        .safeAreaInset(edge: .top) {
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(StandardColor.textSecondary)
+                TextField("Search places", text: $query)
+                    .focused($searchFocused)
+                    .submitLabel(.search)
+                    .onSubmit { Task { await search() } }
+                if !query.isEmpty {
+                    Button { query = ""; selection = nil } label: {
+                        Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                    }.accessibilityLabel("Clear search")
+                }
+            }
+            .foregroundStyle(StandardColor.textPrimary)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 48)
+            .background(StandardColor.surface, in: RoundedRectangle(cornerRadius: 16))
+            .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+            .padding(.horizontal).padding(.vertical, 6)
+        }
         .onChange(of: query) { _, text in
             if text.isEmpty {
                 results = []
                 resetDirections()
             }
         }
-        .onChange(of: selection) { _, _ in resetDirections() }
+        .onChange(of: selection) { _, _ in
+            resetDirections()
+            if let target = selectedTarget {
+                searchFocused = false
+                center(on: target.coordinate)
+            }
+        }
         .onChange(of: travelMode) { _, mode in
             guard showsDirections, let target = selectedTarget else { return }
             Task { await load(mode, to: target) }
@@ -119,7 +150,7 @@ struct MapScreen: View {
             switch which {
             case .themes: MapThemePicker().presentationDetents([.medium, .large])
             case .places: SavedPlacesView { place in
-                    position = .region(MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 1500, longitudinalMeters: 1500))
+                    center(on: place.coordinate)
                     selection = "place:\(place.id)"
                 }
             case .offline: OfflineMapsView(store: services.offline)
@@ -150,7 +181,7 @@ struct MapScreen: View {
                             }
                             .frame(width: 180, alignment: .leading)
                             .padding(StandardSpacing.s)
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                            .background(StandardColor.surface, in: RoundedRectangle(cornerRadius: 14))
                         }
                         .buttonStyle(.plain)
                     }
@@ -192,7 +223,7 @@ struct MapScreen: View {
             actions(target, services: services)
         }
         .padding(StandardSpacing.m)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: StandardRadius.sheet, style: .continuous))
+        .background(StandardColor.surface, in: RoundedRectangle(cornerRadius: StandardRadius.sheet, style: .continuous))
         .shadow(color: Color.black.opacity(0.15), radius: 18, y: 6)
         .padding(.horizontal, StandardSpacing.s)
         .padding(.bottom, StandardSpacing.s)
@@ -207,16 +238,17 @@ struct MapScreen: View {
                     .accessibilityHint("Starts step-by-step directions")
                     .accessibilityIdentifier("map.go")
             } else {
-                Button("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill") {
+                Button("Directions") {
                     Task { await showDirections(to: target, services: services) }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("map.directions")
             }
             if !target.isSaved {
-                Button("Save", systemImage: "star") { savePlace(target) }.buttonStyle(SecondaryButtonStyle())
+                Button { savePlace(target) } label: { Image(systemName: "star").frame(width: 44, height: 44) }
+                    .accessibilityLabel("Save place")
             }
-            Button("Maps", systemImage: "map") { openInMaps(target) }.buttonStyle(SecondaryButtonStyle())
+            Button { openInMaps(target) } label: { Image(systemName: "map").frame(width: 44, height: 44) }
                 .accessibilityLabel("Open in Apple Maps")
         }
     }
@@ -287,6 +319,14 @@ struct MapScreen: View {
 
     @ViewBuilder
     private var transitContent: some View {
+        if !showsTripSteps {
+            HStack {
+                DatePicker("Leave", selection: $transitTime, in: Date.now.addingTimeInterval(-60)...)
+                    .labelsHidden().accessibilityLabel("Departure time")
+                Button("Find") { updateTransit(limit: 5) }
+                    .disabled(loading.contains(.transit))
+            }
+        }
         if loading.contains(.transit) {
             loadingRow("Finding connections…")
         } else if let plan {
@@ -317,6 +357,14 @@ struct MapScreen: View {
         }
     }
 
+    private func updateTransit(limit: Int) {
+        guard let target = selectedTarget else { return }
+        transitLimit = limit
+        plan = nil
+        chosenTrip = nil
+        Task { await load(.transit, to: target) }
+    }
+
     private func tripList(_ plan: TransitPlan) -> some View {
         VStack(spacing: StandardSpacing.xs) {
             ForEach(plan.itineraries) { trip in
@@ -329,6 +377,10 @@ struct MapScreen: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Shows the steps and the way on the map")
+            }
+            if transitLimit < 16 {
+                Button("More connections") { updateTransit(limit: min(16, transitLimit + 6)) }
+                    .padding(.vertical, 6)
             }
         }
     }
@@ -401,19 +453,29 @@ struct MapScreen: View {
         if let visibleRegion { request.region = visibleRegion }
         do {
             let response = try await MKLocalSearch(request: request).start()
+            guard query.trimmingCharacters(in: .whitespaces) == text else { return }
+            searchFocused = false
             results = response.mapItems
             selection = nil
             if results.count == 1 { selection = "result:0" }
-            position = .automatic
+            if results.count == 1, let first = results.first { center(on: first.placemark.coordinate) }
+            else { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { position = .automatic } }
         } catch {
+            guard query.trimmingCharacters(in: .whitespaces) == text else { return }
             results = []
             self.error = "Nothing found for “\(text)”."
         }
     }
 
+    private func center(on coordinate: CLLocationCoordinate2D) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.48)) {
+            position = .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 1200, longitudinalMeters: 1200))
+        }
+    }
+
     private func locate(_ services: PlaceServices) async {
         if let location = await services.location.currentLocation() {
-            position = .region(MKCoordinateRegion(center: location.coordinate, latitudinalMeters: 1500, longitudinalMeters: 1500))
+            center(on: location.coordinate)
         } else if services.location.isDenied {
             error = "Location is off for Life OS. Turn it on in the Settings app → Life OS → Location."
         }
@@ -466,7 +528,8 @@ struct MapScreen: View {
             defer { loading.remove(mode) }
             planProblem = nil
             do {
-                let found = try await app.transit.plan(from: origin, to: GeoPoint(target.coordinate))
+                let found = try await app.transit.plan(from: origin, to: GeoPoint(target.coordinate),
+                                                       now: max(Date(), transitTime), limit: transitLimit)
                 guard selection == asked else { return }
                 plan = found
                 chosenTrip = found.itineraries.first?.id
@@ -500,11 +563,13 @@ struct MapScreen: View {
 
     private func fit(_ points: [GeoPoint]) {
         guard let area = Directions.area(points) else { return }
-        withAnimation(.easeInOut(duration: 0.35)) { position = .rect(area) }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { position = .rect(area) }
     }
 
     private func resetDirections() {
         showsDirections = false
+        transitTime = Date()
+        transitLimit = 5
         origin = nil
         routes = [:]
         routeSteps = [:]

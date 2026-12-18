@@ -22,6 +22,10 @@ public struct FreeTimeDayOverview: Hashable, Sendable {
     public var activeMinutes: Int
     /// Calendar entries that concern the user, within the active hours.
     public var calendarMinutes: Int
+    public var recordedSleepMinutes = 0
+    public var sleepMinutes = 0
+    public var travelMinutes = 0
+    public var productiveMinutes: Int { activeMinutes - freeMinutes }
     /// Focus sessions outside those entries, longest first.
     public var focus: [Focus]
     /// The rest of the active hours: the time to log.
@@ -55,12 +59,20 @@ public struct FreeTimeDayOverview: Hashable, Sendable {
     ///     and a session counts for at most the time it was focused.
     public static func build(day: Date, events: [AgendaEvent], rules: [AvailabilityRule], activeHours: ActiveHours,
                              focusSessions: [FocusSessionSnapshot], logged: [FreeTimeEntrySnapshot], screenTimeMinutes: Int?,
-                             calendar: Calendar) -> FreeTimeDayOverview {
+                             calendar: Calendar, sleep: [DateInterval] = [], travel: [DateInterval] = []) -> FreeTimeDayOverview {
         let availability = AvailabilityCalculator.day(day, events: events, rules: rules, activeHours: activeHours, now: nil,
                                                       calendar: calendar)
         let window = availability.window
         let busy = IntervalMath.merge(availability.busy.compactMap { $0.intersection(with: window) })
         var open = subtract(busy, from: [window])
+        // Count each minute once. Calendar takes priority, then recorded sleep, travel and focus.
+        func take(_ spans: [DateInterval]) -> Int {
+            let before = open.reduce(0.0) { $0 + $1.duration }
+            open = subtract(IntervalMath.merge(spans), from: open)
+            return Int(((before - open.reduce(0.0) { $0 + $1.duration }) / 60).rounded())
+        }
+        let sleepMinutes = take(sleep)
+        let travelMinutes = take(travel)
 
         var seconds: [String: (label: String, seconds: TimeInterval)] = [:]
         let sessions = focusSessions.sorted { $0.startedAt != $1.startedAt ? $0.startedAt < $1.startedAt : $0.id.uuidString < $1.id.uuidString }
@@ -83,9 +95,15 @@ public struct FreeTimeDayOverview: Hashable, Sendable {
         let focusMinutes = focus.reduce(0) { $0 + $1.minutes }
         let dayStart = calendar.startOfDay(for: day)
         let loggedMinutes = logged.filter { calendar.isDate($0.day, inSameDayAs: dayStart) }.reduce(0) { $0 + $1.minutes }
-        return FreeTimeDayOverview(day: dayStart, activeMinutes: activeMinutes, calendarMinutes: calendarMinutes, focus: focus,
-                                   freeMinutes: max(0, activeMinutes - calendarMinutes - focusMinutes), loggedMinutes: loggedMinutes,
+        var result = FreeTimeDayOverview(day: dayStart, activeMinutes: activeMinutes, calendarMinutes: calendarMinutes, focus: focus,
+                                   freeMinutes: max(0, activeMinutes - calendarMinutes - focusMinutes - sleepMinutes - travelMinutes), loggedMinutes: loggedMinutes,
                                    screenTimeMinutes: screenTimeMinutes)
+        let fullDay = DayMath.dayInterval(containing: day, calendar: calendar)
+        let asleep = IntervalMath.merge(sleep.compactMap { $0.intersection(with: fullDay) })
+        result.recordedSleepMinutes = Int((asleep.reduce(0) { $0 + $1.duration } / 60).rounded())
+        result.sleepMinutes = sleepMinutes
+        result.travelMinutes = travelMinutes
+        return result
     }
 
     /// The label as one tidy line, nil when there is nothing to show.

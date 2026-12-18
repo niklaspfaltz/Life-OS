@@ -93,8 +93,9 @@ public enum DaySuggestionEngine {
             case .evening: [.evening]
             case .anytime: []
             }
-            guard let interval = place(minutes: 15, times: times, notBefore: nil, in: &slots, calendar: calendar)
-                ?? place(minutes: 15, times: [], notBefore: nil, in: &slots, calendar: calendar) else { continue }
+            let minutes = profile.minutes(forHabit: habit.id)
+            guard let interval = place(minutes: minutes, times: times, notBefore: nil, in: &slots, calendar: calendar)
+                ?? place(minutes: minutes, times: [], notBefore: nil, in: &slots, calendar: calendar) else { continue }
             let streak = HabitStreakCalculator.streak(for: habit, today: day, calendar: calendar)
             let reason = streak.current > 1
                 ? "Keeps your streak of \(streak.current) \(streak.unit == .weeks ? "weeks" : "days") going"

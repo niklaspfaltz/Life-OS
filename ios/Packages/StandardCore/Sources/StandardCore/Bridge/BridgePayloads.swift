@@ -182,10 +182,11 @@ public struct BridgePayloadBuilder: Sendable {
         return BridgeRecord(module: .goals, kind: .goal, id: g.id.uuidString, updatedAt: updatedAt, payload: p.value)
     }
 
-    public func focusSession(_ s: FocusSessionSnapshot) -> BridgeRecord {
+    public func focusSession(_ s: FocusSessionSnapshot, taskID: UUID? = nil) -> BridgeRecord {
         var p = Fields()
         p["startedAt"] = date(s.startedAt)
         p["endedAt"] = date(s.endedAt)
+        p["taskId"] = taskID.map { .string($0.uuidString) }
         p["focusedSeconds"] = .number(s.focusedSeconds.rounded())
         p["label"] = nonEmpty(s.label)
         p["category"] = nonEmpty(s.category)

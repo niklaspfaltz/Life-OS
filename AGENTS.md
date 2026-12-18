@@ -21,6 +21,7 @@ the "Claimed work" table current so nothing is built twice.
 
 | What | Who | Branch / PR | Since |
 |---|---|---|---|
+| Travel and maps, Home and widgets, local daily review, sleep, task and habit time, mail | Codex | codex/daily-life-travel | 2026-12-18 |
 
 ## Checks before you push
 
