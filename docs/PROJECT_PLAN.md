@@ -156,12 +156,13 @@ CI runs on GitHub-hosted runners, free while the repository is public. From 2026
 GitHub started no job because of the account's billing; since 2026-12-18 it runs again.
 [CI on eb8628d](https://github.com/niklaspfaltz/Life-OS/actions/runs/50273085963) passed
 all four jobs, including the in-app Claude approval, account creation on a shared server
-and the simulator tour of Settings → Connections.
+and the simulator tour of Settings → Connections. The latest green run is
+[CI on c2c309f](https://github.com/niklaspfaltz/Life-OS/actions/runs/50293532189).
 
 | Item | Status |
 |---|---|
 | CI (StandardCore tests, backend tests, unsigned iOS build) | ✅ (all targets compile on Xcode 26, 0 errors, 0 warnings) |
-| Automated accessibility audit in the Simulator (Xcode audit on every screen; text checks at the largest text size) | ✅ passed in CI (eb8628d, iPhone 17 Pro, iOS 26.5) · 🟡 Focus failed at the largest text size on bba3d53; fix (text styles) waits for CI |
+| Automated accessibility audit in the Simulator (Xcode audit on every screen; text checks at the largest text size) | ✅ (passes in CI, c2c309f, iPhone 17 Pro, iOS 26.5; Focus uses text styles since it failed on bba3d53) |
 | Accessibility pass on device (VoiceOver, Dynamic Type) | ⏳ |
 | Performance profiling (Instruments) | ⏳ |
 | UI smoke test in the Simulator (launch, every tab, every More module, Settings pages, create a task) | ✅ (passes in CI, iPhone 17 Pro, iOS 26.5) |
