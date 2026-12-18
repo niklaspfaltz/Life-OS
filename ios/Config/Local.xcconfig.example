@@ -1,0 +1,7 @@
+// Copy to Local.xcconfig (ignored by git) and fill in.
+DEVELOPMENT_TEAM = ABCDE12345
+STANDARD_BUNDLE_PREFIX = com.yourname
+// Local backend in the Simulator:
+// STANDARD_BACKEND_URL = http:/$()/localhost:8787
+// Deployed backend:
+// STANDARD_BACKEND_URL = https:/$()/standard.example.com

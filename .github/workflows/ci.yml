@@ -1,0 +1,232 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: StandardCore tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift test --package-path ios/Packages/StandardCore
+
+  backend:
+    name: Backend typecheck and tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      # The hosted deployment uses a Postgres server (Neon); the default test run uses embedded Postgres.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: standard
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Tests against a Postgres server
+        run: npm run test:postgres
+        env:
+          TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/standard
+      - run: npm run build
+
+  checks:
+    name: Static checks (Dynamic Type)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/check-dynamic-type.py
+
+  ios:
+    # macOS runner minutes count 10x against the quota of a private repository.
+    name: iOS app build (Simulator, unsigned)
+    runs-on: macos-latest
+    # A full run takes about an hour; the UI tests alone about 40 minutes.
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: ios
+      - name: Pick a simulator
+        run: |
+          xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          def version(runtime):
+              return [int(n) for n in re.findall(r"\d+", runtime.split("iOS")[-1])]
+          ios = sorted((r for r in devices if ".iOS-" in r and devices[r]), key=version)
+          phone = next(d for d in devices[ios[-1]] if d["name"].startswith("iPhone"))
+          print(ios[-1], phone["name"], file=sys.stderr)
+          print("SIMULATOR_ID=" + phone["udid"])
+          ' >> "$GITHUB_ENV"
+      - name: Build app, widgets and UI tests
+        # Unsigned builds carry no entitlements, and CloudKit terminates an app that
+        # uses a container it is not entitled to. An empty container ID makes the app
+        # treat iCloud as unavailable, as it would on a device without iCloud.
+        run: |
+          status=0
+          xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD \
+            -destination "id=$SIMULATOR_ID" -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO STANDARD_CLOUDKIT_CONTAINER= build-for-testing > build.log 2>&1 || status=$?
+          xcodebuild -version
+          echo "== Swift compile steps per target"
+          grep -oE "SwiftCompile .*\(in target '[^']+'" build.log | sed -E "s/.*in target '([^']+)'/\1/" | sort | uniq -c
+          echo "== Errors"
+          grep -E "error:" build.log | sort -u | head -300
+          echo "== Warnings"
+          grep -E "warning:" build.log | sort -u | head -200
+          grep -E "(BUILD|TEST BUILD) (SUCCEEDED|FAILED)" build.log
+          exit $status
+      - name: Device build for sideloading (unsigned .ipa)
+        # An unsigned iPhone build that Sideloadly (or a similar tool) signs with the user's
+        # own Apple ID. Without iCloud and App Group entitlements the app keeps its data
+        # locally, which is why the CloudKit container is left empty here as well.
+        # The Life OS server comes from the repository variable STANDARD_BACKEND_URL (Settings →
+        # Secrets and variables → Actions → Variables); without it the app asks for a server.
+        env:
+          STANDARD_BACKEND_URL: ${{ vars.STANDARD_BACKEND_URL }}
+        run: |
+          status=0
+          xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            STANDARD_CLOUDKIT_CONTAINER= STANDARD_BACKEND_URL="$STANDARD_BACKEND_URL" build > device.log 2>&1 || status=$?
+          if [ $status -ne 0 ]; then grep -E "error:" device.log | sort -u | head -100; tail -20 device.log; exit $status; fi
+          app=build/device/Build/Products/Release-iphoneos/STANDARD.app
+          # The address is checked, not printed.
+          built=$(/usr/libexec/PlistBuddy -c "Print :StandardBackendURL" "$app/Info.plist" 2>/dev/null || true)
+          if [ "$built" != "$STANDARD_BACKEND_URL" ]; then echo "STANDARD_BACKEND_URL did not reach Info.plist"; exit 1; fi
+          if [ -n "$built" ]; then echo "Server address built in"; else echo "No server address built in"; fi
+          ls "$app/PlugIns"
+          mkdir -p ipa/Payload
+          cp -R "$app" ipa/Payload/
+          # Ad-hoc signature that carries the HealthKit entitlement: Sideloadly re-signs with
+          # the entitlements it finds, and without this one HealthKit refuses every request.
+          # iCloud, App Group, push and Sign in with Apple are left out; a free Apple ID
+          # cannot sign them.
+          cat > sideload.entitlements <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>com.apple.developer.healthkit</key><true/>
+            <key>com.apple.developer.healthkit.access</key><array/>
+          </dict></plist>
+          PLIST
+          payload=ipa/Payload/STANDARD.app
+          find "$payload" -depth \( -name "*.appex" -o -name "*.framework" -o -name "*.dylib" \) -exec codesign -f -s - {} \;
+          codesign -f -s - --entitlements sideload.entitlements "$payload"
+          codesign -d --entitlements - "$payload"
+          (cd ipa && zip -qry ../LifeOS-unsigned.ipa Payload)
+          ls -l LifeOS-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LifeOS-ipa
+          path: LifeOS-unsigned.ipa
+          retention-days: 30
+      - name: UI smoke test (launches the app, opens every screen)
+        # Boot the Simulator and wait until it has finished booting: when xcodebuild boots it
+        # itself, the first app launches can time out while the system is still starting up
+        # ("Timed out while acquiring background assertion").
+        # bootstatus can return while the Simulator is still settling after its first-boot data
+        # migration; xcodebuild then finds no device with this ID and runs no test at all. So
+        # wait until the Simulator is listed as booted, and if xcodebuild still finds no
+        # device, boot it again and run the tests once more.
+        run: |
+          status=0
+          boot() {
+            xcrun simctl boot "$SIMULATOR_ID" || true
+            xcrun simctl bootstatus "$SIMULATOR_ID" -b || true
+            for i in $(seq 1 60); do
+              xcrun simctl list devices | grep -q "$SIMULATOR_ID) (Booted)" && return 0
+              sleep 5
+            done
+            echo "The Simulator is not listed as booted"
+          }
+          run_tests() {
+            rm -rf TestResults.xcresult
+            xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD \
+              -destination "id=$SIMULATOR_ID" -resultBundlePath TestResults.xcresult \
+              -skip-testing:STANDARDUITests/ScreenshotTourTests \
+              CODE_SIGNING_ALLOWED=NO test-without-building > test.log 2>&1
+          }
+          boot
+          run_tests || status=$?
+          if grep -q "Unable to find a device matching the provided destination specifier" test.log; then
+            echo "xcodebuild found no Simulator and ran no test; booting it again"
+            boot
+            status=0
+            run_tests || status=$?
+          fi
+          grep -E "Test (Case|Suite)|error:|XCTAssert|failed|passed|ACCESSIBILITY|SCREENSHOT|DIAGNOSTIC" test.log | head -2500
+          xcrun xcresulttool get test-results summary --path TestResults.xcresult || true
+          exit $status
+      - name: Screenshot tour with sample data (light and dark; light run recorded)
+        # Screenshots and the recording are printed to the log (SCREENSHOT / VIDEO lines):
+        # artifacts cannot be downloaded from every environment that reads this log.
+        if: always()
+        run: |
+          status=0
+          # The test run leaves the Simulator shut down; appearance and recording need it booted.
+          xcrun simctl boot "$SIMULATOR_ID" || true
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          for appearance in light dark; do
+            xcrun simctl ui "$SIMULATOR_ID" appearance $appearance
+            if [ $appearance = light ]; then
+              xcrun simctl io "$SIMULATOR_ID" recordVideo --codec=h264 --force tour.mp4 > /dev/null 2>&1 &
+              recorder=$!
+            fi
+            TEST_RUNNER_TOUR_APPEARANCE=$appearance xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD \
+              -destination "id=$SIMULATOR_ID" -only-testing:STANDARDUITests/ScreenshotTourTests \
+              CODE_SIGNING_ALLOWED=NO test-without-building > tour-$appearance.log 2>&1 || status=$?
+            if [ $appearance = light ]; then kill -INT $recorder; wait $recorder || true; fi
+            grep -E "Test Case|error:|XCTAssert" tour-$appearance.log | head -50
+            grep -E "SCREENSHOT" tour-$appearance.log || true
+          done
+          xcrun simctl ui "$SIMULATOR_ID" appearance light
+          if [ -f tour.mp4 ]; then
+            ls -l tour.mp4
+            avconvert --preset Preset960x540 --source tour.mp4 --output tour-small.mp4 --replace > /dev/null 2>&1 || cp tour.mp4 tour-small.mp4
+            ls -l tour-small.mp4
+            base64 -i tour-small.mp4 | tr -d '\n' | fold -w 8000 | awk '{ printf "VIDEO %d %s\n", NR, $0 }'
+          fi
+          exit $status
+      - name: Export screenshots and crash reports
+        if: always()
+        run: |
+          mkdir -p screenshots
+          [ -d TestResults.xcresult ] && xcrun xcresulttool export attachments \
+            --path TestResults.xcresult --output-path screenshots || true
+          ls screenshots | head -50
+          python3 scripts/summarize-crash.py screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-smoke-screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 14

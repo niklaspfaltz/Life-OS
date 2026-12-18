@@ -1,0 +1,15 @@
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+node_modules/
+dist/
+.env
+*.sqlite
+*.sqlite-*
+.DS_Store
+coverage/
+ios/.typecheck/
+ios/Config/Local.xcconfig
+.vercel/

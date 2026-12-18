@@ -1,0 +1,27 @@
+// STANDARD build settings. Copy Local.xcconfig.example to Local.xcconfig (git-ignored) and
+// set your own values there; anything set in Local.xcconfig wins.
+
+// Your Apple Developer team ID (Xcode → Settings → Accounts).
+DEVELOPMENT_TEAM =
+
+// Reverse-DNS prefix you own. Bundle IDs, the App Group and the iCloud container follow it.
+STANDARD_BUNDLE_PREFIX = com.example
+
+STANDARD_APP_BUNDLE_ID = $(STANDARD_BUNDLE_PREFIX).standard
+STANDARD_APP_GROUP = group.$(STANDARD_BUNDLE_PREFIX).standard
+STANDARD_CLOUDKIT_CONTAINER = iCloud.$(STANDARD_BUNDLE_PREFIX).standard
+
+// Address of the STANDARD backend (only needed for Claude). Empty = Claude features off.
+// xcconfig treats "//" as a comment, so write the scheme as https:/$()/ (see ios/README.md).
+STANDARD_BACKEND_URL =
+
+// Optional OAuth client IDs for signing in to mail (public clients, no secret). Empty = that
+// sign-in is not offered; Gmail still works with an app password. See ios/README.md.
+STANDARD_GOOGLE_CLIENT_ID =
+STANDARD_MICROSOFT_CLIENT_ID =
+
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1
+CODE_SIGN_STYLE = Automatic
+
+#include? "Local.xcconfig"
