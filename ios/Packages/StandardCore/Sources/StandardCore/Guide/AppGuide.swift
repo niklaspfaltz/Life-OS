@@ -7,7 +7,7 @@ import Foundation
 public enum AppGuide {
     /// Raised when the guide gains something worth showing to people who already saw it:
     /// Home then offers "What's new" once.
-    public static let version = 12
+    public static let version = 13
 
     public struct Feature: Hashable, Sendable {
         public let title: String
@@ -84,6 +84,7 @@ public enum AppGuide {
                     Feature(title: "Habits", detail: "Daily, on some weekdays or a few times a week, with streaks and reminders."),
                     Feature(title: "Goals", detail: "Milestones, linked tasks and whether you are on pace."),
                     Feature(title: "Focus", detail: "Timer or pomodoro with a Live Activity on the Lock Screen."),
+                    Feature(title: "Clean up", detail: "Settings → Clean up lists tasks, habits and goals that look forgotten. Mark them done, archive them or keep them. Nothing is deleted."),
                 ],
                 choice: nil, settingsPath: "Settings → Notifications"),
         Chapter(id: "collect", title: "Collect and learn", symbol: AppModule.knowledge.symbol,

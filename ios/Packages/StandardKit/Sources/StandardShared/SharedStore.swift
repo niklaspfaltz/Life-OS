@@ -146,6 +146,8 @@ public enum DeepLink: Hashable, Sendable {
     /// Standby, at a page or at the first enabled page (`standard://standby/weather`). Opened by
     /// the Open Standby shortcut action, for example in a "when connected to power" automation.
     case standby(page: StandbyPage?)
+    /// Settings → Clean up (the monthly clean-up reminder opens it).
+    case cleanUp
 
     public init?(url: URL) {
         guard url.scheme == "standard", let host = url.host() else { return nil }
@@ -178,6 +180,7 @@ public enum DeepLink: Hashable, Sendable {
             self = .standby(page: page.flatMap { raw in
                 StandbyPage(rawValue: raw) ?? StandbyPage.allCases.first { $0.rawValue.lowercased() == raw.lowercased() }
             })
+        case ("cleanup", nil): self = .cleanUp
         case (let name, nil):
             guard let module = AppModule(rawValue: name) ?? AppModule.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() })
             else { return nil }
@@ -207,6 +210,7 @@ public enum DeepLink: Hashable, Sendable {
             components.queryItems = [URLQueryItem(name: "app", value: app)]
             return components.url!
         case .standby(let page): text = "standard://standby" + (page.map { "/\($0.rawValue)" } ?? "")
+        case .cleanUp: text = "standard://cleanup"
         }
         return URL(string: text)!
     }

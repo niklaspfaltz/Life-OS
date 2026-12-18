@@ -171,6 +171,21 @@ and the simulator tour of Settings → Connections. The latest green run is
 | Sideload build: unsigned iPhone `.ipa` from CI for Sideloadly | ✅ (built by CI, installed by the user; CI checks the HealthKit entitlement in it) · 🟡 Health on the device |
 | App icon (light, dark, tinted; sources in `design/app-icon`) | ✅ (rendered; check on the Home Screen of a device) |
 
+## Phase 9 — Owner's picks
+Nine ideas the owner chose on 2026-12-18 (design:
+`docs/superpowers/specs/2026-12-18-owner-picks-design.md`). Every new notification has its
+own switch, off by default.
+
+| Item | Status |
+|---|---|
+| 18 Clean up: stale tasks, habits and goals; Done, Archive or Keep; monthly reminder | ✅ rules (11 tests) · 🟡 app (waits for CI) · 🟡 device |
+| 13 Patterns: what good days have in common, on the device | ⏳ Claude, next |
+| 10 Appointment prep: notes and tasks linked to an appointment, a reminder before it | ⏳ Claude |
+| 17 Flashcards from learning notes, spaced repetition, Claude can add cards | ⏳ Claude |
+| 16 People: birthdays, keeping in touch, gift ideas | ⏳ Claude |
+| 7 Share sheet: links, text and photos into tasks, notes or the wishlist | ⏳ Claude |
+| 9 Morning briefing, 14 Bedtime helper, 19 Calm mode | ⏳ Codex |
+
 ## Next recommended steps
 
 1. On a Mac:

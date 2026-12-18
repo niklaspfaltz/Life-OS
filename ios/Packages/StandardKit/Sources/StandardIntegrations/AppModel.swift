@@ -196,7 +196,7 @@ public final class AppModel {
         Task { await mail.checkIfNeeded() }
         Task { await weather.refresh() }
         // Prayer times move a little every day, so their reminders are re-planned on each open.
-        if preferences.faith.remindersOn { rescheduleReminders() }
+        if preferences.faith.remindersOn || replansFeatureRemindersOnOpen { rescheduleReminders() }
         Task {
             await bridge.sync()
             await bridge.refreshStatus()
@@ -442,7 +442,8 @@ public final class AppModel {
 
     private func dataDidChange(_ domains: Set<DataDomain>) {
         if domains.contains(.tasks) || domains.contains(.habits) || domains.contains(.events)
-            || (domains.contains(.journal) && preferences.photoOfDayReminder != nil) { rescheduleReminders() }
+            || (domains.contains(.journal) && preferences.photoOfDayReminder != nil)
+            || featureRemindersDepend(on: domains) { rescheduleReminders() }
         if !domains.subtracting([.claude, .profile]).isEmpty { refreshSnapshot() }
         if domains.contains(where: { $0.aiModule != nil }) { bridge.markDirty() }
     }
@@ -457,7 +458,8 @@ public final class AppModel {
     private func rescheduleReminders() {
         reminders.reschedule(tasks: store.tasks.openTasks(), habits: store.habits.habits(), events: upcomingEventReminders(),
                              preferences: preferences.notifications, journal: preferences.journalSchedule,
-                             timed: prayerReminders() + photoReminders() + screenTimeReminders(), calendar: store.tasks.calendar)
+                             timed: prayerReminders() + photoReminders() + screenTimeReminders() + featureTimedReminders(),
+                             calendar: store.tasks.calendar)
     }
 
     // MARK: Faith

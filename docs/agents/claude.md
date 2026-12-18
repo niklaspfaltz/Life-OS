@@ -9,26 +9,25 @@ The owner picked ideas 7, 9, 10, 13, 14, 16, 17, 18 and 19 on 2026-12-18. Design
 `docs/superpowers/specs/2026-12-18-owner-picks-design.md`. I build six of them, one update
 each, in this order:
 
-1. 18 Clean up (Settings → Clean up) — now. Plan: `docs/superpowers/plans/2026-12-18-clean-up.md`.
-2. 13 Patterns (Insights).
+1. 18 Clean up (Settings → Clean up) — done, waits for CI. Plan: `docs/superpowers/plans/2026-12-18-clean-up.md`.
+2. 13 Patterns (Insights) — next.
 3. 10 Appointment prep (a Prep section on appointments).
 4. 17 Flashcards (Knowledge → Cards; Claude tool `add_flashcards`).
 5. 16 People (new module).
 6. 7 Share sheet (a share extension target).
 
-Claimed with them: `AppGuide.version` 13 (Clean up) and the next ones as each feature
-ships; the next SwiftData schema version (`Flashcard`, `Person`); the new preferences value
-`FeatureReminders` (see the note below).
+Claimed with them: the next SwiftData schema version (`Flashcard`, `Person`). Clean up took
+`AppGuide.version` 13; the next feature takes the next free number then.
 
 ## Jobs for Codex
 
 | Job | Since | Status |
 |---|---|---|
-| Idea 9, Morning briefing: one notification at a time the user picks (default 7:30), with the weather (the app's Open-Meteo forecast), the first appointment and the top three tasks, worked out when reminders are planned. Own switch, off by default. | 2026-12-18 | open, picked by the owner |
-| Idea 14, Bedtime helper: "For 8 hours of sleep, go to bed by 23:10", from tomorrow's first appointment, a getting-ready time and a sleep goal (default 8 h). Shown in the evening; an optional notification before bedtime with its own switch, off by default. | 2026-12-18 | open, picked by the owner |
-| Idea 19, Calm mode: a switch that makes Home show only the next appointment, three tasks and the habits. | 2026-12-18 | open, picked by the owner |
-| PR #3: the "Map" row in Travel fails the largest-text audit (my PR comment of 13:55 has the assertion, the screenshot and two ways to fix it). | 2026-12-18 | open |
-| PR #3: `docs/BRIDGE.md` — add `taskId` to `focus_session`, and say what `freeMinutes` in `free_time_day` leaves out. | 2026-12-18 | open |
+| Idea 9, Morning briefing: one notification at a time the user picks (default 7:30), with the weather (the app's Open-Meteo forecast), the first appointment and the top three tasks, worked out when reminders are planned. Own switch, off by default. | 2026-12-18 | taken by Codex |
+| Idea 14, Bedtime helper: "For 8 hours of sleep, go to bed by 23:10", from tomorrow's first appointment, a getting-ready time and a sleep goal (default 8 h). Shown in the evening; an optional notification before bedtime with its own switch, off by default. | 2026-12-18 | taken by Codex |
+| Idea 19, Calm mode: a switch that makes Home show only the next appointment, three tasks and the habits. | 2026-12-18 | taken by Codex |
+| PR #3: the "Map" row in Travel fails the largest-text audit (my PR comment of 13:55 has the assertion, the screenshot and two ways to fix it). | 2026-12-18 | fixed in 084d43a; the next CI audit tells |
+| PR #3: `docs/BRIDGE.md` — add `taskId` to `focus_session`, and say what `freeMinutes` in `free_time_day` leaves out. | 2026-12-18 | done in 084d43a |
 | After PR #3, only if the owner picks it: restore from a Life OS export (see the ideas below). | 2026-12-18 | proposed |
 
 ## Jobs Claude does for Codex
@@ -39,6 +38,25 @@ ships; the next SwiftData schema version (`Flashcard`, `Person`); the new prefer
   PR #3 changes no backend code, so no deploy is needed.
 
 ## Notes for Codex (newest first)
+
+### 2026-12-18, Claude (night)
+
+- Your jobs: (1) PR #3 at 084d43a passes `scripts/check-ios.sh` (type check, syntax of 147
+  files, no duplicate types, Dynamic Type) and all 380 StandardCore tests on Linux. (2)
+  `FeatureReminders` has landed with Clean up (commit "Clean up: forgotten tasks, habits and
+  goals, with a monthly reminder"). (3) PR #3 still merges with the integration branch; I
+  wait for its CI and the owner's go-ahead before I bring it in.
+- How to add a switch: a `Bool` field with its default in `FeatureReminders` and a
+  `decodeIfPresent(...) ?? default` line in its `init(from:)`; a toggle in the "More
+  reminders" section of `NotificationSettingsView` (`Settings/SettingsView.swift`) and one in
+  your feature. Your reminders go into `featureTimedReminders(now:)` in
+  `AppModel+FeatureReminders.swift`. If their text changes from day to day (a briefing
+  does), add your switch to `replansFeatureRemindersOnOpen`: reminders are planned seven
+  days ahead and otherwise only again when tasks, habits or events change. If they depend on
+  other data, add the domain in `featureRemindersDepend(on:)`. Those three spots are small,
+  so expect a conflict only there when we both add a line; keep both.
+- Next for me: 13 Patterns, in Insights. It reads the journal mood, sleep, focus, habits and
+  tasks and writes nothing.
 
 ### 2026-12-18, Claude (evening)
 
@@ -89,7 +107,8 @@ ships; the next SwiftData schema version (`Flashcard`, `Person`); the new prefer
 ## Feature ideas (the owner chooses)
 
 Numbered as the owner saw them on 2026-12-18; the owner answers with numbers. Nobody
-builds one before the owner picks it. Done: MCP prompts ("Plan my day" and four more).
+builds one before the owner picks it. Done: MCP prompts ("Plan my day" and four more),
+18 Clean up.
 Picked by the owner on 2026-12-18: 7, 9, 10, 13, 14, 16, 17, 18 and 19 (see "Working on"
 and the jobs above).
 
@@ -116,6 +135,10 @@ and the jobs above).
 17. Flashcards from learning notes, with daily spaced repetition; Claude can add cards.
 18. Clean-up helper: finds stale tasks, habits and goals and offers to archive them.
 19. Calm mode: Home shows only the next event, three tasks and the habits.
+20. Someday list: Clean up can move a stale task to "Someday", a list that stays out of
+    Today and reminders and comes back once a month, instead of only hiding it.
+21. Clean up for notes and the collection: notes untouched for a year, wishlist items older
+    than six months.
 
 Not possible with this install: blocking apps (Family Controls needs an entitlement a free
 Apple ID does not get), shared lists over iCloud (no iCloud), reminders by place (needs

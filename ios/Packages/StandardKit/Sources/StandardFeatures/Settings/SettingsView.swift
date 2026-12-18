@@ -63,6 +63,9 @@ struct SettingsView: View {
                 SettingsRow("Notifications", symbol: "bell", id: "notifications") {
                     NotificationSettingsView()
                 }
+                SettingsRow("Clean up", symbol: "archivebox", value: cleanUpSummary, id: "cleanup") {
+                    CleanUpView()
+                }
                 SettingsRow("Apple Health", symbol: AppModule.health.symbol,
                             value: preferences.healthConnected ? "Connected" : nil, id: "health") {
                     HealthSettingsView()
@@ -133,6 +136,13 @@ struct SettingsView: View {
     private var mailSummary: String? {
         let count = app.mail.accounts.count
         return count == 0 ? nil : "\(count) mailbox\(count == 1 ? "" : "es")"
+    }
+
+    /// How many items Clean up lists, if any.
+    private var cleanUpSummary: String? {
+        _ = app.store.changes.revision
+        let count = app.cleanUpItems().count
+        return count > 0 ? "\(count)" : nil
     }
 
     private var claudeSummary: String {
@@ -760,6 +770,9 @@ struct NotificationSettingsView: View {
                     InfoRow("Journal", value: preferences.journalSchedule.reminders ? preferences.journalSchedule.summary : "Off")
                 }
             } header: { Text("Daily routines").sectionText() }
+            Section {
+                Toggle("Monthly clean-up", isOn: $preferences.featureReminders.monthlyCleanUp)
+            } header: { Text("More reminders").sectionText() }
         }
         .scrollContentBackground(.hidden)
         .standardScreen()

@@ -1711,6 +1711,33 @@ build its address into the CI app, so nobody has to type an address or a key.
   AGENTS.md), so their notes never conflict. This entry stands before the previous one so
   that Codex's open PR #3, which adds its entry at the end of this log, still merges.
 
+## 2026-12-18 — Clean up: forgotten tasks, habits and goals (owner's pick 18)
+
+* The owner picked nine ideas (7, 9, 10, 13, 14, 16, 17, 18, 19) and asked that every new
+  notification be the user's choice. Design:
+  `docs/superpowers/specs/2026-12-18-owner-picks-design.md`. Claude builds 18, 13, 10, 17,
+  16 and 7 in that order, one update each; Codex took 9, 14 and 19. Plan for this one:
+  `docs/superpowers/plans/2026-12-18-clean-up.md`.
+* Settings → Clean up lists tasks more than 30 days overdue, or without a due date and
+  unchanged for 60 days; habits due but not done for 30 days; goals with no progress for 60
+  days or more than 30 days past their deadline. Tasks get Done, habits and goals Archive,
+  and everything Keep, which hides it for 60 days. Nothing is deleted. Days are calendar
+  days, so the change of the clocks does not move them (`StandardCore/CleanUp/CleanUp.swift`,
+  11 tests). The list follows changes made anywhere, Claude's included.
+* The notification switches of the new features live in one value, `FeatureReminders`,
+  under its own key; a field an older build did not store reads as off (1 test). The first
+  one is a monthly reminder on the 1st at 10:00, sent only when Clean up will list something
+  then. It is off by default and has a switch on the Clean up screen and under Settings →
+  Notifications → More reminders. Reminders are planned a week ahead, so while it is on the
+  app plans them again on each open and when a goal changes.
+* `standard://cleanup` opens the screen; the reminder uses it. The guide (version 13, so
+  Home offers "What's new" once) lists Clean up under Habits, goals and focus.
+* Checks: StandardCore 385 tests pass; `scripts/check-ios.sh` passes (type check with
+  `AppModel`, syntax of 150 files, no duplicate types, Dynamic Type). The Xcode build waits
+  for CI.
+* Codex's PR #3 at 084d43a: `scripts/check-ios.sh` and the 380 StandardCore tests pass on
+  Linux, and it still merges with this branch.
+
 ## 2026-12-18 — Largest-text audit on Focus; a page at the server's address
 
 * [CI run 50282225569](https://github.com/niklaspfaltz/Life-OS/actions/runs/50282225569)
