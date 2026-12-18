@@ -133,7 +133,7 @@ Anthropic API proxy were removed.
 | Automatic routine: the user's Claude checks in twice a day as scheduled tasks in their Claude account (times and steps in Settings → Claude → Claude apps; Life OS writes the message for Claude): plan the day, draft replies, rate free time, plan tomorrow; only proposals, drafts and ratings | ✅ message and rules (tested) · ✅ compiles (d81026a) · 🟡 with a real Claude account |
 | Sign in with Apple; debug-only developer sign-in | 🟡 |
 | Personal server: set up on the first device, sign in with an account key (no Apple account needed) | ✅ backend (tested, deployed) · ✅ app compiles (d81026a) · 🟡 on the device |
-| Shared server: anyone with the app creates an account with its own key (`OPEN_SIGN_UP`), limits per address and per day; server address built into the CI app (`STANDARD_BACKEND_URL` repository variable) | ✅ backend (tested, deployed, sign-up checked on production) · 🟡 repository variable (set by the owner), Xcode build (CI blocked by billing), device |
+| Shared server: anyone with the app creates an account with its own key (`OPEN_SIGN_UP`), limits per address and per day; server address built into the CI app (`STANDARD_BACKEND_URL` repository variable) | ✅ backend (tested, deployed, sign-up checked on production) · ✅ app compiles (eb8628d) · 🟡 repository variable (set by the owner), creating an account on a device |
 | Server address in Settings (replaces the built-in one; switching signs out and pauses sharing with Claude apps) | ✅ rules (tested) · ✅ app compiles (d81026a) · 🟡 on the device |
 
 ## Phase 7 — External MCP
@@ -144,19 +144,18 @@ Anthropic API proxy were removed.
 | Scoped permissions, audit log, pending deletions | ✅ (tested) |
 | Bridge wire contract (Swift ↔ TS, docs/BRIDGE.md) | ✅ (tested on both sides) |
 | App bridge sync (mirror upload, command apply, acks) | ✅ type-checked |
-| Claude apps screen (link, QR, pairing code, connected apps, revoke, disconnect all) | 🟡 new approval sheet needs Xcode and device checks |
+| Claude apps screen (link, QR, pairing code, connected apps, revoke, disconnect all) | ✅ compiles with the in-app approval sheet (eb8628d), smoke test passes · 🟡 approving on a device |
 | Background push so commands are applied without opening the app (APNs, debounced, token only for the answering device) | ✅ backend (tested) · 🟡 app |
 | Backend Docker image | ✅ runtime stage verified · build stage not run here (no npm access inside docker build) |
 | Postgres data layer (Neon/`pg`, embedded PGlite locally), rate limits in the database | ✅ (94 tests on PGlite and Postgres 17) |
 | Free hosting on Vercel with Neon (function, daily housekeeping cron, `backend/README.md`) | ✅ deployed and checked (health, options, OAuth metadata, MCP auth) · 🟡 first cron run, app against it |
 
 ## Phase 8 — Quality
-CI runs on GitHub-hosted runners, free while the repository is public. Since 2026-12-16
-GitHub starts no job until the account's billing is fixed (Settings → Billing & plans: a
-failed payment or the spending limit), so the in-app Claude approval (3cd2127 and later)
-has not been built in Xcode yet.
-[CI on 5e7cee6](https://github.com/niklaspfaltz/Life-OS/actions/runs/49238446110) passed
-all four jobs, including the simulator tour of Settings → Connections.
+CI runs on GitHub-hosted runners, free while the repository is public. From 2026-12-16
+GitHub started no job because of the account's billing; since 2026-12-18 it runs again.
+[CI on eb8628d](https://github.com/niklaspfaltz/Life-OS/actions/runs/50273085963) passed
+all four jobs, including the in-app Claude approval, account creation on a shared server
+and the simulator tour of Settings → Connections.
 
 | Item | Status |
 |---|---|

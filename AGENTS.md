@@ -21,7 +21,6 @@ the "Claimed work" table current so nothing is built twice.
 
 | What | Who | Branch / PR | Since |
 |---|---|---|---|
-| Shared server: anyone with the app can create an account; server address built into the CI app (`OPEN_SIGN_UP`, `STANDARD_BACKEND_URL`) | Claude | `claude/adoring-hypatia-pocgvn` | 2026-12-18 |
 
 ## Checks before you push
 
@@ -30,9 +29,10 @@ the "Claimed work" table current so nothing is built twice.
   types, Dynamic Type) and `scripts/test-core.sh` (StandardCore tests, needs Docker).
 - SwiftUI and the app build only in CI (Xcode on macOS). The owner has no Mac and
   installs the CI artifact `LifeOS-ipa`.
-- Since 2026-12-16 GitHub starts no CI job ("recent account payments have failed or
-  your spending limit needs to be increased"). Until the owner fixes billing, say
-  which checks ran locally and that the Xcode build is still open.
+- CI runs on every push to a pull request: StandardCore tests, backend, static checks,
+  and the iOS job (Xcode build, IPA, UI smoke test, screenshot tour, about 50 minutes).
+  If GitHub starts no job (billing), say which checks ran locally and that the Xcode
+  build is still open.
 
 ## House rules
 

@@ -1671,3 +1671,17 @@ build its address into the CI app, so nobody has to type an address or a key.
 * The repository variable could not be set from here (the session's GitHub proxy
   refuses Actions settings). The owner sets `STANDARD_BACKEND_URL` under Settings →
   Secrets and variables → Actions → Variables.
+
+## 2026-12-18 — CI runs again: approval sheet and account creation compile
+
+* GitHub starts jobs again. [CI run 50273085963](https://github.com/niklaspfaltz/Life-OS/actions/runs/50273085963)
+  on `eb8628d` passed all four jobs: StandardCore tests, backend, Dynamic Type, and the
+  iOS job (Xcode build of app, widgets and UI tests; unsigned IPA; UI smoke test that
+  opens every screen; screenshot tour). It is the first Xcode build of Codex's in-app
+  approval sheet, the preselected modules and *Create account*. No warning in the
+  changed files.
+* The IPA (`LifeOS-ipa`) has no server address yet ("No server address built in"):
+  the repository variable is not set. With this build the address is typed once in
+  Settings → Account; once the variable is set, the next CI run builds it in.
+* `AGENTS.md`: the billing note became a line about what CI runs; the shared-server
+  claim is removed because the work is in the integration branch.
