@@ -45,45 +45,45 @@ struct TransitConnectionRow: View {
         let leave = connection.departure.best.addingTimeInterval(TimeInterval(-walkMinutes * 60))
         let minutes = TransitPlanner.minutesUntil(leave, now: now)
         Button { details = true } label: {
-        HStack(alignment: .top, spacing: StandardSpacing.s) {
-            VStack(alignment: .leading, spacing: 2) {
-                if !Calendar.current.isDate(connection.departure.best, inSameDayAs: now) {
-                    Text(connection.departure.best.formatted(.dateTime.weekday().day().month())).font(StandardFont.caption)
-                }
-                HStack(spacing: 6) {
-                    Text(connection.departure.planned.formatted(date: .omitted, time: .shortened))
-                        .font(StandardFont.headline.monospacedDigit())
-                        .strikethrough(connection.departure.delayMinutes.map { $0 != 0 } ?? false, color: StandardColor.textTertiary)
-                    if let expected = connection.departure.expected, connection.departure.delayMinutes != 0 {
-                        Text(expected.formatted(date: .omitted, time: .shortened))
+            HStack(alignment: .top, spacing: StandardSpacing.s) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if !Calendar.current.isDate(connection.departure.best, inSameDayAs: now) {
+                        Text(connection.departure.best.formatted(.dateTime.weekday().day().month())).font(StandardFont.caption)
+                    }
+                    HStack(spacing: 6) {
+                        Text(connection.departure.planned.formatted(date: .omitted, time: .shortened))
                             .font(StandardFont.headline.monospacedDigit())
-                            .foregroundStyle(StandardColor.destructive)
+                            .strikethrough(connection.departure.delayMinutes.map { $0 != 0 } ?? false, color: StandardColor.textTertiary)
+                        if let expected = connection.departure.expected, connection.departure.delayMinutes != 0 {
+                            Text(expected.formatted(date: .omitted, time: .shortened))
+                                .font(StandardFont.headline.monospacedDigit())
+                                .foregroundStyle(StandardColor.destructive)
+                        }
+                        DelayBadge(time: connection.departure)
                     }
-                    DelayBadge(time: connection.departure)
+                    HStack(spacing: 4) {
+                        ForEach(Array(connection.legs.filter { !$0.isWalk }.prefix(3).enumerated()), id: \.offset) { _, leg in
+                            LineChip(leg: leg)
+                        }
+                        if let ride = connection.firstRide, ride.from.id != connection.from.id {
+                            Text("Board at \(ride.from.name)").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                        } else if let direction = connection.firstRide?.direction {
+                            Text("→ \(direction)").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary).lineLimit(1)
+                        }
+                    }
+                    Text(detail).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary).lineLimit(1)
                 }
-                HStack(spacing: 4) {
-                    ForEach(Array(connection.legs.filter { !$0.isWalk }.prefix(3).enumerated()), id: \.offset) { _, leg in
-                        LineChip(leg: leg)
-                    }
-                    if let ride = connection.firstRide, ride.from.id != connection.from.id {
-                    Text("Board at \(ride.from.name)").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
-                } else if let direction = connection.firstRide?.direction {
-                        Text("→ \(direction)").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary).lineLimit(1)
-                    }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(leave < now.addingTimeInterval(-60) ? "Past" : minutes <= 0 ? "Now" : minutes < 60 ? "\(minutes) min" : leave.formatted(date: .omitted, time: .shortened))
+                        .font(StandardFont.headline)
+                        .foregroundStyle(minutes <= 2 ? StandardColor.warning : StandardColor.textPrimary)
+                    Text(walkMinutes > 0 ? "leave" : "departs").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
                 }
-                Text(detail).font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary).lineLimit(1)
             }
-            Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(leave < now.addingTimeInterval(-60) ? "Past" : minutes <= 0 ? "Now" : minutes < 60 ? "\(minutes) min" : leave.formatted(date: .omitted, time: .shortened))
-                    .font(StandardFont.headline)
-                    .foregroundStyle(minutes <= 2 ? StandardColor.warning : StandardColor.textPrimary)
-                Text(walkMinutes > 0 ? "leave" : "departs").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
-            }
-        }
-        .padding(.vertical, 2)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
         }
         .buttonStyle(.plain)
         .accessibilityHint("Show stops, platforms and changes")

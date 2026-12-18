@@ -8,6 +8,7 @@ import StandardIntegrations
 /// entries if you like ("after football, the bus home"), and the map.
 struct TravelView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editing: TransitRoute?
     @State private var creating = false
     @State private var pendingDelete: TransitRoute?
@@ -18,7 +19,15 @@ struct TravelView: View {
         List {
             Section {
                 NavigationLink { MapScreen() } label: {
-                    Label("Map", systemImage: "map")
+                    HStack(spacing: StandardSpacing.s) {
+                        if !typeSize.isAccessibilitySize {
+                            Image(systemName: "map").accessibilityHidden(true)
+                        }
+                        Text("Map")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .layoutPriority(1)
+                    }
+                    .padding(.vertical, typeSize.isAccessibilitySize ? 10 : 0)
                 }
                 .accessibilityIdentifier("travel.map")
             } footer: {
@@ -123,7 +132,7 @@ struct RouteCard: View {
     }
 }
 
-/// On Home: the trip that belongs to an entry ending or starting within the next three hours.
+/// The next event-linked journey, even when the event is several days away.
 struct TransitHomeCard: View {
     @Environment(AppModel.self) private var app
     let now: Date
@@ -131,14 +140,18 @@ struct TransitHomeCard: View {
     var body: some View {
         let events = app.upcomingEvents(hours: 7 * 24, now: now)
         let active = app.transit.orderedRoutes(events: events, now: now).compactMap { route -> (TransitRoute, TransitQuery)? in
-            guard route.timing != .now, let query = TransitPlanner.query(for: route, events: events, now: now),
-                  query.time.timeIntervalSince(now) < 3 * 3600 else { return nil }
+            guard route.timing != .now, let query = TransitPlanner.query(for: route, events: events, now: now) else { return nil }
             return (route, query)
         }
-        if let first = active.first {
+        let next = active.first { route, query in
+            let state = app.transit.state(for: route)
+            return state.query?.event == query.event && state.connections.contains { $0.departure.best >= now }
+        }
+        if let first = next ?? active.first {
             let route = first.0
             let query = first.1
             let state = app.transit.state(for: route)
+            let rides = state.query?.event == query.event ? TransitPlanner.upcoming(state.connections, now: now, limit: 2) : []
             VStack(alignment: .leading, spacing: StandardSpacing.s) {
                 SectionHeader("Your ride", actionTitle: "Travel") { app.pendingDeepLink = .module(.travel) }
                 StandardCard(padding: StandardSpacing.s) {
@@ -147,11 +160,11 @@ struct TransitHomeCard: View {
                         Text("\(route.from.name) → \(route.to.name)").font(StandardFont.callout)
                         if let error = state.error {
                             Text(error).font(StandardFont.caption).foregroundStyle(StandardColor.warning)
-                        } else if state.connections.isEmpty {
-                            Text(state.isLoading ? "Looking up connections…" : "No connections yet.")
+                        } else if rides.isEmpty {
+                            Text(state.isLoading ? "Looking up connections…" : "No matching departures. Open Travel to check other times.")
                                 .font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
                         }
-                        ForEach(state.connections.filter { $0.departure.best > now.addingTimeInterval(-30) }.prefix(2)) { connection in
+                        ForEach(rides) { connection in
                             TransitConnectionRow(connection: connection, now: now, walkMinutes: 0)
                         }
                     }
@@ -213,13 +226,14 @@ private struct Timetable: View {
             defer { if !Task.isCancelled { loading = false } }
             do {
                 try await Task.sleep(for: .milliseconds(350))
-                let result = try await app.transit.connections(for: route, query: query, page: arrival ? -current : current)
+                let batch = try await app.transit.connections(for: route, query: query, page: arrival ? -current : current)
+                let result = batch.filter { TransitPlanner.matchesTime($0, query: query) }
                 try Task.checkCancellation()
                 let existing = Set(rides.map(\.id))
                 let fresh = result.filter { !existing.contains($0.id) }
                 rides = (rides + fresh).sorted { $0.departure.best < $1.departure.best }
-                exhausted = fresh.isEmpty || current >= 10
-                if fresh.isEmpty { message = "No more connections at this time." }
+                exhausted = batch.isEmpty || current >= 10
+                if fresh.isEmpty { message = exhausted ? "No more connections at this time." : "No matching connections on this page." }
             } catch {
                 if !Task.isCancelled { message = "Could not load connections. Try another time." }
             }

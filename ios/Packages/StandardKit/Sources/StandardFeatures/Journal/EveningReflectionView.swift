@@ -47,6 +47,10 @@ struct EveningReflectionView: View {
             .errorAlert($error)
         }
         .onAppear(perform: load)
+        .task {
+            await app.recoverTodayTravel()
+            if let review { overview = app.freeTimeOverview(for: review.day) }
+        }
         .onChange(of: app.recentSleep) { _, _ in
             if let review { overview = app.freeTimeOverview(for: review.day) }
         }

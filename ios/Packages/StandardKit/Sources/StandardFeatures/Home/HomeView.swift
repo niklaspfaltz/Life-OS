@@ -48,7 +48,9 @@ struct HomeView: View {
                     } else {
                         if app.claudeRequestCount > 0 { claudeBanner }
                         NextPrayerLine(now: now)
-                        if !app.transit.routes.isEmpty { TransitHomeCard(now: now) }
+                        if !app.transit.routes.isEmpty {
+                            TimelineView(.everyMinute) { tick in TransitHomeCard(now: tick.date) }
+                        }
                         if AppGuide.offersWhatsNew(seenVersion: app.preferences.guideVersionSeen,
                                                    onboardingCompleted: app.preferences.onboardingCompleted) { whatsNew }
                     }

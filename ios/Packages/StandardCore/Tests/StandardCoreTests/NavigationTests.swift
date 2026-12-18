@@ -70,6 +70,23 @@ import Testing
         #expect(TransitItineraryPlanner.itineraries([connection(from: bare, departIn: 10, arriveIn: 30)], from: home, to: destination, now: now).isEmpty)
     }
 
+    @Test func aProviderWalkToAStationDoesNotChangeTheDoorToPlatformTime() throws {
+        let direct = connection(from: nearStop, departIn: 12, arriveIn: 30)
+        var via = direct
+        via.from = otherStop
+        via.departure = TransitTime(planned: now.addingTimeInterval(6 * 60))
+        via.legs.insert(TransitLeg(line: nil, category: nil, direction: nil, from: otherStop, to: nearStop,
+                                   departure: via.departure, arrival: direct.departure, platform: nil, isWalk: true), at: 0)
+        let trips = TransitItineraryPlanner.itineraries([via, direct], from: home, to: destination, now: now)
+        #expect(trips.count == 1)
+        let trip = try #require(trips.first)
+        #expect(trip.connection.from == nearStop)
+        #expect(trip.walkToStop == 120)
+        let steps = TransitSteps.steps(for: trip, from: home, to: destination, destinationName: "End")
+        #expect(steps.first?.duration == trip.walkToStop)
+        #expect(steps.first?.place == nearStop.name)
+    }
+
     @Test func stepsForATripByPublicTransport() throws {
         let trip = TransitItinerary(connection: connection(from: nearStop, departIn: 8, arriveIn: 25), walkToStop: 120, walkFromStop: 60)
         let steps = TransitSteps.steps(for: trip, from: home, to: destination, destinationName: "Office")

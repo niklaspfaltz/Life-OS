@@ -207,9 +207,9 @@ struct HabitEditor: View {
                         ForEach(HabitRoutine.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     Stepper("Calendar duration · \(duration) min", value: $duration, in: 1...240)
-                Text("The day planner reserves this much time when you add this habit to your calendar.")
-                    .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
-            } header: { Text("Schedule").sectionText() }
+                    Text("The day planner reserves this much time when you add this habit to your calendar.")
+                        .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+                } header: { Text("Schedule").sectionText() }
                 Section {
                     Toggle("Reminder", isOn: $reminderOn)
                     if reminderOn { MinutesTimePicker(title: "Time", minutes: $reminderMinutes) }

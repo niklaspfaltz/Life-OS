@@ -35,6 +35,10 @@ public final class TransitStore {
     public init(preferences: PreferencesStore, fetcher: WebDataFetching = URLSessionWebData()) {
         self.preferences = preferences
         self.fetcher = fetcher
+        if let data = UserDefaults.standard.data(forKey: Self.historyKey),
+           let saved = try? JSONDecoder().decode([Journey].self, from: data) {
+            journeys = saved.filter { $0.interval.end > Date().addingTimeInterval(-8 * 86400) }
+        }
     }
 
     public var routes: [TransitRoute] { preferences.transitRoutes }
@@ -42,12 +46,14 @@ public final class TransitStore {
     public func orderedRoutes(events: [AgendaEvent], now: Date) -> [TransitRoute] {
         func next(_ route: TransitRoute) -> Date {
             let state = self.state(for: route)
-            if let departure = state.connections.first(where: { $0.departure.best >= now }) {
+            guard let query = TransitPlanner.query(for: route, events: events, now: now) else { return .distantFuture }
+            if query.event == state.query?.event, let departure = state.connections.first(where: { $0.departure.best >= now }) {
                 return departure.departure.best
             }
-            return TransitPlanner.query(for: route, events: events, now: now)?.time ?? .distantFuture
+            if state.query?.event == query.event && state.fetchedAt != nil { return .distantFuture }
+            return query.time
         }
-        return routes.sorted { next($0) < next($1) }
+        return routes.map { ($0, next($0)) }.sorted { $0.1 < $1.1 }.map(\.0)
     }
 
     // Keep just the expected time interval for a calendar-linked trip. No location history.
@@ -56,12 +62,12 @@ public final class TransitStore {
         var eventStart: Date
         var interval: DateInterval
     }
-    private var journeys: [Journey] {
-        get {
-            guard let data = UserDefaults.standard.data(forKey: "travel.plannedIntervals") else { return [] }
-            return (try? JSONDecoder().decode([Journey].self, from: data)) ?? []
+    private static let historyKey = "travel.plannedIntervals"
+    private var journeys: [Journey] = [] {
+        didSet {
+            if journeys.isEmpty { UserDefaults.standard.removeObject(forKey: Self.historyKey) }
+            else { UserDefaults.standard.set(try? JSONEncoder().encode(journeys), forKey: Self.historyKey) }
         }
-        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "travel.plannedIntervals") }
     }
 
     public func clearHistory() { journeys = []; states = [:] }
@@ -76,22 +82,43 @@ public final class TransitStore {
 
     private func remember(_ route: TransitRoute, query: TransitQuery, connections: [TransitConnection], now: Date) {
         guard let event = query.event else { return }
-        let walk = TimeInterval(route.walkMinutes * 60)
+        guard let estimate = TransitPlanner.plannedInterval(for: route, query: query, connections: connections) else { return }
         var saved = journeys.filter { $0.interval.end > now.addingTimeInterval(-8 * 86400) }
-        let previous = saved.first { $0.route == route.id && $0.eventStart == event.start }
-        if let previous, previous.interval.start <= now { return }
+        if let previous = saved.first(where: { $0.route == route.id && $0.eventStart == event.start }),
+           previous.interval.start <= now || previous.interval == estimate { return }
         saved.removeAll { $0.route == route.id && $0.eventStart == event.start }
-        let ride = query.isArrivalTime
-            ? connections.last(where: { $0.arrival.best <= query.time })
-            : connections.first(where: { $0.departure.best >= event.end.addingTimeInterval(walk) })
-        if let ride {
-            let start = ride.departure.best.addingTimeInterval(query.isArrivalTime ? 0 : -walk)
-            let end = ride.arrival.best.addingTimeInterval(query.isArrivalTime ? walk : 0)
-            if end > start {
-                saved.append(Journey(route: route.id, eventStart: event.start, interval: DateInterval(start: start, end: end)))
+        saved.append(Journey(route: route.id, eventStart: event.start, interval: estimate))
+        journeys = saved
+    }
+
+    /// A first visit in the evening may have missed the live card. Only use saved
+    /// trip stops and timetable times here. Never send a calendar title or event address.
+    public func recoverToday(events: [AgendaEvent], now: Date, calendar: Calendar) async {
+        for route in routes where route.timing != .now {
+            for event in events where route.matches(event) && calendar.isDate(event.start, inSameDayAs: now) {
+                guard !Task.isCancelled, routes.contains(route) else { return }
+                let walk = TimeInterval(route.walkMinutes * 60)
+                let before = route.timing == .beforeEvent
+                let at = before ? event.start.addingTimeInterval(-walk) : event.end.addingTimeInterval(walk)
+                guard at <= now, !journeys.contains(where: { $0.route == route.id && $0.eventStart == event.start }) else { continue }
+                let query = TransitQuery(time: at, isArrivalTime: before, event: event)
+                guard let answers = try? await eventConnections(for: route, query: query),
+                      !Task.isCancelled, routes.contains(route) else { continue }
+                remember(route, query: query, connections: answers, now: now)
             }
         }
-        journeys = saved
+    }
+
+    private func eventConnections(for route: TransitRoute, query: TransitQuery) async throws -> [TransitConnection] {
+        let rides = try await connections(for: route, query: query)
+        guard query.event != nil else { return rides }
+        let matching = rides.filter { TransitPlanner.matchesTime($0, query: query) }
+        if query.isArrivalTime && matching.isEmpty {
+            // A delay can push every connection on the first page past the deadline.
+            let earlier = try await connections(for: route, query: query, page: -1)
+            return earlier.filter { TransitPlanner.matchesTime($0, query: query) }
+        }
+        return matching
     }
 
     public func connections(for route: TransitRoute, query: TransitQuery, page: Int = 0) async throws -> [TransitConnection] {
@@ -118,24 +145,24 @@ public final class TransitStore {
             states[route.id] = state
             return
         }
-        let sameTrip = state.query?.event?.id == query.event?.id && state.query?.isArrivalTime == query.isArrivalTime
+        let sameTrip = state.query?.event == query.event && state.query?.isArrivalTime == query.isArrivalTime
             && (route.timing == .afterEvent || abs((state.query?.time ?? .distantPast).timeIntervalSince(query.time)) < 120)
-        if !force, sameTrip, let fetched = state.fetchedAt, now.timeIntervalSince(fetched) < 60, state.error == nil {
+        let ttl: TimeInterval = query.time.timeIntervalSince(now) > 3 * 3600 ? 900 : 60
+        if !force, sameTrip, let fetched = state.fetchedAt, now.timeIntervalSince(fetched) < ttl, state.error == nil {
             states[route.id]?.connections = TransitPlanner.upcoming(state.connections, now: now, limit: 6)
             return
         }
-        guard !state.isLoading else { return }
+        guard !state.isLoading || !sameTrip else { return }
         if !sameTrip { state.connections = []; state.fetchedAt = nil }
         state.isLoading = true
         state.query = query
         states[route.id] = state
         do {
-            let answers = try await connections(for: route, query: query)
+            let answers = try await eventConnections(for: route, query: query)
             guard states[route.id]?.query == query, routes.contains(route) else { return }
             var done = states[route.id] ?? RouteState()
             let upcoming = TransitPlanner.upcoming(answers, now: now, limit: answers.count)
-            let onTime = upcoming.filter { $0.arrival.best <= query.time }
-            done.connections = query.isArrivalTime ? Array(onTime.suffix(4)) : Array(upcoming.prefix(4))
+            done.connections = query.isArrivalTime ? Array(upcoming.suffix(4)) : Array(upcoming.prefix(4))
             remember(route, query: query, connections: done.connections, now: now)
             done.fetchedAt = now
             done.error = nil
@@ -144,6 +171,7 @@ public final class TransitStore {
         } catch {
             guard states[route.id]?.query == query else { return }
             states[route.id]?.isLoading = false
+            guard !Task.isCancelled else { return }
             states[route.id]?.error = (error as? LocalizedError)?.errorDescription
                 ?? "Connections could not be loaded. Check the connection and try again."
         }

@@ -53,8 +53,9 @@ public final class AppModel {
     public private(set) var externalChangeCount = 0
     /// Today and tomorrow as the day planner sees them: entries, free time and suggestions.
     public private(set) var dayOutlook: [DayOutlook] = []
-    /// The day planner is open (it opens by itself the first time the app is used in the morning).
+    /// The first daily snapshot is still loading.
     public private(set) var isLoadingDay = true
+    /// The day planner opens on the first eligible morning visit.
     public var showsDayPlanner = false
     /// UI tests turn the morning planner off: a sheet that depends on the time of day would make them flaky.
     @ObservationIgnored public var opensMorningPlanner = true
@@ -337,25 +338,30 @@ public final class AppModel {
             schedule.eveningMinutes = min(schedule.eveningMinutes, bedtime - 30)
         }
         guard schedule.eveningReflectionIsDue(now: now, shownDay: preferences.eveningReflectionShownDay,
-                                                                 entryTimesToday: times, calendar: calendar) else { return }
+                                              entryTimesToday: times, calendar: calendar) else { return }
         showsEveningReflection = true
+    }
+
+    public func recoverTodayTravel(now: Date = Date()) async {
+        let calendar = store.planner.calendar
+        guard !transit.routes.isEmpty else { return }
+        await transit.recoverToday(events: upcomingEvents(hours: 1, now: now), now: now, calendar: calendar)
     }
 
     public func eveningReview(for day: Date = Date()) -> EveningReview {
         store.exporter.eveningReview(day: day, appleEvents: todayAppleEvents, profile: preferences.planning)
     }
 
-    /// Where the day's active hours went: calendar entries that concern the user and focus
-    /// sessions count by themselves; what is left is the free time to log.
-    /// The same split Claude reads (`RecordExporter.freeTimeOverview`), with the day's screen time.
+    /// The device also takes sleep and planned journeys into account. The Free time
+    /// export omits these intervals and screen time.
     public func freeTimeOverview(for day: Date = Date()) -> FreeTimeDayOverview {
         let calendar = store.exporter.calendar
         let range = DayMath.dayInterval(containing: day, calendar: calendar)
-        return store.exporter.freeTimeOverview(day: day, appleEvents: calendarProvider.events(in: range), profile: preferences.planning,
+        let external = calendarProvider.events(in: range)
+        return store.exporter.freeTimeOverview(day: day, appleEvents: external, profile: preferences.planning,
                                                screenTimeMinutes: preferences.screenTime.minutes(on: day, calendar: calendar),
                                                sleep: recentSleep?.flatMap { $0.asleepIntervals ?? [] } ?? [],
-                                               travel: transit.plannedTravel(events: store.planner.occurrences(in: range)
-                                                   + calendarProvider.events(in: range)))
+                                               travel: transit.plannedTravel(events: store.planner.occurrences(in: range) + external))
     }
 
     /// Saves the reflection as the day's evening entry and the free time with how long it took,

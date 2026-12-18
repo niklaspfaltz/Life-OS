@@ -43,7 +43,7 @@ struct MailSettingsView: View {
                 Section {
                     Stepper("Recent messages on Home · \(preferences.mailSettings.recentCount)",
                             value: $preferences.mailSettings.recentCount, in: 1...50)
-                let enabled = mail.accounts.filter(\.isEnabled)
+                    let enabled = mail.accounts.filter(\.isEnabled)
                     if mail.canSend, !enabled.isEmpty {
                         Picker("Send from", selection: Binding(get: { mail.sendingAccount?.id },
                                                                set: { id in if let id { mail.setSendingAccount(id) } })) {

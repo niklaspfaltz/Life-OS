@@ -461,6 +461,7 @@ struct MapScreen: View {
             if results.count == 1, let first = results.first { center(on: first.placemark.coordinate) }
             else { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { position = .automatic } }
         } catch {
+            guard query.trimmingCharacters(in: .whitespaces) == text else { return }
             results = []
             self.error = "Nothing found for “\(text)”."
         }
@@ -562,7 +563,7 @@ struct MapScreen: View {
 
     private func fit(_ points: [GeoPoint]) {
         guard let area = Directions.area(points) else { return }
-        withAnimation(.easeInOut(duration: 0.35)) { position = .rect(area) }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { position = .rect(area) }
     }
 
     private func resetDirections() {

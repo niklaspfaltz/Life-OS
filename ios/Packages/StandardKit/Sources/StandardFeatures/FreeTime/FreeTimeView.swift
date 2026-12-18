@@ -32,6 +32,7 @@ struct FreeTimeView: View {
             if weekOffset == 0 {
                 Section {
                     FreeTimeDaySplit(overview: app.freeTimeOverview())
+                        .task { await app.recoverTodayTravel() }
                 } header: { Text("Today").sectionText() }
             }
 

@@ -161,8 +161,6 @@ public struct RootView: View {
             guard phase == .active, watchesPower else { return }
             powerChanged(to: .current, active: true, opens: false)
         }
-        // Last, so the sheets and covers above get them too (an environment set inside a
-        // `.sheet` does not reach the sheet): the spacing, and every switch in the accent.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             while !Task.isCancelled {
@@ -173,6 +171,7 @@ public struct RootView: View {
                 try? await Task.sleep(for: .seconds(30))
             }
         }
+        // Apply these after presentation modifiers so sheets inherit the same styling.
         .environment(\.standardDensity, app.preferences.density)
         .toggleStyle(StandardToggleStyle())
     }

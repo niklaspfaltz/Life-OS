@@ -74,7 +74,7 @@ struct FreeTimeDaySplit: View {
     }
 }
 
-/// The active hours as one bar: calendar, focus, and free time as the empty rest.
+/// Calendar, sleep, travel and focus share the bar. The empty part represents free time.
 private struct FreeTimeDayBar: View {
     let overview: FreeTimeDayOverview
 
@@ -86,7 +86,7 @@ private struct FreeTimeDayBar: View {
                     Capsule().fill(StandardColor.textTertiary)
                         .frame(width: max(geometry.size.width * Double(overview.calendarMinutes) / total - 2, 2))
                 }
-                    if overview.sleepMinutes > 0 {
+                if overview.sleepMinutes > 0 {
                     Capsule().fill(.indigo)
                         .frame(width: max(geometry.size.width * Double(overview.sleepMinutes) / total - 2, 2))
                 }

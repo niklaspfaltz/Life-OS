@@ -155,7 +155,7 @@ public struct ClaudeRoutine: Codable, Hashable, Sendable {
             text += "\n\nIf Focus is available, call get_focus_history with days 1. Group today's sessions by taskId "
                 + "and sum focusedSeconds per task. Look up titles only with Tasks access. For sessions without a taskId, "
                 + "group by label and call these focus activities. Summarise tracked minutes per task and activity. Do not count planned time or invent time for untracked tasks. "
-                + "Say when the history is incomplete."
+                + "Say when the history is incomplete. Leave unlogged time unrated. The device also accounts for sleep and travel locally."
         }
         text += "\n\nLeave out a step whose tools are not available: I may have turned that access off. Never delete anything or "
             + "ask for a deletion, and never change Apple Calendar entries. End with a short summary of what you did."

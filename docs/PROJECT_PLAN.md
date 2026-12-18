@@ -2,6 +2,7 @@
 
 ## 2026-12-18 — Daily use and travel
 
+* ✅ The first revision passed 378 core tests and built in the simulator.
 * 🟡 Home drag and edge scrolling, launch indicator, local sync defaults and widget fallback.
   Check drag cancel, large text, device relaunch and live widgets with a signed App Group.
 * 🟡 Travel discovery, timetable paging, boarding details, map contrast and walking estimates.

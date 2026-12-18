@@ -1731,3 +1731,16 @@ build its address into the CI app, so nobody has to type an address or a key.
 * Windows checks passed for TypeScript, 125 backend tests, Dynamic Type and whitespace.
   Added StandardCore coverage for routing, timing, preferences and review. Xcode and StandardCore
   checks run in the pull request. Real-device checks remain open.
+
+### Review of the daily changes
+
+* The initial simulator build succeeded. All 378 StandardCore tests passed in CI and in
+  Claude Code's independent Linux run. The Linux mirror and Dynamic Type checks passed.
+* Documented the optional task link and kept the Free time export separate from device
+  sleep and travel. The Claude prompt leaves unlogged time unrated.
+* Home refreshes the upcoming trip each minute. The local review can look up a missed
+  scheduled trip from its saved stop pair and time, including a first visit after the event.
+  Additional tests cover delayed trains, the side of the trip with the walk and station aliases.
+* The first device build also succeeded. The UI audit flagged the Map label on Travel at
+  maximum text size. The revised row gives its text room to grow and omits the redundant
+  icon at accessibility sizes. The audit is unchanged.

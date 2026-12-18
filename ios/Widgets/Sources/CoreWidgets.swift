@@ -22,8 +22,6 @@ extension View {
             .containerBackground(for: .widget) { StandardColor.background }
         }
     }
-
-
 }
 
 struct WidgetHeader: View {

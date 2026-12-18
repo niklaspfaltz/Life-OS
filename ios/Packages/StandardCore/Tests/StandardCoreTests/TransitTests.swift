@@ -43,6 +43,28 @@ import Testing
         #expect(TransitPlanner.query(for: route, events: events, now: at(17, 58)) == nil)
     }
 
+    @Test func travelEstimatesCountTheWalkOnceAndHonorDelayAndDirection() throws {
+        func ride(_ depart: Date, _ arrive: Date, delayedUntil: Date? = nil) -> TransitConnection {
+            TransitConnection(from: home, to: field, departure: TransitTime(planned: depart),
+                              arrival: TransitTime(planned: arrive, expected: delayedUntil),
+                              platform: nil, transfers: 0, legs: [])
+        }
+        var route = TransitRoute(name: "Trip", from: home, to: field, timing: .beforeEvent, eventKeyword: "Class", walkMinutes: 5)
+        let events = [event("Class", at(10), at(11))]
+        let before = try #require(TransitPlanner.query(for: route, events: events, now: at(8)))
+        let there = [ride(at(9, 30), at(9, 55)), ride(at(9, 15), at(9, 45)), ride(at(9, 35), at(9, 54), delayedUntil: at(9, 57))]
+        let outbound = TransitPlanner.plannedInterval(for: route, query: before, connections: there)
+        #expect(outbound == DateInterval(start: at(9, 30), end: at(10)))
+        #expect(TransitPlanner.plannedInterval(for: route, query: before, connections: [there[2]]) == nil)
+        route.timing = .afterEvent
+        let after = try #require(TransitPlanner.query(for: route, events: events, now: at(8)))
+        let back = [ride(at(11, 4), at(11, 30)), ride(at(11, 20), at(11, 45)), ride(at(11, 8), at(11, 33))]
+        let inbound = TransitPlanner.plannedInterval(for: route, query: after, connections: back)
+        #expect(inbound == DateInterval(start: at(11, 3), end: at(11, 33)))
+        route.timing = .now
+        #expect(TransitPlanner.plannedInterval(for: route, query: after, connections: back) == nil)
+    }
+
     @Test func nowRouteAndAllDayEntries() {
         let now = TransitRoute(name: "Any", from: home, to: field)
         #expect(TransitPlanner.query(for: now, events: [], now: at(9))?.time == at(9))
