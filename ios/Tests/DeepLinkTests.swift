@@ -29,7 +29,7 @@ final class DeepLinkTests: XCTestCase {
         let links: [DeepLink] = [
             .module(.tasks), .task(UUID()), .newTask, .newJournalEntry, .startFocus(minutes: 25), .startFocus(minutes: nil),
             .habit(UUID()), .collectionItem(UUID()), .claudeRequests, .dayPlanner, .journal(.morning), .journal(.evening),
-            .prayer, .photoOfDay, .mindfulPause(app: "Instagram"), .standby(page: nil),
+            .prayer, .photoOfDay, .mindfulPause(app: "Instagram"), .standby(page: nil), .cleanUp,
         ] + StandbyPage.allCases.map { DeepLink.standby(page: $0) }
         for link in links {
             XCTAssertEqual(DeepLink(url: link.url), link, link.url.absoluteString)

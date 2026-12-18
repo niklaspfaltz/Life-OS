@@ -2,6 +2,9 @@
 
 ## 2026-12-18 — Daily use and travel
 
+* 🟡 Picks 9, 14 and 19 implemented in PR #3. Check the optional morning and bedtime
+  alerts on a device and the Calm mode round trip in the simulator.
+
 * ✅ The first revision passed 378 core tests and built in the simulator.
 * 🟡 Home drag and edge scrolling, launch indicator, local sync defaults and widget fallback.
   Check drag cancel, large text, device relaunch and live widgets with a signed App Group.
@@ -151,6 +154,7 @@ Anthropic API proxy were removed.
 | Item | Status |
 |---|---|
 | Remote MCP server (Streamable HTTP) | ✅ (tested) |
+| Ready-made requests (MCP prompts: Plan my day, Plan tomorrow, Weekly review, Save to Life OS, Draft replies), listed by scopes ∩ permissions, instructions only | ✅ server (tested, deployed 59203a4) · ✅ app guide and Claude apps footer compile (CI, 3c22fb6) · 🟡 seen in a Claude app |
 | OAuth 2.1 + PKCE + DCR + device and pairing-code consent | ✅ (tested) |
 | Scoped permissions, audit log, pending deletions | ✅ (tested) |
 | Bridge wire contract (Swift ↔ TS, docs/BRIDGE.md) | ✅ (tested on both sides) |
@@ -180,6 +184,21 @@ and the simulator tour of Settings → Connections. The latest green run is
 | App Attest (attested sign-in; `APP_ATTEST` off/optional/required) | ✅ backend (tested with a test CA) · 🟡 app (needs a device) |
 | Sideload build: unsigned iPhone `.ipa` from CI for Sideloadly | ✅ (built by CI, installed by the user; CI checks the HealthKit entitlement in it) · 🟡 Health on the device |
 | App icon (light, dark, tinted; sources in `design/app-icon`) | ✅ (rendered; check on the Home Screen of a device) |
+
+## Phase 9 — Owner's picks
+Nine ideas the owner chose on 2026-12-18 (design:
+`docs/superpowers/specs/2026-12-18-owner-picks-design.md`). Every new notification has its
+own switch, off by default.
+
+| Item | Status |
+|---|---|
+| 18 Clean up: stale tasks, habits and goals; Done, Archive or Keep; monthly reminder | ✅ rules (11 tests) · 🟡 app (waits for CI) · 🟡 device |
+| 13 Patterns: what good days have in common, on the device | ⏳ Claude, next |
+| 10 Appointment prep: notes and tasks linked to an appointment, a reminder before it | ⏳ Claude |
+| 17 Flashcards from learning notes, spaced repetition, Claude can add cards | ⏳ Claude |
+| 16 People: birthdays, keeping in touch, gift ideas | ⏳ Claude |
+| 7 Share sheet: links, text and photos into tasks, notes or the wishlist | ⏳ Claude |
+| 9 Morning briefing, 14 Bedtime helper, 19 Calm mode | ⏳ Codex |
 
 ## Next recommended steps
 

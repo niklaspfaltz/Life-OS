@@ -296,7 +296,7 @@ struct ClaudeConnectionsView: View {
             Text("1 · Add Life OS to Claude")
                 .sectionText()
         } footer: {
-            Text("In Claude, open Settings → Connectors → Add custom connector and paste this address.")
+            Text("In Claude, open Settings → Connectors → Add custom connector, name it Life OS and paste this address.")
                 .sectionText()
         }
 

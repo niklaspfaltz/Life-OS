@@ -115,6 +115,22 @@ final class SmokeTests: XCTestCase {
 
     /// Opens standby from Home, swipes to the next page and closes it again.
     @MainActor
+    func testCalmHomeCanReturnToRegularHome() throws {
+        let app = launchForUITests()
+        let skip = app.buttons["Skip"]
+        if skip.waitForExistence(timeout: 30) { skip.tap() }
+        let calm = app.buttons["home.toggleCalm"].firstMatch
+        XCTAssertTrue(calm.waitForExistence(timeout: 12))
+        calm.tap()
+        let quiet = app.staticTexts.matching(NSPredicate(format: "label == %@", "No appointments in the next 30 days.")).firstMatch
+        XCTAssertTrue(quiet.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["home.edit"].exists)
+        calm.tap()
+        XCTAssertTrue(quiet.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["home.standby"].exists)
+    }
+
+    @MainActor
     func testStandbyOpensAndCloses() throws {
         let app = launchForUITests()
         let skip = app.buttons["Skip"]

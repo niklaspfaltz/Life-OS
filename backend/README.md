@@ -173,6 +173,14 @@ data. In **Settings → Claude → Claude apps**, swiping a connected app discon
 it. *Disconnect all Claude apps* revokes every token, clears the mirror and turns
 access for Claude apps off.
 
+The server also offers ready-made requests (MCP prompts). In claude.ai and Claude
+Desktop they are under **+ → Connectors → Life OS**: *Plan my day*, *Plan tomorrow*,
+*Weekly review*, *Save to Life OS* (files what you type as a task, a note, a
+collection item or a tracker entry) and *Draft replies*. A prompt is listed only
+when the connection has every tool it needs, and its text names only tools the
+connection has. Prompts hold instructions, never data: Claude still reads and
+writes through the tools (`src/mcp/prompts.ts`).
+
 A client keeps the scopes it was granted. When a new module appears in the app
 (for example *My modules*, scopes `custom:read` and `custom:write`, or *Look and
 layout*, scopes `appearance:read` and `appearance:write`), a client

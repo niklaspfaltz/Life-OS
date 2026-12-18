@@ -138,7 +138,10 @@ public final class AppModel {
             self?.weather.settingsDidChange()
             self?.rescheduleReminders()
         }
-        weather.onReport = { [weak self] in self?.refreshDayOutlook() }
+        weather.onReport = { [weak self] in
+            self?.refreshDayOutlook()
+            if self?.preferences.featureReminders.daily.morningBriefing == true { self?.rescheduleReminders() }
+        }
         // Mail checked, set aside, a draft or a mailbox changed: the day planner's "Answer your mail"
         // and, with Mail allowed, Claude's copy.
         mail.onChange = { [weak self] in
@@ -212,7 +215,7 @@ public final class AppModel {
             }
         }
         // Prayer times move a little every day, so their reminders are re-planned on each open.
-        if preferences.faith.remindersOn { rescheduleReminders() }
+        if preferences.faith.remindersOn || replansFeatureRemindersOnOpen { rescheduleReminders() }
         Task {
             await bridge.sync()
             await bridge.refreshStatus()
@@ -225,6 +228,7 @@ public final class AppModel {
     public func backgroundRefresh() async {
         start()
         await writeSnapshot()
+        if dailyAlertsEnabled { rescheduleReminders() }
         await bridge.syncAfterPush()
     }
 
@@ -244,6 +248,7 @@ public final class AppModel {
     /// screens and the Claude mirror.
     public func externalCalendarDidChange() {
         externalChangeCount &+= 1
+        if dailyAlertsEnabled { rescheduleReminders() }
         refreshSnapshot()
         bridge.markDirty()
     }
@@ -256,6 +261,7 @@ public final class AppModel {
         calendarProvider.refreshSources()
         await calendarSubscriptions.refreshAll()
         externalChangeCount &+= 1
+        if dailyAlertsEnabled { rescheduleReminders() }
         bridge.markDirty()
         snapshotTask?.cancel()
         await writeSnapshot()
@@ -408,6 +414,7 @@ public final class AppModel {
 
     /// The planning profile changed (here, by Claude or on another device).
     private func planningDidChange() {
+        if dailyAlertsEnabled { rescheduleReminders() }
         refreshDayOutlook()
         bridge.markDirty()
     }
@@ -470,7 +477,8 @@ public final class AppModel {
 
     private func dataDidChange(_ domains: Set<DataDomain>) {
         if domains.contains(.tasks) || domains.contains(.habits) || domains.contains(.events)
-            || (domains.contains(.journal) && preferences.photoOfDayReminder != nil) { rescheduleReminders() }
+            || (domains.contains(.journal) && preferences.photoOfDayReminder != nil)
+            || featureRemindersDepend(on: domains) { rescheduleReminders() }
         if !domains.subtracting([.claude, .profile]).isEmpty { refreshSnapshot() }
         if domains.contains(where: { $0.aiModule != nil }) { bridge.markDirty() }
     }
@@ -482,10 +490,16 @@ public final class AppModel {
         if !focusActions.isEmpty { focus.apply(focusActions) }
     }
 
+    var dailyAlertsEnabled: Bool {
+        let daily = preferences.featureReminders.daily
+        return daily.morningBriefing || daily.bedtimeReminder
+    }
+
     private func rescheduleReminders() {
         reminders.reschedule(tasks: store.tasks.openTasks(), habits: store.habits.habits(), events: upcomingEventReminders(),
                              preferences: preferences.notifications, journal: preferences.journalSchedule,
-                             timed: prayerReminders() + photoReminders() + screenTimeReminders(), calendar: store.tasks.calendar)
+                             timed: prayerReminders() + photoReminders() + screenTimeReminders() + featureTimedReminders(),
+                             calendar: store.tasks.calendar)
     }
 
     // MARK: Faith

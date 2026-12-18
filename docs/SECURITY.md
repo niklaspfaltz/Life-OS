@@ -146,6 +146,9 @@ Settings → Claude → Activity.
   (120/min) endpoints.
 * Audit log of MCP tool calls and of permission/connection
   changes (tool, module, outcome, client) — never content.
+* MCP prompts (ready-made requests) hold instructions only, never the user's data,
+  and name only tools the connection has; data still flows only through tool calls,
+  which are checked and logged.
 
 ### Data export and disconnection
 

@@ -7,7 +7,7 @@ import Foundation
 public enum AppGuide {
     /// Raised when the guide gains something worth showing to people who already saw it:
     /// Home then offers "What's new" once.
-    public static let version = 11
+    public static let version = 14
 
     public struct Feature: Hashable, Sendable {
         public let title: String
@@ -46,6 +46,7 @@ public enum AppGuide {
                 summary: "Your day at a glance: what's next, open tasks, habits, ideas for free time and your journal prompt.",
                 modules: [.home],
                 features: [
+                    Feature(title: "Calm mode", detail: "Tap the leaf to see your next appointment, up to three tasks and your habits. Tap again to restore your layout."),
                     Feature(title: "Widgets you arrange", detail: "Touch and hold a card and tap Edit Home: drag cards, remove them with −, add widgets like sleep, screen time, a focus timer or a flip clock with +, small or wide."),
                     Feature(title: "Weather", detail: "The weather where you are, now and for the next hours, with rain on the way. Tap it for a full-screen forecast. Your position is rounded to about a kilometre before it is used."),
                     Feature(title: "Tab bar", detail: "Pick the three modules next to Home; the rest live under More."),
@@ -57,6 +58,8 @@ public enum AppGuide {
                 modules: [.planner, .tasks],
                 features: [
                     Feature(title: "Planner", detail: "Day, week and month with your calendars (iCloud, Google, Outlook, Exchange, CalDAV or any link) and time blocks."),
+                    Feature(title: "Morning briefing", detail: "Turn on one daily alert with the forecast, first appointment and up to three tasks in Settings → Notifications."),
+                    Feature(title: "Bedtime helper", detail: "Use your sleep goal and time to get ready to plan for tomorrow’s first appointment. The reminder is optional."),
                     Feature(title: "Day planner", detail: "Free and busy time, the kind of day (workday, weekend, holiday) and ideas for the gaps that fit your focus and the weather. Plan one, or put it straight into your calendar. Tap an entry to say what it means."),
                     Feature(title: "Tasks", detail: "Lists, due dates, priorities, subtasks, repeats and smart views."),
                     Feature(title: "Faith (optional)", detail: "Choose a faith, none, or prefer not to say. Prayer times, reminders and a moment in the morning plan. Kept on this device only. Settings → Faith."),
@@ -84,6 +87,7 @@ public enum AppGuide {
                     Feature(title: "Habits", detail: "Daily, on some weekdays or a few times a week, with streaks and reminders."),
                     Feature(title: "Goals", detail: "Milestones, linked tasks and whether you are on pace."),
                     Feature(title: "Focus", detail: "Timer or pomodoro with a Live Activity on the Lock Screen."),
+                    Feature(title: "Clean up", detail: "Settings → Clean up lists tasks, habits and goals that look forgotten. Mark them done, archive them or keep them. Nothing is deleted."),
                 ],
                 choice: nil, settingsPath: "Settings → Notifications"),
         Chapter(id: "collect", title: "Collect and learn", symbol: AppModule.knowledge.symbol,
@@ -138,6 +142,7 @@ public enum AppGuide {
                 modules: [],
                 features: [
                     Feature(title: "Connect Claude", detail: "In Settings → Claude → Claude apps, sign in or create an account, turn on access and copy the address into a custom connector in Claude. Tap Allow in Life OS or scan the QR code, choose permissions and return to Claude."),
+                    Feature(title: "Ready-made requests", detail: "In Claude, tap + → Connectors → Life OS and pick Plan my day, Plan tomorrow, Weekly review, Save to Life OS or Draft replies. Each one shows up only when its modules are on."),
                     Feature(title: "You decide", detail: "Turn access on per module. Journal, Health and Mail stay off unless you turn them on."),
                     Feature(title: "Drafts for you", detail: "With Mail on, ask Claude to answer a mail or write one. The draft waits on Home under Drafts to check; you change it if you like and send it. Claude never sends mail and never sees what a mail says."),
                     Feature(title: "Twice a day on its own", detail: "In Settings → Claude → Claude apps → Automatic routine, choose times and what Claude does, then copy the message into Claude. Claude sets up scheduled tasks that plan your day, draft replies and rate your free time; you approve and send."),

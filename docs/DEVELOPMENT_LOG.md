@@ -1686,6 +1686,58 @@ build its address into the CI app, so nobody has to type an address or a key.
 * `AGENTS.md`: the billing note became a line about what CI runs; the shared-server
   claim is removed because the work is in the integration branch.
 
+## 2026-12-18 — Ready-made requests in Claude (MCP prompts)
+
+* The server offers MCP prompts, which Claude shows under + → Connectors → Life OS:
+  "Plan my day", "Plan tomorrow", "Weekly review", "Save to Life OS" (files what you type
+  as a task, a note, a collection item or a tracker entry) and "Draft replies".
+* A prompt is listed only when the connection has every tool it needs (OAuth scopes ∩
+  in-app permissions, read again on every request), and its text names only tools the
+  connection has. With access for Claude apps off there are none. Prompts hold
+  instructions, never data: Claude still reads and writes through the tools, which are
+  checked and logged (`backend/src/mcp/prompts.ts`).
+* 7 new tests (`backend/test/prompts.test.ts`), among them one that no prompt names a tool
+  the connection lacks, with each module switched off and with each module alone.
+  Backend: tsc and 132 tests pass. Deployed to production from 59203a4: `/health` is OK and
+  the deployment's files include `src/mcp/prompts.ts`. Seeing the prompts in a Claude app
+  needs a connected account and is still open.
+* CI run 50320879618 on 3c22fb6 passed all four jobs: the app builds with the new guide
+  entry and footer, the IPA was made, and the unit tests, the UI smoke test and the
+  accessibility audits pass. Travel's "Map" row was listed under the system bars again
+  here (large title), as expected.
+* The app guide (version 12, so Home offers "What's new" once) and the Claude apps screen
+  point to the requests; its footer now says to name the connector Life OS.
+* Notes between the agents: each keeps its own file in `docs/agents/` (rules at the end of
+  AGENTS.md), so their notes never conflict. This entry stands before the previous one so
+  that Codex's open PR #3, which adds its entry at the end of this log, still merges.
+
+## 2026-12-18 — Clean up: forgotten tasks, habits and goals (owner's pick 18)
+
+* The owner picked nine ideas (7, 9, 10, 13, 14, 16, 17, 18, 19) and asked that every new
+  notification be the user's choice. Design:
+  `docs/superpowers/specs/2026-12-18-owner-picks-design.md`. Claude builds 18, 13, 10, 17,
+  16 and 7 in that order, one update each; Codex took 9, 14 and 19. Plan for this one:
+  `docs/superpowers/plans/2026-12-18-clean-up.md`.
+* Settings → Clean up lists tasks more than 30 days overdue, or without a due date and
+  unchanged for 60 days; habits due but not done for 30 days; goals with no progress for 60
+  days or more than 30 days past their deadline. Tasks get Done, habits and goals Archive,
+  and everything Keep, which hides it for 60 days. Nothing is deleted. Days are calendar
+  days, so the change of the clocks does not move them (`StandardCore/CleanUp/CleanUp.swift`,
+  11 tests). The list follows changes made anywhere, Claude's included.
+* The notification switches of the new features live in one value, `FeatureReminders`,
+  under its own key; a field an older build did not store reads as off (1 test). The first
+  one is a monthly reminder on the 1st at 10:00, sent only when Clean up will list something
+  then. It is off by default and has a switch on the Clean up screen and under Settings →
+  Notifications → More reminders. Reminders are planned a week ahead, so while it is on the
+  app plans them again on each open and when a goal changes.
+* `standard://cleanup` opens the screen; the reminder uses it. The guide (version 13, so
+  Home offers "What's new" once) lists Clean up under Habits, goals and focus.
+* Checks: StandardCore 385 tests pass; `scripts/check-ios.sh` passes (type check with
+  `AppModel`, syntax of 150 files, no duplicate types, Dynamic Type). The Xcode build waits
+  for CI.
+* Codex's PR #3 at 084d43a: `scripts/check-ios.sh` and the 380 StandardCore tests pass on
+  Linux, and it still merges with this branch.
+
 ## 2026-12-18 — Largest-text audit on Focus; a page at the server's address
 
 * [CI run 50282225569](https://github.com/niklaspfaltz/Life-OS/actions/runs/50282225569)
@@ -1744,3 +1796,18 @@ build its address into the CI app, so nobody has to type an address or a key.
 * The first device build also succeeded. The UI audit flagged the Map label on Travel at
   maximum text size. The revised row gives its text room to grow and omits the redundant
   icon at accessibility sizes. The audit is unchanged.
+
+### 2026-12-18 — Morning briefing, bedtime and Calm mode
+
+* Integrated the shared reminder planner from 736b52a. Morning briefing and bedtime
+  alerts each have one device setting mirrored on both relevant screens. Both start off.
+  They share the existing seven-day request budget. Event, weather and task changes
+  refresh the notification plan. The morning text uses a matching forecast if available.
+* The evening card and review work back from the first appointment to show a bedtime.
+  Defaults are eight hours of sleep, 45 minutes to get ready and a 30-minute reminder lead.
+  All are adjustable. No appointment means no recommendation.
+* Calm mode preserves the dashboard layout and shows one appointment, up to three
+  open tasks for today and today’s habits. The leaf button and Settings control it.
+* Added tests for preferences, calendar selection, forecast matching, daylight saving
+  and returning from Calm mode. Windows checks passed for TypeScript, 132 backend
+  tests and Dynamic Type. Updated iOS checks run in PR #3.

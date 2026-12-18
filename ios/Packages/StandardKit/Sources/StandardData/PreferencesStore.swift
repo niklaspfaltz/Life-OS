@@ -33,9 +33,12 @@ public struct PlannerPreferences: Codable, Hashable, Sendable {
 public final class PreferencesStore {
     private enum Key: String, CaseIterable {
         case displayName, appearance, accent, density, layoutHistory, dashboardLayout, tabConfiguration, planner, focus, journalSerif
+        case calmMode
         case planning, morningPlannerShownDay, freeTime
         case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed, mailSettings
         case notifications
+        case featureReminders
+        case cleanUpKept
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, claudeRoutine, healthConnected, calendarConnected
         case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, weatherFollowsLocation, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps, faith, photoOfDayReminder, screenTime
 
@@ -53,6 +56,7 @@ public final class PreferencesStore {
     public var appearance: AppearancePreference { didSet { store(appearance, .appearance); layoutDidChange() } }
     public var accent: AccentPreset { didSet { store(accent, .accent); layoutDidChange() } }
     public var density: LayoutDensity { didSet { store(density, .density); layoutDidChange() } }
+    public var calmMode: Bool { didSet { store(calmMode, .calmMode) } }
     public var dashboardLayout: DashboardLayout { didSet { store(dashboardLayout, .dashboardLayout); layoutDidChange() } }
     public var tabConfiguration: TabConfiguration { didSet { store(tabConfiguration, .tabConfiguration); layoutDidChange() } }
     /// Look-and-layout changes Claude made with the user's approval, for undo.
@@ -86,6 +90,10 @@ public final class PreferencesStore {
     /// The mailbox mail is sent from and the app drafts open in (device only: mailboxes are).
     public var mailSettings: MailPreferences { didSet { store(mailSettings, .mailSettings) } }
     public var notifications: NotificationPreferences { didSet { store(notifications, .notifications) } }
+    /// Switches of the notifications Clean up and later features send, all off until turned on. Device only.
+    public var featureReminders: FeatureReminders { didSet { store(featureReminders, .featureReminders); onTimedRemindersChange?() } }
+    /// Items Clean up keeps out of its list (`CleanUpItem.id`), until when. Device only.
+    public var cleanUpKept: [String: Date] { didSet { store(cleanUpKept, .cleanUpKept); onTimedRemindersChange?() } }
     /// Takes effect at the next launch (the store is opened once).
     public var iCloudSync: Bool { didSet { store(iCloudSync, .iCloudSync) } }
     public var onboardingCompleted: Bool { didSet { store(onboardingCompleted, .onboardingCompleted) } }
@@ -173,6 +181,7 @@ public final class PreferencesStore {
         accent = load(AccentPreset.self, .accent) ?? .champagne
         density = load(LayoutDensity.self, .density) ?? .comfortable
         layoutHistory = load(AppLayoutHistory.self, .layoutHistory) ?? AppLayoutHistory()
+        calmMode = load(Bool.self, .calmMode) ?? false
         dashboardLayout = load(DashboardLayout.self, .dashboardLayout) ?? .default
         tabConfiguration = load(TabConfiguration.self, .tabConfiguration) ?? .default
         planner = load(PlannerPreferences.self, .planner) ?? PlannerPreferences()
@@ -183,6 +192,8 @@ public final class PreferencesStore {
         journalStyle = load(JournalStyle.self, .journalStyle) ?? JournalStyle.migrated(serif: load(Bool.self, .journalSerif) ?? true)
         let storedNotifications = load(NotificationPreferences.self, .notifications) ?? NotificationPreferences()
         notifications = storedNotifications
+        featureReminders = load(FeatureReminders.self, .featureReminders) ?? FeatureReminders()
+        cleanUpKept = load([String: Date].self, .cleanUpKept) ?? [:]
         journalSchedule = load(JournalSchedule.self, .journalSchedule)
             ?? JournalSchedule.migrated(eveningReminderMinutes: storedNotifications.journalReminderMinutes)
         eveningReflectionShownDay = load(String.self, .eveningReflectionShownDay)
@@ -300,6 +311,7 @@ public final class PreferencesStore {
         accent = .champagne
         density = .comfortable
         layoutHistory = AppLayoutHistory()
+        calmMode = false
         dashboardLayout = .default
         tabConfiguration = .default
         planner = PlannerPreferences()
@@ -316,6 +328,7 @@ public final class PreferencesStore {
         mailDismissed = []
         mailSettings = MailPreferences()
         notifications = NotificationPreferences()
+        featureReminders = FeatureReminders()
         onboardingCompleted = false
         claudePermissions = .default
         handlesClaudeRequests = false

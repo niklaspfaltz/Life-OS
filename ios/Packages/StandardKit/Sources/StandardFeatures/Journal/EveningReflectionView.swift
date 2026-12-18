@@ -81,15 +81,22 @@ struct EveningReflectionView: View {
             .environment(\.colorScheme, theme.prefersDarkControls ? .dark : colorScheme)
 
             Section {
-            Picker("How productive did today feel?", selection: $answers.productivity) {
-                Text("Skip").tag(Int?.none)
-                ForEach(1...5, id: \.self) { score in Text("\(score) / 5").tag(Optional(score)) }
+                Picker("How productive did today feel?", selection: $answers.productivity) {
+                    Text("Skip").tag(Int?.none)
+                    ForEach(1...5, id: \.self) { score in Text("\(score) / 5").tag(Optional(score)) }
+                }
+            } footer: {
+                Text("Your own rating, from 1 (very little) to 5 (very productive).").sectionText()
             }
-        } footer: {
-            Text("Your own rating, from 1 (very little) to 5 (very productive).").sectionText()
-        }
 
-        if !taskTime.isEmpty {
+            if let plan = app.bedtimeForTomorrow() {
+                Section {
+                    Text(plan.summary)
+                    BedtimeReminderControls()
+                } header: { Text("Bedtime helper").sectionText() }
+            }
+
+            if !taskTime.isEmpty {
                 Section {
                     ForEach(taskTime.keys.sorted(by: { taskTime[$0, default: 0] > taskTime[$1, default: 0] }), id: \.self) { id in
                         LabeledContent(app.store.tasks.task(id: id)?.title ?? "Task",

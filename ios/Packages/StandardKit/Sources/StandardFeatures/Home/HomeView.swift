@@ -33,42 +33,12 @@ struct HomeView: View {
         ScrollViewReader { scroller in
             ScrollView {
                 VStack(alignment: .leading, spacing: density.sectionSpacing) {
-                    header(now: now, calendar: calendar)
-                        // One element: the "Edit Home" action on the date line alone made a 14 pt
-                        // tap target (accessibility audit, hit area).
-                        .accessibilityElement(children: .combine)
-                        .contentShape(Rectangle())
-                        .onLongPressGesture { beginEditing() }
-                        .accessibilityAction(named: "Edit Home") { beginEditing() }
-                    if editing {
-                        Text("Drag cards to move them. Tap − to remove one, + to add widgets.")
-                            .font(StandardFont.footnote)
-                            .foregroundStyle(StandardColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        if app.claudeRequestCount > 0 { claudeBanner }
-                        NextPrayerLine(now: now)
-                        if !app.transit.routes.isEmpty {
-                            TimelineView(.everyMinute) { tick in TransitHomeCard(now: tick.date) }
+                    if app.preferences.calmMode && !app.tour.isActive {
+                        TimelineView(.everyMinute) { tick in
+                            calmHome(now: tick.date, calendar: calendar)
                         }
-                        if AppGuide.offersWhatsNew(seenVersion: app.preferences.guideVersionSeen,
-                                                   onboardingCompleted: app.preferences.onboardingCompleted) { whatsNew }
-                    }
-                    cards(now: now, calendar: calendar)
-                    if editing {
-                        HStack(spacing: StandardSpacing.s) {
-                            Button("Add widget") { showingGallery = true }
-                                .buttonStyle(PrimaryButtonStyle())
-                                .accessibilityIdentifier("home.addWidget")
-                            Button("Done") { endEditing() }
-                                .buttonStyle(SecondaryButtonStyle())
-                        }
-                        .frame(maxWidth: .infinity)
                     } else {
-                        Button("Edit Home") { beginEditing() }
-                            .buttonStyle(SecondaryButtonStyle())
-                            .frame(maxWidth: .infinity)
-                            .accessibilityIdentifier("home.edit")
+                        regularHome(now: now, calendar: calendar)
                     }
                 }
                 .padding(.horizontal, StandardSpacing.screenMargin)
@@ -118,12 +88,20 @@ struct HomeView: View {
                         .accessibilityLabel("Settings")
                 }
             }
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
                 if editing {
                     Button("Done") { endEditing() }
                         .fontWeight(.semibold)
                         .accessibilityIdentifier("home.doneEditing")
                 } else {
+                    Button {
+                        withAnimation(.snappy) { app.preferences.calmMode.toggle() }
+                    } label: {
+                        Image(systemName: app.preferences.calmMode ? "leaf.fill" : "leaf")
+                    }
+                    .accessibilityLabel(app.preferences.calmMode ? "Turn off calm mode" : "Turn on calm mode")
+                    .accessibilityIdentifier("home.toggleCalm")
+                    .disabled(app.tour.isActive)
                     Button { StandbyPresenter.shared.show(page: nil, app: app) } label: { Image(systemName: "display") }
                         .accessibilityLabel("Standby")
                         .accessibilityIdentifier("home.standby")
@@ -146,6 +124,77 @@ struct HomeView: View {
     }
 
     // MARK: Header
+
+    @ViewBuilder
+    private func regularHome(now: Date, calendar: Calendar) -> some View {
+        header(now: now, calendar: calendar)
+            // One element: the "Edit Home" action on the date line alone made a 14 pt
+            // tap target (accessibility audit, hit area).
+            .accessibilityElement(children: .combine)
+            .contentShape(Rectangle())
+            .onLongPressGesture { beginEditing() }
+            .accessibilityAction(named: "Edit Home") { beginEditing() }
+        if editing {
+            Text("Drag cards to move them. Tap − to remove one, + to add widgets.")
+                .font(StandardFont.footnote)
+                .foregroundStyle(StandardColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            if app.claudeRequestCount > 0 { claudeBanner }
+            NextPrayerLine(now: now)
+            TimelineView(.everyMinute) { tick in
+                if calendar.component(.hour, from: tick.date) >= 17 {
+                    BedtimeCard(now: tick.date)
+                }
+            }
+            if !app.transit.routes.isEmpty {
+                TimelineView(.everyMinute) { tick in TransitHomeCard(now: tick.date) }
+            }
+            if AppGuide.offersWhatsNew(seenVersion: app.preferences.guideVersionSeen,
+                                       onboardingCompleted: app.preferences.onboardingCompleted) { whatsNew }
+        }
+        cards(now: now, calendar: calendar)
+        if editing {
+            HStack(spacing: StandardSpacing.s) {
+                Button("Add widget") { showingGallery = true }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("home.addWidget")
+                Button("Done") { endEditing() }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+            .frame(maxWidth: .infinity)
+        } else {
+            Button("Edit Home") { beginEditing() }
+                .buttonStyle(SecondaryButtonStyle())
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("home.edit")
+        }
+    }
+
+    private func calmHome(now: Date, calendar: Calendar) -> some View {
+        let _ = app.externalChangeCount
+        let end = DayMath.addDays(30, to: now, calendar: calendar)
+        let next = DailyBriefing.nextAppointment(events: app.upcomingEvents(hours: 24 * 31, now: now),
+                                                  rules: app.preferences.planning.rules, from: now, before: end)
+        return VStack(alignment: .leading, spacing: density.sectionSpacing) {
+            VStack(alignment: .leading, spacing: StandardSpacing.s) {
+                SectionHeader("Next appointment", actionTitle: "Planner") { app.pendingDeepLink = .module(.planner) }
+                StandardCard {
+                    if let next {
+                        VStack(alignment: .leading, spacing: StandardSpacing.xs) {
+                            Text(next.title).font(StandardFont.headline)
+                            Text(next.start.formatted(date: .abbreviated, time: .shortened))
+                                .font(StandardFont.callout).foregroundStyle(StandardColor.textSecondary)
+                        }
+                    } else {
+                        Text("No appointments in the next 30 days.").foregroundStyle(StandardColor.textSecondary)
+                    }
+                }
+            }
+            tasks(now: now, limit: 3)
+            habits(now: now, calendar: calendar)
+        }
+    }
 
     private func header(now: Date, calendar: Calendar) -> some View {
         VStack(alignment: .leading, spacing: StandardSpacing.xxs) {
@@ -663,8 +712,8 @@ struct HomeView: View {
         }
     }
 
-    private func tasks(now: Date) -> some View {
-        let items = Array(app.store.tasks.tasks(matching: TaskQuery(view: .today), now: now).filter { !$0.isCompleted }.prefix(5))
+    private func tasks(now: Date, limit: Int = 5) -> some View {
+        let items = Array(app.store.tasks.tasks(matching: TaskQuery(view: .today), now: now).filter { !$0.isCompleted }.prefix(limit))
         return VStack(alignment: .leading, spacing: StandardSpacing.s) {
             SectionHeader("Tasks", actionTitle: "Add") { showingNewTask = true }
             StandardCard(padding: StandardSpacing.xs) {
