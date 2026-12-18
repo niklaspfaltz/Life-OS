@@ -1664,3 +1664,10 @@ build its address into the CI app, so nobody has to type an address or a key.
   configuration); `scripts/check-ios.sh` (the Linux type check covers the backend
   client and account service); StandardCore 373 tests. The SwiftUI part and the CI
   change need Xcode, and CI starts no job until the billing is fixed.
+* Deployed `3d8a13e` to Vercel production with `OPEN_SIGN_UP=1`; this also ran Codex's
+  migration for the in-app approval. `/health` reports Postgres, `/v1/auth/options`
+  reports an open server (no owner yet). On production a throwaway account was
+  created, signed in again with its key and deleted; its key stopped working.
+* The repository variable could not be set from here (the session's GitHub proxy
+  refuses Actions settings). The owner sets `STANDARD_BACKEND_URL` under Settings →
+  Secrets and variables → Actions → Variables.
