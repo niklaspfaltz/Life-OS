@@ -1708,3 +1708,8 @@ build its address into the CI app, so nobody has to type an address or a key.
   StandardCore 373 tests. The Focus change builds only in CI.
 * Deployed the backend to Vercel production: `/` shows the page with the `/mcp` address,
   an unknown path answers 404, `/health` reports Postgres.
+* [CI run 50293532189](https://github.com/niklaspfaltz/Life-OS/actions/runs/50293532189)
+  on `c2c309f` passed all four jobs, including the largest-text audit. On the same runner
+  image (20261207) the previous green run's first audit had reported "25 min" and
+  "Pomodoro" on Focus; this run reported neither. Its first audit reported two elements
+  elsewhere, both under the system bars ("Today" on Planner, "Done" on Day planner).
