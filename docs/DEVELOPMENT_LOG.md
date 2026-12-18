@@ -1685,3 +1685,26 @@ build its address into the CI app, so nobody has to type an address or a key.
   Settings → Account; once the variable is set, the next CI run builds it in.
 * `AGENTS.md`: the billing note became a line about what CI runs; the shared-server
   claim is removed because the work is in the integration branch.
+
+## 2026-12-18 — Largest-text audit on Focus; a page at the server's address
+
+* [CI run 50282225569](https://github.com/niklaspfaltz/Life-OS/actions/runs/50282225569)
+  on `bba3d53` (a docs-only change) failed `testLargestTextSizeKeepsTextWhole`: all three
+  audits on Focus reported "Dynamic Type font sizes are partially unsupported" for
+  "25 min" and for "Pomodoro". The first audit of every run since `1e67865` reported the
+  same elements; those runs passed because the second or third audit did not confirm them.
+* Apple's answer in the [developer forums](https://developer.apple.com/forums/thread/857560):
+  the XCTest audit reports text with a point size, also when a `@ScaledMetric` sets that
+  size; text styles pass. "25 min" was the only audited text with a point size.
+* Focus: the chosen length now uses text styles only (`StandardFont.metricDisplay`: large
+  title, rounded, light; "min" in headline). The running clock in the ring keeps its scaled
+  point size, now in a view of its own (`FocusClock`). The Timer/Pomodoro picker is
+  unchanged; the next CI run shows whether "Pomodoro" clears together with "25 min".
+* Server: opening the server's address in a browser showed `{"error":"not_found"}`.
+  `GET /` now shows a short page: what the address is for and the address Claude connects
+  with (`<server>/mcp`). It has the headers of the consent pages (no scripts, CSP
+  `default-src 'none'`, no-store, no framing). Other unknown paths still answer 404.
+* Checked here: backend type check and 125 tests (1 new); `scripts/check-ios.sh`;
+  StandardCore 373 tests. The Focus change builds only in CI.
+* Deployed the backend to Vercel production: `/` shows the page with the `/mcp` address,
+  an unknown path answers 404, `/health` reports Postgres.

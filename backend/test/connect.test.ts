@@ -141,3 +141,16 @@ describe('Approve in Life OS', () => {
     expect((await json(url, { token: other })).body.clients).toMatchObject([{ scopes: ['tasks:write'] }]);
   });
 });
+
+describe('Server address', () => {
+  it('shows a browser which address Claude connects with, instead of an error', async () => {
+    const response = await fetch(server.url + '/');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/html');
+    expect(response.headers.get('content-security-policy')).toContain("default-src 'none'");
+    const html = await response.text();
+    expect(html).toContain(`<strong>${server.url}/mcp</strong>`);
+    expect(html).not.toContain('<script');
+    expect((await json(server.url + '/nothing-here')).status).toBe(404);
+  });
+});

@@ -10,7 +10,7 @@ import type { ToolCatalog } from './lib/catalog.js';
 import { Sealer, safeEqual } from './lib/crypto.js';
 import { SUPPORTED_SCOPES } from './lib/scopes.js';
 import { mcpRouter } from './mcp/server.js';
-import { consentRouter } from './oauth/consent.js';
+import { consentRouter, sendServerInfo } from './oauth/consent.js';
 import { StandardOAuthProvider } from './oauth/provider.js';
 import { PushNotifier, type ApnsConfig, type PushTransport } from './push/notifier.js';
 import { Store } from './store.js';
@@ -75,6 +75,9 @@ export function createApp(deps: AppDeps): AppContext {
       res.status(503).json({ ok: false, version: VERSION, database: 'unavailable' });
     }
   });
+
+  // Someone who opens the server's address in a browser learns what it is for.
+  app.get('/', (_req, res) => sendServerInfo(res, deps.config.mcpUrl));
 
   // OAuth 2.1 authorization server + protected resource metadata for the MCP endpoint.
   app.use(

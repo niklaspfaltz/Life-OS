@@ -11,7 +11,6 @@ struct FocusView: View {
     @State private var label = ""
     @State private var taskID: UUID?
     @State private var error: String?
-    @ScaledMetric(relativeTo: .largeTitle) private var timerSize: CGFloat = 64
 
     var body: some View {
         let _ = app.store.changes.revision
@@ -51,8 +50,7 @@ struct FocusView: View {
                     ProgressRing(progress: state.phaseProgress(now: context.date), lineWidth: 4,
                                  tint: state.phase == .focus ? StandardColor.accent : StandardColor.positive)
                     VStack(spacing: 4) {
-                        Text(DurationText.clock(state.remaining(now: context.date))).font(StandardFont.metricLarge(size: timerSize))
-                            .lineLimit(1).minimumScaleFactor(0.5)
+                        FocusClock(text: DurationText.clock(state.remaining(now: context.date)))
                         if state.configuration.mode == .pomodoro {
                             Text("Round \(state.cycle) of \(state.configuration.totalCycles)").font(StandardFont.footnote)
                                 .foregroundStyle(StandardColor.textSecondary)
@@ -83,7 +81,9 @@ struct FocusView: View {
         @Bindable var preferences = app.preferences
         VStack(spacing: StandardSpacing.l) {
             SegmentedPicker("Mode", selection: $preferences.focus.mode, options: [(.timer, "Timer"), (.pomodoro, "Pomodoro")])
-            Text("\(preferences.focus.focusMinutes)").font(StandardFont.metricLarge(size: timerSize)) + Text(" min").font(StandardFont.title).foregroundStyle(StandardColor.textSecondary)
+            // Text styles only: the largest-text audit flagged this line while the number had a
+            // point size (run 50282225569).
+            Text("\(preferences.focus.focusMinutes)").font(StandardFont.metricDisplay) + Text(" min").font(StandardFont.headline).foregroundStyle(StandardColor.textSecondary)
             // Wraps to a second row at large text sizes instead of squeezing the numbers.
             FlowLayout(spacing: StandardSpacing.s) {
                 ForEach([15, 25, 45, 60, 90], id: \.self) { minutes in
@@ -142,5 +142,18 @@ struct FocusView: View {
                 Divider()
             }
         }
+    }
+}
+
+/// The running countdown inside the ring: numerals with a point size that follows Dynamic Type
+/// (`@ScaledMetric`) and shrinks to fit the ring. A view of its own, so the scaled size belongs to
+/// the running timer only and the setup screen uses text styles alone.
+private struct FocusClock: View {
+    let text: String
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 64
+
+    var body: some View {
+        Text(text).font(StandardFont.metricLarge(size: size))
+            .lineLimit(1).minimumScaleFactor(0.5)
     }
 }

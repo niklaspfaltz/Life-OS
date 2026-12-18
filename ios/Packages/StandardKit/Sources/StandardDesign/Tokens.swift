@@ -85,7 +85,12 @@ public enum StandardFont {
     public static let footnote = Font.system(.footnote)
     public static let caption = Font.system(.caption, design: .default).weight(.medium)
     public static let metric = Font.system(.title, design: .rounded).weight(.semibold).monospacedDigit()
-    /// The focus timer's numerals. Pass a `@ScaledMetric(relativeTo: .largeTitle)` size so it follows Dynamic Type.
+    /// A large number on a screen, such as the chosen focus length. A text style, so Xcode's
+    /// accessibility audit sees it scale: it reports text with a point size as not scaling, even
+    /// when a `@ScaledMetric` sets that size.
+    public static let metricDisplay = Font.system(.largeTitle, design: .rounded).weight(.light).monospacedDigit()
+    /// The running focus timer's numerals, inside a ring of fixed size. Pass a
+    /// `@ScaledMetric(relativeTo: .largeTitle)` size so it follows Dynamic Type.
     public static func metricLarge(size: CGFloat) -> Font {
         // fixed size: callers pass a @ScaledMetric size (scripts/check-dynamic-type.py checks each call)
         Font.system(size: size, weight: .light, design: .rounded).monospacedDigit()

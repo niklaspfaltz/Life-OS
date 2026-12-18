@@ -83,6 +83,17 @@ function send(res: Response, status: number, html: string): void {
     .send(html);
 }
 
+/** The page at the server's own address. Whoever opens it sees what the address is for and the
+ * address Claude connects with, instead of an error. */
+export function sendServerInfo(res: Response, mcpUrl: URL): void {
+  send(res, 200, page('Server', `<h1>Life OS server</h1>
+<p>This address is for the Life OS app on your iPhone. There is nothing to do on this page.</p>
+<div class="card"><strong>Connect Claude</strong>
+<p>In Claude, open Settings → Connectors → Add custom connector and paste this address:</p>
+<p><strong>${escape(mcpUrl.href)}</strong></p>
+<small>Set up the app first: in Life OS, open Settings → Claude → Claude apps.</small></div>`));
+}
+
 function scopeTable(pending: PendingAuthorization, checked: Set<string>): string {
   const rows = requestDetails(pending).modules.map(offered => {
     const { module, title, sensitive } = offered;

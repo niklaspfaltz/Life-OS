@@ -148,6 +148,7 @@ Anthropic API proxy were removed.
 | Background push so commands are applied without opening the app (APNs, debounced, token only for the answering device) | ✅ backend (tested) · 🟡 app |
 | Backend Docker image | ✅ runtime stage verified · build stage not run here (no npm access inside docker build) |
 | Postgres data layer (Neon/`pg`, embedded PGlite locally), rate limits in the database | ✅ (94 tests on PGlite and Postgres 17) |
+| Page at the server's address: what it is for and the `/mcp` address Claude connects with | ✅ (tested, deployed) |
 | Free hosting on Vercel with Neon (function, daily housekeeping cron, `backend/README.md`) | ✅ deployed and checked (health, options, OAuth metadata, MCP auth) · 🟡 first cron run, app against it |
 
 ## Phase 8 — Quality
@@ -160,7 +161,7 @@ and the simulator tour of Settings → Connections.
 | Item | Status |
 |---|---|
 | CI (StandardCore tests, backend tests, unsigned iOS build) | ✅ (all targets compile on Xcode 26, 0 errors, 0 warnings) |
-| Automated accessibility audit in the Simulator (Xcode audit on every screen; text checks at the largest text size) | ✅ (passes in CI, iPhone 17 Pro, iOS 26.5) |
+| Automated accessibility audit in the Simulator (Xcode audit on every screen; text checks at the largest text size) | ✅ passed in CI (eb8628d, iPhone 17 Pro, iOS 26.5) · 🟡 Focus failed at the largest text size on bba3d53; fix (text styles) waits for CI |
 | Accessibility pass on device (VoiceOver, Dynamic Type) | ⏳ |
 | Performance profiling (Instruments) | ⏳ |
 | UI smoke test in the Simulator (launch, every tab, every More module, Settings pages, create a task) | ✅ (passes in CI, iPhone 17 Pro, iOS 26.5) |
