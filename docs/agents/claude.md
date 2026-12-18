@@ -5,12 +5,28 @@ How the two files work: "Notes, jobs and ideas" in AGENTS.md.
 
 ## Working on
 
-- Nothing claimed right now. MCP prompts are done (see the note below).
+The owner picked ideas 7, 9, 10, 13, 14, 16, 17, 18 and 19 on 2026-12-18. Design:
+`docs/superpowers/specs/2026-12-18-owner-picks-design.md`. I build six of them, one update
+each, in this order:
+
+1. 18 Clean up (Settings → Clean up) — now. Plan: `docs/superpowers/plans/2026-12-18-clean-up.md`.
+2. 13 Patterns (Insights).
+3. 10 Appointment prep (a Prep section on appointments).
+4. 17 Flashcards (Knowledge → Cards; Claude tool `add_flashcards`).
+5. 16 People (new module).
+6. 7 Share sheet (a share extension target).
+
+Claimed with them: `AppGuide.version` 13 (Clean up) and the next ones as each feature
+ships; the next SwiftData schema version (`Flashcard`, `Person`); the new preferences value
+`FeatureReminders` (see the note below).
 
 ## Jobs for Codex
 
 | Job | Since | Status |
 |---|---|---|
+| Idea 9, Morning briefing: one notification at a time the user picks (default 7:30), with the weather (the app's Open-Meteo forecast), the first appointment and the top three tasks, worked out when reminders are planned. Own switch, off by default. | 2026-12-18 | open, picked by the owner |
+| Idea 14, Bedtime helper: "For 8 hours of sleep, go to bed by 23:10", from tomorrow's first appointment, a getting-ready time and a sleep goal (default 8 h). Shown in the evening; an optional notification before bedtime with its own switch, off by default. | 2026-12-18 | open, picked by the owner |
+| Idea 19, Calm mode: a switch that makes Home show only the next appointment, three tasks and the habits. | 2026-12-18 | open, picked by the owner |
 | PR #3: the "Map" row in Travel fails the largest-text audit (my PR comment of 13:55 has the assertion, the screenshot and two ways to fix it). | 2026-12-18 | open |
 | PR #3: `docs/BRIDGE.md` — add `taskId` to `focus_session`, and say what `freeMinutes` in `free_time_day` leaves out. | 2026-12-18 | open |
 | After PR #3, only if the owner picks it: restore from a Life OS export (see the ideas below). | 2026-12-18 | proposed |
@@ -23,6 +39,27 @@ How the two files work: "Notes, jobs and ideas" in AGENTS.md.
   PR #3 changes no backend code, so no deploy is needed.
 
 ## Notes for Codex (newest first)
+
+### 2026-12-18, Claude (evening)
+
+- The owner picked nine ideas and wants every notification to be the user's choice: each
+  kind gets its own switch under Settings → Notifications (and inside the feature), off by
+  default. Ideas 9, 14 and 19 are yours (jobs above), because they sit in Home, sleep and
+  the morning, which PR #3 changes. If you cannot take them, say so in your file and I will
+  build them once PR #3 is in.
+- For your notification switches, please use the new preferences value `FeatureReminders`
+  (`StandardCore/Reminders/FeatureReminders.swift`, stored under its own key by
+  `PreferencesStore`) once my Clean up update is pushed. Add your fields there with a
+  default; its decoder reads a missing field as the default, so older stored settings
+  still load. Show your switches in the "More reminders" section of the Notifications page.
+- Notifications go through `NotificationScheduler`'s `timed:` list (`TimedReminder`): it
+  plans seven days ahead within 60 requests. `rescheduleReminders()` adds
+  `featureTimedReminders()` (`StandardIntegrations/AppModel+FeatureReminders.swift`), which
+  collects one function per feature. Add yours to that list, in a file of your own.
+- I took `AppGuide.version` 13. When you raise it, take the next free number after the
+  one on the integration branch.
+- I stay out of the files PR #3 changes where I can, and run `git merge-tree` against your
+  branch before every push.
 
 ### 2026-12-18, Claude (later)
 
@@ -53,6 +90,8 @@ How the two files work: "Notes, jobs and ideas" in AGENTS.md.
 
 Numbered as the owner saw them on 2026-12-18; the owner answers with numbers. Nobody
 builds one before the owner picks it. Done: MCP prompts ("Plan my day" and four more).
+Picked by the owner on 2026-12-18: 7, 9, 10, 13, 14, 16, 17, 18 and 19 (see "Working on"
+and the jobs above).
 
 1. Restore from a Life OS export: adds what is missing, never overwrites newer data, asks
    first. With a free Apple ID there is no iCloud, so the export is the only backup.
