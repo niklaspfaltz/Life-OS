@@ -44,6 +44,9 @@ export async function startServer(
     apple?: AppleTokenVerifier;
     appAttest?: AppAttestConfig | null;
     ownerSignIn?: boolean;
+    /** Shared server (needs ownerSignIn); signUpDailyLimit defaults to 50. */
+    openSignUp?: boolean;
+    signUpDailyLimit?: number;
     cronSecret?: string;
   } = {},
 ): Promise<TestServer> {
@@ -55,7 +58,12 @@ export async function startServer(
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const ctx = createApp({
-    config: config(url, options.ownerSignIn ?? false, options.cronSecret), db, catalog, now: () => clock.now,
+    config: {
+      ...config(url, options.ownerSignIn ?? false, options.cronSecret),
+      openSignUp: options.openSignUp ?? false,
+      ...(options.signUpDailyLimit ? { SIGN_UP_DAILY_LIMIT: options.signUpDailyLimit } : {}),
+    },
+    db, catalog, now: () => clock.now,
     apns: options.apns ?? null,
     appAttest: options.appAttest ?? null,
     ...(options.apple ? { apple: options.apple } : {}),

@@ -27,6 +27,7 @@ housekeeping.unref();
 const server = app.listen(config.PORT, () => {
   console.log(`Life OS backend listening on :${config.PORT} (${config.publicBaseUrl.origin}), database: ${db.kind}`);
   if (config.ownerSignIn) console.log('Owner sign-in is on: the first device to connect claims this server.');
+  if (config.openSignUp) console.log(`Open sign-up is on: anyone with the app can create an account (${config.SIGN_UP_DAILY_LIMIT} a day).`);
   if (!config.apns) console.warn('APNs is not configured: Claude requests reach the app when it next opens.');
   if (!config.appAttest) console.warn('APP_ATTEST is off: any client that can sign in can open a session.');
   else console.log(`App Attest: ${config.appAttest.mode} for ${config.appAttest.appId}`);

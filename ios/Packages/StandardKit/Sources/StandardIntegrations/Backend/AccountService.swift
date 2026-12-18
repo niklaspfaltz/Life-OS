@@ -126,7 +126,17 @@ public final class AccountService {
         await loadOptions()
     }
 
-    /// Personal server: the owner signs in with the account key.
+    /// Shared server: creates an account for this device; its account key is shown once.
+    public func createAccount() async {
+        await perform {
+            let account = try await self.backend.signUp()
+            self.newAccountKey = account.accountKey
+            return account.session
+        }
+        await loadOptions()
+    }
+
+    /// Personal or shared server: signs in with an account key.
     public func signIn(accountKey: String) async {
         guard let key = AccountKey.normalize(accountKey) else {
             lastError = "An account key has 25 letters and digits in groups of five, like K7M2Q-9X4TP-…"

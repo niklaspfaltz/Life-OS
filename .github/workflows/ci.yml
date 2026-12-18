@@ -106,14 +106,22 @@ jobs:
         # An unsigned iPhone build that Sideloadly (or a similar tool) signs with the user's
         # own Apple ID. Without iCloud and App Group entitlements the app keeps its data
         # locally, which is why the CloudKit container is left empty here as well.
+        # The Life OS server comes from the repository variable STANDARD_BACKEND_URL (Settings →
+        # Secrets and variables → Actions → Variables); without it the app asks for a server.
+        env:
+          STANDARD_BACKEND_URL: ${{ vars.STANDARD_BACKEND_URL }}
         run: |
           status=0
           xcodebuild -project ios/STANDARD.xcodeproj -scheme STANDARD -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
-            STANDARD_CLOUDKIT_CONTAINER= build > device.log 2>&1 || status=$?
+            STANDARD_CLOUDKIT_CONTAINER= STANDARD_BACKEND_URL="$STANDARD_BACKEND_URL" build > device.log 2>&1 || status=$?
           if [ $status -ne 0 ]; then grep -E "error:" device.log | sort -u | head -100; tail -20 device.log; exit $status; fi
           app=build/device/Build/Products/Release-iphoneos/STANDARD.app
+          # The address is checked, not printed.
+          built=$(/usr/libexec/PlistBuddy -c "Print :StandardBackendURL" "$app/Info.plist" 2>/dev/null || true)
+          if [ "$built" != "$STANDARD_BACKEND_URL" ]; then echo "STANDARD_BACKEND_URL did not reach Info.plist"; exit 1; fi
+          if [ -n "$built" ]; then echo "Server address built in"; else echo "No server address built in"; fi
           ls "$app/PlugIns"
           mkdir -p ipa/Payload
           cp -R "$app" ipa/Payload/

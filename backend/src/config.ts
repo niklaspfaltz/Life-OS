@@ -31,6 +31,13 @@ const schema = z.object({
    * account needed. Defaults to on when APPLE_BUNDLE_ID is not set.
    */
   OWNER_SIGN_IN: z.enum(['0', '1']).optional(),
+  /**
+   * Shared server: anyone with the app can create an account here, each with its own account
+   * key. Needs owner sign-in, because accounts sign in again with that key.
+   */
+  OPEN_SIGN_UP: z.enum(['0', '1']).default('0'),
+  /** Shared server: how many accounts may be created per day, for the whole server. */
+  SIGN_UP_DAILY_LIMIT: z.coerce.number().int().min(1).max(100_000).default(50),
   /** Development only: allows POST /v1/auth/dev without Apple. Refused when NODE_ENV=production. */
   DEV_AUTH: z.enum(['0', '1']).default('0'),
   /** Number of reverse proxies in front of the server (Express "trust proxy"); 1 on Vercel. */
@@ -64,6 +71,7 @@ export type Config = Omit<z.infer<typeof schema>, 'TRUST_PROXY'> & {
   mcpUrl: URL;
   devAuth: boolean;
   ownerSignIn: boolean;
+  openSignUp: boolean;
   apns: ApnsConfig | null;
   appAttest: AppAttestConfig | null;
 };
@@ -87,6 +95,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   // Owner sign-in has no attestation step, so it cannot keep a "required" promise.
   if (ownerSignIn && config.APP_ATTEST === 'required') throw new Error('APP_ATTEST=required cannot be combined with OWNER_SIGN_IN.');
+  const openSignUp = config.OPEN_SIGN_UP === '1';
+  if (openSignUp && !ownerSignIn) throw new Error('OPEN_SIGN_UP=1 needs owner sign-in (OWNER_SIGN_IN=1): accounts sign in again with their account key.');
   return {
     ...config,
     TRUST_PROXY: config.TRUST_PROXY ?? (config.VERCEL ? 1 : 0),
@@ -94,6 +104,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mcpUrl: new URL('/mcp', publicBaseUrl),
     devAuth: config.DEV_AUTH === '1',
     ownerSignIn,
+    openSignUp,
     apns: apnsConfig(config),
     appAttest: appAttestConfig(config),
   };

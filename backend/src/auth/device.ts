@@ -58,10 +58,23 @@ const attestationSchema = z.object({
 export function deviceAuthRouter(
   store: Store,
   db: DB,
-  options: { apple?: AppleTokenVerifier; devAuth: boolean; ownerSignIn: boolean; attest: AppAttestService },
+  options: {
+    apple?: AppleTokenVerifier;
+    devAuth: boolean;
+    ownerSignIn: boolean;
+    /** Shared server: anyone can create an account (`POST /sign-up`), up to `signUpDailyLimit` a day. */
+    openSignUp?: boolean;
+    signUpDailyLimit?: number;
+    attest: AppAttestService;
+  },
 ): Router {
   const router = express.Router();
   const limiter = new RateLimiter(db, 'sign-in', { capacity: 10, refillPerMinute: 10 }, store.now);
+  const openSignUp = options.ownerSignIn && options.openSignUp === true;
+  // New accounts: three an hour from one address, and a daily budget for the whole server.
+  const signUpLimiter = new RateLimiter(db, 'sign-up', { capacity: 3, refillPerMinute: 3 / 60 }, store.now);
+  const dailyLimit = options.signUpDailyLimit ?? 50;
+  const serverSignUps = new RateLimiter(db, 'sign-up-server', { capacity: dailyLimit, refillPerMinute: dailyLimit / 1440 }, store.now);
   const challengeLimiter = new RateLimiter(db, 'attest-challenge', { capacity: 10, refillPerMinute: 10 }, store.now);
   router.use(express.json({ limit: '32kb' }));
   const limited = async (req: Request, res: Response) => {
@@ -77,7 +90,7 @@ export function deviceAuthRouter(
   router.get('/options', async (_req: Request, res: Response) => {
     res.set('Cache-Control', 'no-store').json({
       apple: Boolean(options.apple),
-      owner: options.ownerSignIn ? { claimed: await store.ownerClaimed() } : null,
+      owner: options.ownerSignIn ? { claimed: await store.ownerClaimed(), open: openSignUp } : null,
       dev: options.devAuth,
       appAttest: options.attest.mode,
     });
@@ -99,13 +112,26 @@ export function deviceAuthRouter(
     res.status(201).json({ ...sessionBody(session, claim.userId, false), accountKey: claim.accountKey });
   });
 
+  /** Shared server: creates an account for this device and returns its account key, once. */
+  router.post('/sign-up', async (req: Request, res: Response) => {
+    if (!openSignUp) return void res.status(404).json({ error: 'sign_up_off' });
+    if (!(await signUpLimiter.take(req.ip ?? 'unknown'))) return void res.status(429).json({ error: 'rate_limited' });
+    if (!(await serverSignUps.take('all'))) {
+      return void res.status(429).json({ error: 'server_full', message: 'This server takes no new accounts today. Try again tomorrow.' });
+    }
+    const account = await store.createAccount();
+    const session = await store.createSession(account.userId);
+    await store.audit({ userId: account.userId, channel: 'system', clientName: 'Life OS', toolName: 'sign_up', outcome: 'created' });
+    res.status(201).set('Cache-Control', 'no-store').json({ ...sessionBody(session, account.userId, false), accountKey: account.accountKey });
+  });
+
   /** Personal server: the owner signs in on another device, or again after signing out. */
   router.post('/account-key', async (req: Request, res: Response) => {
     if (!options.ownerSignIn) return void res.status(404).json({ error: 'owner_sign_in_off' });
     if (await limited(req, res)) return;
     const body = z.object({ accountKey: z.string().min(20).max(64) }).safeParse(req.body);
     if (!body.success) return void res.status(400).json({ error: 'invalid_request' });
-    const userId = await store.ownerForKey(body.data.accountKey);
+    const userId = await store.accountForKey(body.data.accountKey);
     if (!userId) return void res.status(401).json({ error: 'invalid_account_key', message: 'That account key is not valid for this server.' });
     const session = await store.createSession(userId);
     res.json(sessionBody(session, userId, false));

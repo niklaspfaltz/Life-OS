@@ -41,6 +41,7 @@ public enum BackendError: Error, Equatable, LocalizedError {
         case .notSignedIn: "Sign in to use Claude."
         case .http(401, "invalid_account_key", let message): message ?? "That account key is not valid for this server."
         case .http(401, _, _): "Your session has expired. Please sign in again."
+        case .http(429, "server_full", let message): message ?? "This server takes no new accounts today. Try again tomorrow."
         case .http(429, _, _): "Too many requests. Please wait a moment."
         case .http(_, _, let message?): message
         case .http(let status, let code, nil): "The server returned an error (\(status) \(code))."
@@ -58,7 +59,8 @@ public enum BackendError: Error, Equatable, LocalizedError {
 /// How a device session was started.
 public enum SignInMethod: String, Codable, Hashable, Sendable {
     case apple
-    /// Personal server: set up on this device, or signed in with the owner's account key.
+    /// Signed in with an account key, or the account was made on this device (a personal
+    /// server set up here, or a new account on a shared server).
     case accountKey
     case development
 }
@@ -81,6 +83,10 @@ public struct ServerOptions: Codable, Hashable, Sendable {
     public struct Owner: Codable, Hashable, Sendable {
         /// Someone has set up the server; signing in then needs the owner's account key.
         public var claimed: Bool
+        /// Shared server: anyone with the app can create an account here. Nil from older servers.
+        public var open: Bool?
+
+        public var isOpen: Bool { open == true }
     }
     /// Sign in with Apple is configured (needs an App Store or TestFlight build of the app).
     public var apple: Bool
@@ -91,7 +97,8 @@ public struct ServerOptions: Codable, Hashable, Sendable {
     public var appAttest: String
 }
 
-/// The result of setting up a personal server: the session and the account key, shown once.
+/// The result of setting up a personal server, or of a new account on a shared one: the session
+/// and the account key, shown once.
 public struct OwnerClaim: Sendable {
     public var session: DeviceSession
     public var accountKey: String
@@ -233,7 +240,17 @@ public final class BackendClient: @unchecked Sendable {
     /// Sets up a personal server: this account becomes its owner. The account key is returned
     /// once and kept in this device's Keychain.
     public func claimServer() async throws -> OwnerClaim {
-        let response: SignInResponse = try await send("POST", "/v1/auth/claim", body: Optional<String>.none, authorized: false)
+        try await newAccount(path: "/v1/auth/claim")
+    }
+
+    /// Shared server: creates an account for this device. Its account key is returned once and
+    /// kept in this device's Keychain.
+    public func signUp() async throws -> OwnerClaim {
+        try await newAccount(path: "/v1/auth/sign-up")
+    }
+
+    private func newAccount(path: String) async throws -> OwnerClaim {
+        let response: SignInResponse = try await send("POST", path, body: Optional<String>.none, authorized: false)
         guard let accountKey = response.accountKey else { throw BackendError.invalidResponse }
         let session = DeviceSession(token: response.token, userId: response.userId, expiresAt: response.expiresAt,
                                     attestKeyID: nil, method: .accountKey)
@@ -253,7 +270,7 @@ public final class BackendClient: @unchecked Sendable {
         return session
     }
 
-    /// Replaces the owner's account key; the old one stops working. Signed-in devices stay signed in.
+    /// Replaces the account key; the old one stops working. Signed-in devices stay signed in.
     public func renewAccountKey() async throws -> String {
         struct Body: Decodable { var accountKey: String }
         let body: Body = try await send("POST", "/v1/account/key", body: Optional<String>.none)
@@ -261,7 +278,7 @@ public final class BackendClient: @unchecked Sendable {
         return body.accountKey
     }
 
-    /// The owner's account key for the current server, if this device has it (Keychain, this device only).
+    /// The account key for the current server, if this device has it (Keychain, this device only).
     public var savedAccountKey: String? {
         guard let name = accountKeyName(for: baseURL), let data = secrets.data(for: name) else { return nil }
         return String(data: data, encoding: .utf8)

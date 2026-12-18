@@ -1638,3 +1638,29 @@ or by their Claude.
   `CLAUDE.md` imports it.
 * Production still runs `d81026a`. The backend with the new migration has to
   be deployed before an app with the approval sheet is installed.
+
+## 2026-12-18 — Shared server: anyone with the app can create an account
+
+The owner agreed to open the Vercel server to everyone who installs the app and to
+build its address into the CI app, so nobody has to type an address or a key.
+
+* Backend: `OPEN_SIGN_UP=1` (needs the account-key sign-in) adds
+  `POST /v1/auth/sign-up`. Each new account gets its own account key, stored only as
+  a hash in the new `account_keys` table (appended migration); the owner's key stays
+  in `server_owner`. Signing in with a key and replacing it work for every account.
+  New accounts: three an hour per address and `SIGN_UP_DAILY_LIMIT` (default 50) a
+  day for the whole server. `/v1/auth/options` reports `owner.open`.
+* App: on an open server the sign-in shows *Create account* (or *Sign in with saved
+  account key* when this phone has one) and *I have an account key*. The new key is
+  shown once, as after setting up a personal server. The text says that only what
+  is allowed for Claude leaves the phone and that the server stores it encrypted.
+* CI: the sideload build takes the address from the repository variable
+  `STANDARD_BACKEND_URL` and checks, without printing it, that it reached
+  `Info.plist`. The simulator tests stay without a server.
+* Security notes in `docs/SECURITY.md`: who can read shared data (whoever runs the
+  server), the sign-up limits, and that the in-app approval answers for the phone's
+  account, so it must only approve a connection the user started.
+* Checked here: backend type check and 124 tests (3 new for sign-up, 1 for the
+  configuration); `scripts/check-ios.sh` (the Linux type check covers the backend
+  client and account service); StandardCore 373 tests. The SwiftUI part and the CI
+  change need Xcode, and CI starts no job until the billing is fixed.

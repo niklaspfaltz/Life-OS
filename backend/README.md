@@ -46,6 +46,12 @@ The app asks the server which ways it offers (`GET /v1/auth/options`):
   that device's Keychain). Every other device, or the same one after signing out,
   signs in with that key. Settings → Account → Account key shows it and can replace
   it. Works with every build of the app, including one installed with a free Apple ID.
+- **Shared server** with `OPEN_SIGN_UP=1` (needs the account-key sign-in): anyone
+  with the app taps *Create account* and gets an account of their own with its own
+  account key. New accounts are limited to three an hour per address and
+  `SIGN_UP_DAILY_LIMIT` (default 50) a day for the whole server. Build the server's
+  address into the app (`STANDARD_BACKEND_URL`, in CI the repository variable of
+  that name) so nobody has to type it.
 - **Sign in with Apple** when `APPLE_BUNDLE_ID` is set. Needs an App Store or
   TestFlight build of the app; each Apple ID gets its own account.
 - **Development sign-in** with `DEV_AUTH=1` (never in production).
@@ -66,6 +72,8 @@ Optional:
 | Variable | Purpose |
 |---|---|
 | `OWNER_SIGN_IN` | `1` offers the personal-server sign-in with an account key (see *Signing in from the app*). Defaults to `1` when `APPLE_BUNDLE_ID` is not set. |
+| `OPEN_SIGN_UP` | `1` makes a shared server: anyone with the app can create an account with its own account key. Needs `OWNER_SIGN_IN`. |
+| `SIGN_UP_DAILY_LIMIT` | New accounts per day for the whole server when `OPEN_SIGN_UP=1` (default 50). |
 | `APPLE_BUNDLE_ID` | The app's bundle id, the audience checked on Sign in with Apple tokens. Turns on Sign in with Apple. Production needs this or `OWNER_SIGN_IN=1`. |
 | `CRON_SECRET` | Secret of the daily housekeeping call `GET /internal/prune` (Vercel Cron sends it as a bearer token). Without it the endpoint does not exist. |
 | `TRUST_PROXY` | Number of proxies in front of the server, for client addresses in rate limits. Defaults to 1 on Vercel, otherwise 0. |

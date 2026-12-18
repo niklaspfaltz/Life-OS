@@ -166,6 +166,15 @@ const MIGRATIONS: string[] = [
     ADD COLUMN answered_by TEXT REFERENCES users(id) ON DELETE CASCADE,
     ADD COLUMN answer_scopes TEXT;
   `,
+  `
+  -- A shared server (OPEN_SIGN_UP=1): every account created in the app has its own account
+  -- key, stored only as a hash. The owner's key stays in server_owner.
+  CREATE TABLE account_keys (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    key_hash TEXT NOT NULL UNIQUE,
+    created_at BIGINT NOT NULL
+  );
+  `,
 ];
 
 export type Params = readonly unknown[];

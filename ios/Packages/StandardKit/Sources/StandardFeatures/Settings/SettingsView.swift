@@ -931,14 +931,15 @@ struct AccountSettingsView: View {
     }
 }
 
-/// Signs in to the current server in the ways it offers: the owner's account key on a personal
-/// server (or setting the server up on this device), Sign in with Apple, and in debug builds a
-/// development sign-in for a local server.
+/// Signs in to the current server in the ways it offers: an account key (setting a personal
+/// server up on this device, or creating an account on a shared one), Sign in with Apple, and in
+/// debug builds a development sign-in for a local server.
 struct AccountSignInView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var colorScheme
     @State private var message: String?
     @State private var key = ""
+    @State private var showsKeyEntry = false
 
     var body: some View {
         VStack(spacing: StandardSpacing.s) {
@@ -970,30 +971,33 @@ struct AccountSignInView: View {
 
     @ViewBuilder private func methods(_ options: ServerOptions) -> some View {
         if let owner = options.owner {
-            if owner.claimed {
-                if let saved = app.account.savedAccountKey {
-                    Button("Sign in with saved account key") {
-                        message = nil
-                        Task { await app.account.signIn(accountKey: saved) }
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(app.account.isWorking)
+            if owner.isOpen {
+                // Shared server: anyone with the app can create an account. A key saved on this
+                // device (or typed in) signs in to an existing one instead.
+                if app.account.savedAccountKey == nil {
+                    Text("Create an account on this Life OS server to use Claude. Only what you allow for Claude leaves this device, and the server stores it encrypted.")
+                        .font(StandardFont.footnote)
+                        .foregroundStyle(StandardColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                    Button("Create account", action: createAccount)
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(app.account.isWorking)
+                } else {
+                    savedKeySignIn
+                    Button("Create a new account", action: createAccount)
+                        .buttonStyle(SecondaryButtonStyle())
+                        .disabled(app.account.isWorking)
                 }
-                TextField("Account key", text: $key, prompt: Text("XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"))
-                    .font(.system(.body, design: .monospaced))
-                    .textFieldStyle(.roundedBorder)
-                    .textContentType(.password)
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                    .submitLabel(.go)
-                    .onSubmit(signInWithKey)
-                Button("Sign in with account key", action: signInWithKey)
-                    .buttonStyle(SecondaryButtonStyle())
-                    .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || app.account.isWorking)
-                Text("Enter the account key you saved when this server was set up.")
-                    .font(StandardFont.footnote)
-                    .foregroundStyle(StandardColor.textSecondary)
-                    .multilineTextAlignment(.center)
+                if showsKeyEntry {
+                    keyEntry(hint: "Enter the account key of your account.")
+                } else {
+                    Button("I have an account key") { showsKeyEntry = true }
+                        .font(StandardFont.footnote)
+                        .buttonStyle(.borderless)
+                }
+            } else if owner.claimed {
+                savedKeySignIn
+                keyEntry(hint: "Enter the account key you saved when this server was set up.")
             } else {
                 Text("This server has no owner yet. Set it up here: this device signs in, and you get an account key to sign in on your other devices.")
                     .font(StandardFont.footnote)
@@ -1040,6 +1044,40 @@ struct AccountSignInView: View {
                 .foregroundStyle(StandardColor.textSecondary)
                 .multilineTextAlignment(.center)
         }
+    }
+
+    @ViewBuilder private var savedKeySignIn: some View {
+        if let saved = app.account.savedAccountKey {
+            Button("Sign in with saved account key") {
+                message = nil
+                Task { await app.account.signIn(accountKey: saved) }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(app.account.isWorking)
+        }
+    }
+
+    @ViewBuilder private func keyEntry(hint: String) -> some View {
+        TextField("Account key", text: $key, prompt: Text("XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"))
+            .font(.system(.body, design: .monospaced))
+            .textFieldStyle(.roundedBorder)
+            .textContentType(.password)
+            .textInputAutocapitalization(.characters)
+            .autocorrectionDisabled()
+            .submitLabel(.go)
+            .onSubmit(signInWithKey)
+        Button("Sign in with account key", action: signInWithKey)
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || app.account.isWorking)
+        Text(hint)
+            .font(StandardFont.footnote)
+            .foregroundStyle(StandardColor.textSecondary)
+            .multilineTextAlignment(.center)
+    }
+
+    private func createAccount() {
+        message = nil
+        Task { await app.account.createAccount() }
     }
 
     /// The development sign-in exists only in debug builds.

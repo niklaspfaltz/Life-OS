@@ -23,14 +23,14 @@ describe('personal server sign-in (owner)', () => {
   it('lets the first device claim the server and then signs the owner in with the account key', async () => {
     server = await startServer({ ownerSignIn: true });
     const before = await json(`${server.url}/v1/auth/options`);
-    expect(before.body).toEqual({ apple: false, owner: { claimed: false }, dev: true, appAttest: 'off' });
+    expect(before.body).toEqual({ apple: false, owner: { claimed: false, open: false }, dev: true, appAttest: 'off' });
 
     const claimed = await claim(server);
     expect(claimed.status).toBe(201);
     expect(claimed.body.accountKey).toMatch(KEY_FORMAT);
     expect(claimed.body.attested).toBe(false);
     expect((await json(`${server.url}/v1/bridge/status`, { token: claimed.body.token })).status).toBe(200);
-    expect((await json(`${server.url}/v1/auth/options`)).body.owner).toEqual({ claimed: true });
+    expect((await json(`${server.url}/v1/auth/options`)).body.owner).toEqual({ claimed: true, open: false });
 
     // A second claim is refused and creates no user.
     const second = await claim(server);
@@ -84,7 +84,7 @@ describe('personal server sign-in (owner)', () => {
     server = await startServer({ ownerSignIn: true });
     const owner = (await claim(server)).body;
     expect((await json(`${server.url}/v1/account`, { method: 'DELETE', token: owner.token })).status).toBe(204);
-    expect((await json(`${server.url}/v1/auth/options`)).body.owner).toEqual({ claimed: false });
+    expect((await json(`${server.url}/v1/auth/options`)).body.owner).toEqual({ claimed: false, open: false });
     expect((await signInWithKey(server, owner.accountKey)).status).toBe(401);
     expect((await json(`${server.url}/v1/bridge/status`, { token: owner.token })).status).toBe(401);
     expect((await claim(server)).status).toBe(201);
@@ -110,6 +110,81 @@ describe('personal server sign-in (owner)', () => {
   });
 });
 
+async function signUp(s: TestServer) {
+  return json(`${s.url}/v1/auth/sign-up`, { method: 'POST', body: '{}' });
+}
+
+describe('shared server sign-up (open)', () => {
+  it('gives every new account its own account key, and each key signs in only its own account', async () => {
+    server = await startServer({ ownerSignIn: true, openSignUp: true });
+    expect((await json(`${server.url}/v1/auth/options`)).body.owner).toEqual({ claimed: false, open: true });
+    const owner = (await claim(server)).body;
+    expect((await json(`${server.url}/v1/auth/options`)).body.owner).toEqual({ claimed: true, open: true });
+
+    const first = await signUp(server);
+    expect(first.status).toBe(201);
+    expect(first.headers.get('cache-control')).toBe('no-store');
+    expect(first.body.accountKey).toMatch(KEY_FORMAT);
+    expect(first.body.attested).toBe(false);
+    const second = (await signUp(server)).body;
+    expect(new Set([owner.userId, first.body.userId, second.userId]).size).toBe(3);
+    expect(new Set([owner.accountKey, first.body.accountKey, second.accountKey]).size).toBe(3);
+
+    for (const account of [owner, first.body, second]) {
+      const again = await signInWithKey(server, account.accountKey);
+      expect(again.status).toBe(200);
+      expect(again.body.userId).toBe(account.userId);
+    }
+    // Each account sees only its own audit log.
+    const audit = await json(`${server.url}/v1/bridge/audit`, { token: second.token });
+    expect(audit.body.entries.map((e: { toolName: string }) => e.toolName)).toEqual(['sign_up']);
+
+    // The key of a new account can be renewed; the old one stops working.
+    const renewed = await json(`${server.url}/v1/account/key`, { method: 'POST', token: first.body.token });
+    expect(renewed.status).toBe(200);
+    expect((await signInWithKey(server, first.body.accountKey)).status).toBe(401);
+    expect((await signInWithKey(server, renewed.body.accountKey)).body.userId).toBe(first.body.userId);
+    expect((await signInWithKey(server, owner.accountKey)).body.userId).toBe(owner.userId);
+
+    // Deleting an account removes its key and nothing of the others.
+    expect((await json(`${server.url}/v1/account`, { method: 'DELETE', token: second.token })).status).toBe(204);
+    expect((await signInWithKey(server, second.accountKey)).status).toBe(401);
+    expect((await server.db.one<{ n: number }>('SELECT COUNT(*)::int AS n FROM account_keys'))!.n).toBe(1);
+    expect((await json(`${server.url}/v1/auth/options`)).body.owner).toEqual({ claimed: true, open: true });
+  });
+
+  it('is off unless configured', async () => {
+    server = await startServer({ ownerSignIn: true });
+    expect((await signUp(server)).status).toBe(404);
+    await server.close();
+    server = await startServer({ openSignUp: true });
+    // Without owner sign-in there is no account key to sign in with again.
+    expect((await json(`${server.url}/v1/auth/options`)).body.owner).toBeNull();
+    expect((await signUp(server)).status).toBe(404);
+  });
+
+  it('limits new accounts per address and for the whole server', async () => {
+    server = await startServer({ ownerSignIn: true, openSignUp: true });
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++) statuses.push((await signUp(server)).status);
+    expect(statuses).toEqual([201, 201, 201, 429]);
+    server.clock.now += 20 * 60_000; // one more every 20 minutes
+    expect((await signUp(server)).status).toBe(201);
+    expect((await signUp(server)).status).toBe(429);
+    await server.close();
+
+    server = await startServer({ ownerSignIn: true, openSignUp: true, signUpDailyLimit: 2 });
+    expect((await signUp(server)).status).toBe(201);
+    expect((await signUp(server)).status).toBe(201);
+    const full = await signUp(server);
+    expect(full.status).toBe(429);
+    expect(full.body.error).toBe('server_full');
+    expect((await server.db.one<{ n: number }>('SELECT COUNT(*)::int AS n FROM users'))!.n).toBe(2);
+    server.clock.now += 12 * 3600_000; // half a day: one more
+    expect((await signUp(server)).status).toBe(201);
+  });
+});
+
 describe('configuration of sign-in', () => {
   const env = { NODE_ENV: 'production', PUBLIC_BASE_URL: 'https://standard.example', DATA_ENCRYPTION_KEY: TEST_KEY } as const;
 
@@ -124,6 +199,16 @@ describe('configuration of sign-in', () => {
     expect(() => loadConfig({
       ...env, APPLE_BUNDLE_ID: 'app.standard', OWNER_SIGN_IN: '1', APP_ATTEST: 'required', APPLE_TEAM_ID: 'ABCDE12345',
     })).toThrow(/APP_ATTEST=required/);
+  });
+
+  it('opens sign-up only together with owner sign-in', () => {
+    expect(loadConfig({ ...env }).openSignUp).toBe(false);
+    const open = loadConfig({ ...env, OPEN_SIGN_UP: '1', SIGN_UP_DAILY_LIMIT: '20' });
+    expect(open.openSignUp).toBe(true);
+    expect(open.SIGN_UP_DAILY_LIMIT).toBe(20);
+    expect(loadConfig({ ...env }).SIGN_UP_DAILY_LIMIT).toBe(50);
+    expect(() => loadConfig({ ...env, APPLE_BUNDLE_ID: 'app.standard', OPEN_SIGN_UP: '1' })).toThrow(/OPEN_SIGN_UP=1 needs owner sign-in/);
+    expect(() => loadConfig({ ...env, SIGN_UP_DAILY_LIMIT: '0' })).toThrow(/SIGN_UP_DAILY_LIMIT/);
   });
 
   it('takes the public address and proxy count from Vercel', () => {

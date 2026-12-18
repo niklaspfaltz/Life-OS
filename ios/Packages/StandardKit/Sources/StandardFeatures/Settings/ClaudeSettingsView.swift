@@ -206,7 +206,9 @@ struct ClaudeConnectionsView: View {
                 Section {
                     AccountSignInView().listRowBackground(Color.clear)
                 } footer: {
-                    Text("Sign in to connect Claude apps.")
+                    Text(app.account.options?.owner?.isOpen == true
+                         ? "Create an account or sign in to connect Claude apps."
+                         : "Sign in to connect Claude apps.")
                         .sectionText()
                 }
             } else {

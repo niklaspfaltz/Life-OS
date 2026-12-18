@@ -21,6 +21,9 @@ export interface AppDeps {
   config: Pick<Config, 'publicBaseUrl' | 'mcpUrl' | 'devAuth' | 'ownerSignIn' | 'TRUST_PROXY' | 'DATA_ENCRYPTION_KEY'> & {
     /** Bearer secret of the scheduled housekeeping call (Vercel Cron); absent turns the route off. */
     CRON_SECRET?: string | undefined;
+    /** Shared server: anyone with the app can create an account. */
+    openSignUp?: boolean;
+    SIGN_UP_DAILY_LIMIT?: number;
   };
   db: DB;
   catalog: ToolCatalog;
@@ -91,7 +94,8 @@ export function createApp(deps: AppDeps): AppContext {
   app.use(
     '/v1/auth',
     deviceAuthRouter(store, deps.db, {
-      ...(deps.apple ? { apple: deps.apple } : {}), devAuth: deps.config.devAuth, ownerSignIn: deps.config.ownerSignIn, attest,
+      ...(deps.apple ? { apple: deps.apple } : {}), devAuth: deps.config.devAuth, ownerSignIn: deps.config.ownerSignIn,
+      openSignUp: deps.config.openSignUp === true, signUpDailyLimit: deps.config.SIGN_UP_DAILY_LIMIT ?? 50, attest,
     }),
   );
   const device = requireDevice(store);
@@ -101,7 +105,7 @@ export function createApp(deps: AppDeps): AppContext {
     await store.deleteUser(req.userId!);
     res.status(204).end();
   });
-  /** Personal server: replaces the owner's account key (the old key stops working). */
+  /** Replaces the account key of an account that has one (the old key stops working). */
   app.post('/v1/account/key', device, async (req, res) => {
     const accountKey = await store.renewAccountKey(req.userId!);
     if (!accountKey) return void res.status(404).json({ error: 'not_owner' });

@@ -19,7 +19,7 @@ In `Config/Local.xcconfig` set:
 | `DEVELOPMENT_TEAM` | Your team ID (Xcode → Settings → Accounts) |
 | `STANDARD_BUNDLE_PREFIX` | A reverse-DNS prefix you own, e.g. `com.yourname` |
 | `STANDARD_GOOGLE_CLIENT_ID`, `STANDARD_MICROSOFT_CLIENT_ID` | Optional. OAuth client IDs (iOS / public client, no secret) for “Sign in with Google” and Outlook.com / Microsoft 365 mail. Google: an iOS OAuth client with the Gmail scope. Microsoft: an app registration with the mobile redirect `msauth.<bundle id>://auth` and the `IMAP.AccessAsUser.All` permission. Empty = that sign-in is hidden (Gmail still works with an app password) |
-| `STANDARD_BACKEND_URL` | Optional. The STANDARD backend for Claude features. xcconfig treats `//` as a comment, so write `https:/$()/standard.example.com`. Empty = Claude off, everything else works |
+| `STANDARD_BACKEND_URL` | Optional. The STANDARD backend for Claude features. xcconfig treats `//` as a comment, so write `https:/$()/standard.example.com`. Empty = the app asks for a server address before Claude features; everything else works. CI's sideload build takes it from the repository variable `STANDARD_BACKEND_URL` |
 
 Everything else follows the prefix:
 

@@ -77,18 +77,40 @@ export class Store {
     }
   }
 
-  /** The owner, when `key` is the current account key. */
-  async ownerForKey(key: string): Promise<string | null> {
+  /**
+   * Shared server: creates an account with its own account key (shown once in the app,
+   * stored here only as a hash).
+   */
+  async createAccount(): Promise<{ userId: string; accountKey: string }> {
+    const key = accountKey();
+    return this.db.transaction(async (tx) => {
+      const userId = randomUUID();
+      await tx.run('INSERT INTO users (id, created_at) VALUES (?, ?)', [userId, this.now()]);
+      await tx.run('INSERT INTO account_keys (user_id, key_hash, created_at) VALUES (?, ?, ?)', [
+        userId, hashToken(normalizeAccountKey(key)), this.now(),
+      ]);
+      return { userId, accountKey: key };
+    });
+  }
+
+  /** The account whose current account key is `key`: the owner's, or one made on a shared server. */
+  async accountForKey(key: string): Promise<string | null> {
     const normalized = normalizeAccountKey(key);
     if (normalized.length !== 25) return null;
-    const row = await this.db.one<{ user_id: string }>('SELECT user_id FROM server_owner WHERE key_hash = ?', [hashToken(normalized)]);
+    const hash = hashToken(normalized);
+    const row = await this.db.one<{ user_id: string }>(
+      'SELECT user_id FROM server_owner WHERE key_hash = ? UNION ALL SELECT user_id FROM account_keys WHERE key_hash = ? LIMIT 1',
+      [hash, hash],
+    );
     return row?.user_id ?? null;
   }
 
-  /** Replaces the owner's account key; the old one stops working. Null if `userId` is not the owner. */
+  /** Replaces an account key; the old one stops working. Null if `userId` has no account key. */
   async renewAccountKey(userId: string): Promise<string | null> {
     const key = accountKey();
-    const changed = await this.db.run('UPDATE server_owner SET key_hash = ? WHERE user_id = ?', [hashToken(normalizeAccountKey(key)), userId]);
+    const hash = hashToken(normalizeAccountKey(key));
+    const changed = (await this.db.run('UPDATE server_owner SET key_hash = ? WHERE user_id = ?', [hash, userId]))
+      || (await this.db.run('UPDATE account_keys SET key_hash = ? WHERE user_id = ?', [hash, userId]));
     return changed === 1 ? key : null;
   }
 

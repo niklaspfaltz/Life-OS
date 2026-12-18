@@ -133,6 +133,7 @@ Anthropic API proxy were removed.
 | Automatic routine: the user's Claude checks in twice a day as scheduled tasks in their Claude account (times and steps in Settings → Claude → Claude apps; Life OS writes the message for Claude): plan the day, draft replies, rate free time, plan tomorrow; only proposals, drafts and ratings | ✅ message and rules (tested) · ✅ compiles (d81026a) · 🟡 with a real Claude account |
 | Sign in with Apple; debug-only developer sign-in | 🟡 |
 | Personal server: set up on the first device, sign in with an account key (no Apple account needed) | ✅ backend (tested, deployed) · ✅ app compiles (d81026a) · 🟡 on the device |
+| Shared server: anyone with the app creates an account with its own key (`OPEN_SIGN_UP`), limits per address and per day; server address built into the CI app (`STANDARD_BACKEND_URL` repository variable) | ✅ backend (tested) · 🟡 deploy, Xcode build (CI blocked by billing), device |
 | Server address in Settings (replaces the built-in one; switching signs out and pauses sharing with Claude apps) | ✅ rules (tested) · ✅ app compiles (d81026a) · 🟡 on the device |
 
 ## Phase 7 — External MCP

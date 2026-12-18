@@ -93,6 +93,19 @@ Settings → Claude → Activity.
     shows up in the app as already set up; the fix is a new, empty database.
     Owner sign-in has no attestation step, so it cannot be combined with
     `APP_ATTEST=required`.
+  * Shared server (`OPEN_SIGN_UP=1`): `POST /v1/auth/sign-up` creates an
+    account with its own account key, kept and checked like the owner's. New
+    accounts are limited to three an hour per address and
+    `SIGN_UP_DAILY_LIMIT` a day for the whole server, so a script cannot fill
+    the database. Every query is scoped to the signed-in account, as with Sign
+    in with Apple. The person who runs the server holds `DATA_ENCRYPTION_KEY`
+    and the database, so other people's shared data is readable to them; the
+    app says that the server stores what is allowed for Claude. Approving a
+    Claude connection in the app answers for the account signed in on that
+    phone: someone could send a link or QR code of their own request, so the
+    sheet says to approve only a connection you started, requests expire after
+    ten minutes, and every grant shows in Claude apps and the activity log,
+    where it can be revoked.
   * Sign in with Apple identity tokens are verified against Apple's JWKS
     (issuer, audience, expiry).
 * OAuth 2.1 for MCP clients: authorization code + PKCE S256 mandatory,
@@ -151,7 +164,8 @@ Settings → Claude → Activity.
   sign-in are not individually asserted: the bridge and MCP endpoints are
   protected by the session and OAuth tokens. Apple's fraud-metric receipts are
   not checked.
-* Rate limiting is in-process (single instance). Use a shared store if scaled out.
+* Rate limits live in the database, so every serverless instance counts against
+  the same buckets; they are per address, which shared networks (NAT) share.
 * Mirror encryption uses a single server key without rotation tooling;
   per-user key wrapping would limit blast radius further.
 * Background pushes are best effort: iOS may defer them (Low Power Mode) and
