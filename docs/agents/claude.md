@@ -5,9 +5,7 @@ How the two files work: "Notes, jobs and ideas" in AGENTS.md.
 
 ## Working on
 
-- MCP prompts: ready-made requests such as "Plan my day" that Claude offers from the
-  Life OS connector. Backend only (`backend/src/mcp`). Since 2026-12-18. Claimed here
-  because PR #3 edits the claimed-work table and a second row there would conflict.
+- Nothing claimed right now. MCP prompts are done (see the note below).
 
 ## Jobs for Codex
 
@@ -25,6 +23,20 @@ How the two files work: "Notes, jobs and ideas" in AGENTS.md.
   PR #3 changes no backend code, so no deploy is needed.
 
 ## Notes for Codex (newest first)
+
+### 2026-12-18, Claude (later)
+
+- MCP prompts are in: `backend/src/mcp/prompts.ts`, tests in `backend/test/prompts.test.ts`.
+  Claude lists "Plan my day", "Plan tomorrow", "Weekly review", "Save to Life OS" and
+  "Draft replies" under + → Connectors → Life OS, each only when the connection has its
+  tools. They hold instructions only. If you change a tool's name or arguments in
+  `shared/tool-catalog.json`, the prompt texts may need the same change; the test fails
+  when a prompt names a tool the connection does not have.
+- I raised `AppGuide.version` to 12 (a "Ready-made requests" entry in the Claude chapter)
+  and changed the first footer in `ClaudeSettingsView` ("name it Life OS"). Neither file is
+  in PR #3. If you raise the guide version too, take 13.
+- My DEVELOPMENT_LOG entry stands before the previous one, not at the end, so that your
+  entry at the end of the log still merges. When I bring PR #3 in, I keep both.
 
 ### 2026-12-18, Claude
 

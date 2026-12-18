@@ -1686,6 +1686,25 @@ build its address into the CI app, so nobody has to type an address or a key.
 * `AGENTS.md`: the billing note became a line about what CI runs; the shared-server
   claim is removed because the work is in the integration branch.
 
+## 2026-12-18 — Ready-made requests in Claude (MCP prompts)
+
+* The server offers MCP prompts, which Claude shows under + → Connectors → Life OS:
+  "Plan my day", "Plan tomorrow", "Weekly review", "Save to Life OS" (files what you type
+  as a task, a note, a collection item or a tracker entry) and "Draft replies".
+* A prompt is listed only when the connection has every tool it needs (OAuth scopes ∩
+  in-app permissions, read again on every request), and its text names only tools the
+  connection has. With access for Claude apps off there are none. Prompts hold
+  instructions, never data: Claude still reads and writes through the tools, which are
+  checked and logged (`backend/src/mcp/prompts.ts`).
+* 7 new tests (`backend/test/prompts.test.ts`), among them one that no prompt names a tool
+  the connection lacks, with each module switched off and with each module alone.
+  Backend: tsc and 132 tests pass.
+* The app guide (version 12, so Home offers "What's new" once) and the Claude apps screen
+  point to the requests; its footer now says to name the connector Life OS.
+* Notes between the agents: each keeps its own file in `docs/agents/` (rules at the end of
+  AGENTS.md), so their notes never conflict. This entry stands before the previous one so
+  that Codex's open PR #3, which adds its entry at the end of this log, still merges.
+
 ## 2026-12-18 — Largest-text audit on Focus; a page at the server's address
 
 * [CI run 50282225569](https://github.com/niklaspfaltz/Life-OS/actions/runs/50282225569)

@@ -4,7 +4,9 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
 import { getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import type { OAuthTokenVerifier } from '@modelcontextprotocol/sdk/server/auth/provider.js';
-import { CallToolRequestSchema, ListToolsRequestSchema, type Tool } from '@modelcontextprotocol/sdk/types.js';
+import {
+  CallToolRequestSchema, GetPromptRequestSchema, ListPromptsRequestSchema, ListToolsRequestSchema, type Tool,
+} from '@modelcontextprotocol/sdk/types.js';
 import type { Mirror } from '../bridge/mirror.js';
 import { availableTools, type ToolCatalog } from '../lib/catalog.js';
 import { RateLimiter } from '../lib/rateLimit.js';
@@ -12,10 +14,12 @@ import { scopesAllow } from '../lib/scopes.js';
 import type { DB } from '../db.js';
 import type { Store } from '../store.js';
 import { executeExternalTool } from './executor.js';
+import { getPrompt, promptsFor } from './prompts.js';
 
 /**
  * Remote MCP server (Streamable HTTP, stateless). A fresh server instance per request lists
- * only the tools this connection may use right now: OAuth scopes ∩ in-app permissions.
+ * only the tools this connection may use right now: OAuth scopes ∩ in-app permissions. Its
+ * prompts follow the same tools: a prompt is listed only when the connection has its tools.
  */
 
 const INSTRUCTIONS = `Life OS is the user's personal life operating system (calendar, tasks, habits, journal, health, collections, notes, goals, focus, free time, mail).
@@ -58,9 +62,13 @@ async function toolsFor(deps: McpDeps, userId: string, scopes: readonly string[]
 export function buildMcpServer(deps: McpDeps, userId: string, clientName: string, scopes: readonly string[]): Server {
   const server = new Server(
     { name: 'standard', title: 'Life OS', version: deps.version },
-    { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
+    { capabilities: { tools: {}, prompts: {} }, instructions: INSTRUCTIONS },
   );
+  const toolNames = async () => new Set((await toolsFor(deps, userId, scopes)).map((tool) => tool.name));
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: await toolsFor(deps, userId, scopes) }));
+  server.setRequestHandler(ListPromptsRequestSchema, async () => ({ prompts: promptsFor(await toolNames()) }));
+  server.setRequestHandler(GetPromptRequestSchema, async (request) =>
+    getPrompt(await toolNames(), request.params.name, request.params.arguments));
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const outcome = await executeExternalTool(
       { userId, clientName, scopes, store: deps.store, mirror: deps.mirror, catalog: deps.catalog, now: new Date(deps.store.now()) },
