@@ -14,7 +14,7 @@ struct TravelView: View {
     @State private var now = Date()
 
     var body: some View {
-        let routes = app.transit.routes
+        let routes = app.transit.orderedRoutes(events: app.upcomingEvents(hours: 7 * 24), now: now)
         List {
             Section {
                 NavigationLink { MapScreen() } label: {
@@ -43,8 +43,11 @@ struct TravelView: View {
         .listStyle(.insetGrouped)
         .standardScreen()
         .navigationTitle("Travel")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(StandardColor.background, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .refreshable { await refreshAll(force: true) }
-        .task {
+        .task(id: app.transit.routes) {
             // Live delays while the screen is open; answers under a minute old are reused.
             while !Task.isCancelled {
                 now = Date()
@@ -65,7 +68,7 @@ struct TravelView: View {
     }
 
     private func refreshAll(force: Bool) async {
-        let events = app.upcomingEvents()
+        let events = app.upcomingEvents(hours: 7 * 24)
         for route in app.transit.routes { await app.transit.refresh(route, events: events, force: force) }
     }
 }
@@ -102,10 +105,15 @@ struct RouteCard: View {
                 Text("Departures show up once a matching calendar entry is coming up.")
                     .font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
             } else if shown.isEmpty, !state.isLoading, state.fetchedAt != nil {
-                Text("No connections found for this time.").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
+                Text(state.query?.isArrivalTime == true ? "No remaining ride arrives before the event. Check later departures below." : "No connections found for this time.").font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
             }
             ForEach(shown) { connection in
-                TransitConnectionRow(connection: connection, now: now, walkMinutes: route.timing == .afterEvent ? 0 : route.walkMinutes)
+                TransitConnectionRow(connection: connection, now: now, walkMinutes: 0)
+            }
+            NavigationLink {
+                Timetable(route: route, initial: state.query)
+            } label: {
+                Label("More connections or another time", systemImage: "clock")
             }
             if let fetched = state.fetchedAt {
                 Text("Updated \(fetched.formatted(date: .omitted, time: .shortened))")
@@ -121,8 +129,8 @@ struct TransitHomeCard: View {
     let now: Date
 
     var body: some View {
-        let events = app.upcomingEvents(hours: 4, now: now)
-        let active = app.transit.routes.compactMap { route -> (TransitRoute, TransitQuery)? in
+        let events = app.upcomingEvents(hours: 7 * 24, now: now)
+        let active = app.transit.orderedRoutes(events: events, now: now).compactMap { route -> (TransitRoute, TransitQuery)? in
             guard route.timing != .now, let query = TransitPlanner.query(for: route, events: events, now: now),
                   query.time.timeIntervalSince(now) < 3 * 3600 else { return nil }
             return (route, query)
@@ -144,7 +152,7 @@ struct TransitHomeCard: View {
                                 .font(StandardFont.caption).foregroundStyle(StandardColor.textSecondary)
                         }
                         ForEach(state.connections.filter { $0.departure.best > now.addingTimeInterval(-30) }.prefix(2)) { connection in
-                            TransitConnectionRow(connection: connection, now: now, walkMinutes: route.timing == .afterEvent ? 0 : route.walkMinutes)
+                            TransitConnectionRow(connection: connection, now: now, walkMinutes: 0)
                         }
                     }
                 }
@@ -153,5 +161,73 @@ struct TransitHomeCard: View {
                 await app.transit.refresh(route, events: events, now: now)
             }
         }
+    }
+}
+
+private struct Timetable: View {
+    @Environment(AppModel.self) private var app
+    let route: TransitRoute
+    @State private var time: Date
+    @State private var arrival: Bool
+    @State private var rides: [TransitConnection] = []
+    @State private var page = 0
+    @State private var loading = false
+    @State private var message: String?
+    @State private var exhausted = false
+
+    init(route: TransitRoute, initial: TransitQuery?) {
+        self.route = route
+        _time = State(initialValue: initial?.time ?? Date())
+        _arrival = State(initialValue: initial?.isArrivalTime ?? false)
+    }
+
+    var body: some View {
+        let query = TransitQuery(time: time, isArrivalTime: arrival)
+        List {
+            Section {
+                Picker("Time", selection: $arrival) {
+                    Text("Depart at").tag(false)
+                    Text("Arrive by").tag(true)
+                }.pickerStyle(.segmented)
+                DatePicker("When", selection: $time)
+                Button("Leave now") { arrival = false; time = Date() }
+            }
+            Section {
+                ForEach(rides) { ride in TransitConnectionRow(connection: ride, now: Date()) }
+                if let message { Text(message).foregroundStyle(StandardColor.textSecondary) }
+                if loading { ProgressView() }
+                else if !exhausted {
+                    Button(arrival ? "Earlier connections" : "More connections") { page += 1 }
+                }
+            } header: { Text("\(route.from.name) → \(route.to.name)") }
+        }
+        .standardScreen()
+        .navigationTitle(route.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: query) { _, _ in page = 0 }
+        .task(id: Request(query: query, page: page)) {
+            let current = page
+            if current == 0 { rides = []; exhausted = false }
+            message = nil
+            loading = true
+            defer { if !Task.isCancelled { loading = false } }
+            do {
+                try await Task.sleep(for: .milliseconds(350))
+                let result = try await app.transit.connections(for: route, query: query, page: arrival ? -current : current)
+                try Task.checkCancellation()
+                let existing = Set(rides.map(\.id))
+                let fresh = result.filter { !existing.contains($0.id) }
+                rides = (rides + fresh).sorted { $0.departure.best < $1.departure.best }
+                exhausted = fresh.isEmpty || current >= 10
+                if fresh.isEmpty { message = "No more connections at this time." }
+            } catch {
+                if !Task.isCancelled { message = "Could not load connections. Try another time." }
+            }
+        }
+    }
+
+    private struct Request: Hashable {
+        let query: TransitQuery
+        let page: Int
     }
 }

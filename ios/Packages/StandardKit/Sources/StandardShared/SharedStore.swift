@@ -33,6 +33,7 @@ public enum StandardIdentifiers {
 /// running focus timer. Both processes use file coordination so writes never interleave.
 public final class SharedStore: @unchecked Sendable {
     public static let shared = SharedStore()
+    public let hasSharedContainer: Bool
 
     private let directory: URL
     private let encoder: JSONEncoder
@@ -40,6 +41,7 @@ public final class SharedStore: @unchecked Sendable {
 
     public init(directory: URL? = nil) {
         let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: StandardIdentifiers.appGroup)
+        self.hasSharedContainer = directory != nil || container != nil
         self.directory = directory ?? container ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
         encoder = JSONEncoder()

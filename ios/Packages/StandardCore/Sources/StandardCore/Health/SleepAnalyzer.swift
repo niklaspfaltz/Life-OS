@@ -35,6 +35,8 @@ public struct SleepNight: Hashable, Sendable, Codable {
     public var stages: [SleepSample.Stage: TimeInterval]
     public var bedtime: Date?
     public var wakeTime: Date?
+    /// Merged sleep samples, excluding awake gaps. Older cached summaries have no intervals.
+    public var asleepIntervals: [DateInterval]? = nil
 
     public var hasStageData: Bool {
         stages.keys.contains { $0 == .core || $0 == .deep || $0 == .rem }
@@ -69,7 +71,7 @@ public enum SleepAnalyzer {
             }
             let merged = IntervalMath.merge(asleepIntervals)
             return SleepNight(day: day, asleep: asleep, inBed: inBed, stages: stages,
-                              bedtime: merged.first?.start, wakeTime: merged.last?.end)
+                              bedtime: merged.first?.start, wakeTime: merged.last?.end, asleepIntervals: merged)
         }
         .filter { $0.asleep > 0 || $0.inBed > 0 }
         .sorted { $0.day < $1.day }

@@ -82,6 +82,7 @@ public struct EveningReviewAnswers: Hashable, Sendable {
     public var highlight: String
     public var change: String
     public var mood: Mood?
+    public var productivity: Int? = nil
     public var gratitude: [String]
 
     public init(done: Set<UUID> = [], notDone: Set<UUID> = [], habitsDone: Set<UUID> = [], freeTime: [String] = [],
@@ -154,7 +155,7 @@ public struct EveningReviewAnswers: Hashable, Sendable {
     }
 
     public var isEmpty: Bool {
-        done.isEmpty && notDone.isEmpty && habitsDone.isEmpty && freeTime.isEmpty && mood == nil
+        done.isEmpty && notDone.isEmpty && habitsDone.isEmpty && freeTime.isEmpty && mood == nil && productivity == nil
             && highlight.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && change.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && gratitude.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -172,6 +173,7 @@ public enum EveningReviewComposer {
         let highlight = answers.highlight.trimmingCharacters(in: .whitespacesAndNewlines)
         if !highlight.isEmpty { parts.append(highlight) }
         var lines: [String] = []
+        if let rating = answers.productivity { lines.append("My productivity: \(rating)/5.") }
         if !answers.freeTime.isEmpty {
             lines.append("Free time: " + answers.freeTimeItems.map { "\($0.activity) (\(FreeTimeLog.duration($0.minutes)))" }.joined(separator: ", ") + ".")
         }

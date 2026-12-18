@@ -67,6 +67,7 @@ struct HomeCardChrome: ViewModifier {
     var onEdit: () -> Void
     var onRemove: () -> Void
     var onResize: (HomeCardSize) -> Void
+    @State private var previewSize: CGSize = .zero
     var onDragStart: () -> Void
     var onShift: (Int) -> Void
 
@@ -104,7 +105,7 @@ struct HomeCardChrome: ViewModifier {
                         .transition(.scale.combined(with: .opacity))
                 }
             }
-            .modifier(Jiggle(active: editing && !reduceMotion, phase: Double(section.rawValue.count)))
+            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: editing)
             .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: StandardRadius.large, style: .continuous))
             .contextMenu {
                 if !editing {
@@ -120,9 +121,14 @@ struct HomeCardChrome: ViewModifier {
                 }
                 Button(role: .destructive, action: onRemove) { Label("Remove from Home", systemImage: "minus.circle") }
             }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { previewSize = $0 }
             .onDrag {
                 onDragStart()
                 return NSItemProvider(object: section.rawValue as NSString)
+            } preview: {
+                content
+                    .frame(width: previewSize.width, height: previewSize.height, alignment: .topLeading)
+                    .clipShape(RoundedRectangle(cornerRadius: StandardRadius.large))
             }
     }
 }
@@ -150,23 +156,11 @@ private struct EditBadge: View {
     }
 }
 
-/// The small wobble that says the cards can be moved (none with Reduce Motion).
-private struct Jiggle: ViewModifier {
-    let active: Bool
-    let phase: Double
-
-    func body(content: Content) -> some View {
-        TimelineView(.animation(minimumInterval: nil, paused: !active)) { context in
-            let angle = active ? sin(context.date.timeIntervalSinceReferenceDate * 14 + phase) * 0.6 : 0
-            content.rotationEffect(.degrees(angle))
-        }
-    }
-}
-
 /// Moves the card being dragged to where the card under the finger is, as the finger moves.
 struct HomeCardDropDelegate: DropDelegate {
     let target: DashboardSection
     @Binding var dragging: DashboardSection?
+    let hover: (CGFloat?) -> Void
     let move: (DashboardSection, DashboardSection) -> Void
 
     func validateDrop(info: DropInfo) -> Bool { dragging != nil }
@@ -176,9 +170,15 @@ struct HomeCardDropDelegate: DropDelegate {
         move(dragging, target)
     }
 
-    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        hover(info.location.y)
+        return DropProposal(operation: .move)
+    }
+
+    func dropExited(info: DropInfo) { hover(nil) }
 
     func performDrop(info: DropInfo) -> Bool {
+        hover(nil)
         dragging = nil
         return true
     }

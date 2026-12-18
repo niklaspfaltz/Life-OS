@@ -44,6 +44,10 @@ struct LegStrip: View {
 
     var body: some View {
         let rides = trip.connection.legs.filter { !$0.isWalk }
+        VStack(alignment: .leading, spacing: 3) {
+        if let first = rides.first {
+            Text("Board at \(first.from.name)").font(StandardFont.caption).foregroundStyle(StandardColor.textPrimary)
+        }
         HStack(spacing: 4) {
             if trip.walkToStop >= 60 { walk(trip.walkToStop) }
             ForEach(Array(rides.prefix(3).enumerated()), id: \.offset) { index, leg in
@@ -64,6 +68,7 @@ struct LegStrip: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenSummary(rides))
+        }
     }
 
     private var separator: some View {

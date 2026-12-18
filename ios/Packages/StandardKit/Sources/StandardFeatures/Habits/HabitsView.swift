@@ -149,6 +149,7 @@ struct HabitEditor: View {
     @State private var scheduleKind: ScheduleKind = .daily
     @State private var weekdays: Set<Int> = [2, 3, 4, 5, 6]
     @State private var timesPerWeek = 3
+    @State private var duration = 15
     @State private var routine: HabitRoutine = .anytime
     @State private var category = ""
     @State private var reminderOn = false
@@ -205,7 +206,10 @@ struct HabitEditor: View {
                     Picker("Time of day", selection: $routine) {
                         ForEach(HabitRoutine.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                } header: { Text("Schedule").sectionText() }
+                    Stepper("Calendar duration · \(duration) min", value: $duration, in: 1...240)
+                Text("The day planner reserves this much time when you add this habit to your calendar.")
+                    .font(StandardFont.footnote).foregroundStyle(StandardColor.textSecondary)
+            } header: { Text("Schedule").sectionText() }
                 Section {
                     Toggle("Reminder", isOn: $reminderOn)
                     if reminderOn { MinutesTimePicker(title: "Time", minutes: $reminderMinutes) }
@@ -249,6 +253,7 @@ struct HabitEditor: View {
         symbol = habit.symbol
         colorHex = habit.colorHex
         routine = habit.routine
+        duration = app.preferences.planning.minutes(forHabit: habit.id)
         category = habit.category ?? ""
         if let minutes = habit.reminderMinutesAfterMidnight { reminderOn = true; reminderMinutes = minutes }
         switch habit.schedule {
@@ -269,9 +274,11 @@ struct HabitEditor: View {
                 habit.category = category.isEmpty ? nil : category
                 habit.reminderMinutesAfterMidnight = reminderOn ? reminderMinutes : nil
                 try app.store.habits.saveEdits(to: habit)
+                app.preferences.updatePlanning { $0.habitMinutes[habit.id.uuidString] = duration }
             } else {
-                _ = try app.store.habits.create(HabitDraft(name: name, schedule: schedule, routine: routine, category: category.isEmpty ? nil : category),
+                let created = try app.store.habits.create(HabitDraft(name: name, schedule: schedule, routine: routine, category: category.isEmpty ? nil : category),
                                                 symbol: symbol, colorHex: colorHex, reminderMinutesAfterMidnight: reminderOn ? reminderMinutes : nil)
+                app.preferences.updatePlanning { $0.habitMinutes[created.id.uuidString] = duration }
             }
         }
         if reminderOn { Task { _ = await app.reminders.requestAuthorization() } }

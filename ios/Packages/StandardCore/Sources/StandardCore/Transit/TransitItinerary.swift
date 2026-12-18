@@ -111,20 +111,48 @@ public enum TransitItineraryPlanner {
     public static func itineraries(_ connections: [TransitConnection], from origin: GeoPoint, to destination: GeoPoint,
                                    stopPoints: [String: GeoPoint] = [:], now: Date, limit: Int = 5) -> [TransitItinerary] {
         var seen = Set<String>()
-        let trips: [TransitItinerary] = connections.compactMap { connection in
-            guard seen.insert(connection.id).inserted,
-                  let first = connection.from.point ?? stopPoints[connection.from.id],
-                  let last = connection.to.point ?? stopPoints[connection.to.id] else { return nil }
+        let trips: [TransitItinerary] = connections.compactMap { original in
+            // For door-to-door results walk directly to the boarding stop and from the alighting stop.
+            // Keep provider walking transfers between rides. Saved station-to-station trips stay intact.
+            guard let start = original.legs.firstIndex(where: { !$0.isWalk }),
+                  let end = original.legs.lastIndex(where: { !$0.isWalk }) else { return nil }
+            let board = original.legs[start]
+            let exit = original.legs[end]
+            var connection = original
+            connection.legs = Array(original.legs[start...end])
+            if original.from.id != board.from.id || start > 0 {
+                connection.from = board.from
+                connection.departure = board.departure
+                connection.platform = board.platform
+            }
+            if original.to.id != exit.to.id || end < original.legs.count - 1 {
+                connection.to = exit.to
+                connection.arrival = exit.arrival
+            }
+            guard let first = stopPoints[connection.from.id] ?? connection.from.point ?? board.from.point,
+                  let last = stopPoints[connection.to.id] ?? connection.to.point ?? exit.to.point,
+                  first.distance(to: origin) <= maxWalk, last.distance(to: destination) <= maxWalk,
+                  connection.arrival.best > connection.departure.best, seen.insert(connection.id).inserted else { return nil }
             return TransitItinerary(connection: connection, walkToStop: walkSeconds(origin, first),
                                     walkFromStop: walkSeconds(last, destination))
         }
         let reachable = trips.filter { $0.leaveAt >= now.addingTimeInterval(-60) }
         let kept = reachable.filter { trip in
+            // Keep a shorter walk even when a long walk saves a minute.
             !reachable.contains { other in
                 other.id != trip.id && other.leaveAt >= trip.leaveAt && other.arriveAt <= trip.arriveAt
+                    && other.walkToStop + other.walkFromStop <= trip.walkToStop + trip.walkFromStop + 60
                     && (other.leaveAt > trip.leaveAt || other.arriveAt < trip.arriveAt)
             }
         }
-        return Array(kept.sorted { ($0.leaveAt, $0.arriveAt) < ($1.leaveAt, $1.arriveAt) }.prefix(limit))
+        let practical = kept.filter { trip in
+            !kept.contains { other in
+                other.leaveAt >= trip.leaveAt.addingTimeInterval(-120)
+                    && other.arriveAt <= trip.arriveAt.addingTimeInterval(180)
+                    && other.walkFromStop + 300 < trip.walkFromStop
+                    && other.walkToStop <= trip.walkToStop + 120
+            }
+        }
+        return Array(practical.sorted { ($0.leaveAt, $0.arriveAt, $0.id) < ($1.leaveAt, $1.arriveAt, $1.id) }.prefix(limit))
     }
 }

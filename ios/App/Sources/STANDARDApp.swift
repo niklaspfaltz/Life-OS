@@ -32,6 +32,11 @@ struct STANDARDApp: App {
             switch launch {
             case .ready(let model):
                 RootView()
+                    .overlay {
+                        if !ProcessInfo.processInfo.arguments.contains(AppLaunch.uiTestingArgument) {
+                            LaunchProgress(loading: model.isLoadingDay)
+                        }
+                    }
                     .environment(model)
                     .onOpenURL { model.open($0) }
                     .onAppear { delegate.deliverPendingLink() }
@@ -148,5 +153,45 @@ private final class EphemeralSecretStore: SecretStore, @unchecked Sendable {
 
     func set(_ data: Data?, for key: String) {
         lock.withLock { values[key] = data }
+    }
+}
+
+private struct LaunchProgress: View {
+    let loading: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var expired = false
+    @State private var spinning = false
+
+    var body: some View {
+        ZStack {
+            if loading && !expired {
+                StandardColor.background.ignoresSafeArea()
+                VStack(spacing: StandardSpacing.m) {
+                    ZStack {
+                        Circle().stroke(StandardColor.separator, lineWidth: 3)
+                        Circle().trim(from: 0.05, to: 0.38)
+                            .stroke(StandardColor.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .rotationEffect(.degrees(spinning ? 360 : 0))
+                    }
+                    .frame(width: 44, height: 44)
+                    Text("Life OS").font(StandardFont.title).foregroundStyle(StandardColor.textPrimary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Loading your day")
+                .onAppear {
+                    if !reduceMotion {
+                        withAnimation(.linear(duration: 0.85).repeatForever(autoreverses: false)) { spinning = true }
+                    }
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: loading && !expired)
+        .allowsHitTesting(false)
+        .task {
+            guard loading else { return }
+            try? await Task.sleep(for: .milliseconds(1500))
+            expired = true
+        }
     }
 }

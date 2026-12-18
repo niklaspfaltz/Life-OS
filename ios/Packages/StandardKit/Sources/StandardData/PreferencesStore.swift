@@ -146,8 +146,22 @@ public final class PreferencesStore {
     @ObservationIgnored private let cloud: KeyValueMirror?
     @ObservationIgnored private var isApplyingRemote = false
 
+    private static func deviceDefaults() -> UserDefaults {
+        let group = StandardIdentifiersData.appGroup
+        let suite = UserDefaults(suiteName: group)
+        if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
+            return suite ?? .standard
+        }
+        // Sideloaded builds can lack an App Group. Keep any readable preferences from older installs.
+        let local = UserDefaults.standard
+        for key in Key.allCases where local.object(forKey: key.rawValue) == nil {
+            if let data = suite?.data(forKey: key.rawValue) { local.set(data, forKey: key.rawValue) }
+        }
+        return local
+    }
+
     public init(defaults: UserDefaults? = nil, cloud: KeyValueMirror? = nil) {
-        let defaults = defaults ?? UserDefaults(suiteName: StandardIdentifiersData.appGroup) ?? .standard
+        let defaults = defaults ?? Self.deviceDefaults()
         self.defaults = defaults
         self.cloud = cloud
         func load<T: Decodable>(_ type: T.Type, _ key: Key) -> T? {
@@ -177,8 +191,11 @@ public final class PreferencesStore {
         mailAccounts = load([MailAccount].self, .mailAccounts) ?? []
         mailDismissed = load([String].self, .mailDismissed) ?? []
         mailSettings = load(MailPreferences.self, .mailSettings) ?? MailPreferences()
-        iCloudSync = load(Bool.self, .iCloudSync) ?? true
-        onboardingCompleted = load(Bool.self, .onboardingCompleted) ?? false
+        let existing = load(Bool.self, .onboardingCompleted) ?? false
+        let syncPreference = load(Bool.self, .iCloudSync)
+        // Preserve the previous default on upgraded installations.
+        iCloudSync = syncPreference ?? existing
+        onboardingCompleted = existing
         claudePermissions = load(ClaudePermissions.self, .claudePermissions) ?? .default
         handlesClaudeRequests = load(Bool.self, .handlesClaudeRequests) ?? false
         claudeRoutine = load(ClaudeRoutine.self, .claudeRoutine) ?? ClaudeRoutine()
@@ -198,6 +215,7 @@ public final class PreferencesStore {
         weatherFollowsLocation = load(Bool.self, .weatherFollowsLocation) ?? false
         standby = load(StandbySettings.self, .standby) ?? StandbySettings()
         eventDismissals = load(EventDismissals.self, .eventDismissals) ?? EventDismissals()
+        if syncPreference == nil { store(iCloudSync, .iCloudSync) }
         cloud?.onExternalChange = { [weak self] keys in
             MainActor.assumeIsolated { self?.applyRemote(keys) }
         }
@@ -325,11 +343,11 @@ public final class PreferencesStore {
     private func store<T: Encodable>(_ value: T, _ key: Key) {
         guard let data = try? JSONEncoder().encode(value) else { return }
         defaults.set(data, forKey: key.rawValue)
-        if key.isSynced, !isApplyingRemote { cloud?.set(data, forKey: key.rawValue) }
+        if iCloudSync, key.isSynced, !isApplyingRemote { cloud?.set(data, forKey: key.rawValue) }
     }
 
     private func applyRemote(_ keys: [String]) {
-        guard let cloud else { return }
+        guard iCloudSync, let cloud else { return }
         isApplyingRemote = true
         defer { isApplyingRemote = false }
         let decoder = JSONDecoder()

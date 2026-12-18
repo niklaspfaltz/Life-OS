@@ -60,7 +60,7 @@ struct RouteEditor: View {
                                 }
                             }
                         }
-                        Stepper("Walk to the stop: \(walkMinutes) min", value: $walkMinutes, in: 0...45)
+                        Stepper(timing == .beforeEvent ? "Walk from the stop: \(walkMinutes) min" : "Walk to the stop: \(walkMinutes) min", value: $walkMinutes, in: 0...45)
                     }
                 } header: { Text("When").sectionText() } footer: {
                     Text(footer).sectionText()

@@ -151,6 +151,12 @@ public struct ClaudeRoutine: Codable, Hashable, Sendable {
         for (index, step) in steps(in: run).enumerated() {
             text += "\n\n\(index + 1). " + Self.instruction(step)
         }
+        if run == .evening {
+            text += "\n\nIf Focus is available, call get_focus_history with days 1. Group today's sessions by taskId "
+                + "and sum focusedSeconds per task. Look up titles only with Tasks access. For sessions without a taskId, "
+                + "group by label and call these focus activities. Summarise tracked minutes per task and activity. Do not count planned time or invent time for untracked tasks. "
+                + "Say when the history is incomplete."
+        }
         text += "\n\nLeave out a step whose tools are not available: I may have turned that access off. Never delete anything or "
             + "ask for a deletion, and never change Apple Calendar entries. End with a short summary of what you did."
         return text

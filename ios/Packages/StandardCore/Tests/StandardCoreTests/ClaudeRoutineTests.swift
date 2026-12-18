@@ -64,6 +64,9 @@ import Testing
         #expect(!morning.contains("rate_free_time"))
         let evening = routine.instructions(for: .evening)
         #expect(evening.contains("days 2"))
+        #expect(evening.contains("get_focus_history"))
+        #expect(evening.contains("focusedSeconds"))
+        #expect(!morning.contains("get_focus_history"))
         #expect(evening.contains("1. Draft replies"))
         #expect(evening.contains("2. Rate my free time"))
         #expect(evening.contains("3. Plan tomorrow"))
@@ -128,5 +131,14 @@ import Testing
         #expect(loaded.eveningMinutes == ClaudeRoutine.eveningRange.upperBound)
         #expect(loaded.morningMinutes == ClaudeRoutine().morningMinutes)
         #expect(try JSONDecoder().decode(ClaudeRoutine.self, from: Data("{}".utf8)) == ClaudeRoutine())
+    }
+
+    @Test func onlyAnExplicitLinkIdentifiesTheTaskInFocusHistory() {
+        let task = UUID()
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let session = FocusSessionSnapshot(startedAt: start, endedAt: start.addingTimeInterval(900), focusedSeconds: 800)
+        let builder = BridgePayloadBuilder(calendar: testCalendar)
+        #expect(builder.focusSession(session).payload["taskId"] == nil)
+        #expect(builder.focusSession(session, taskID: task).payload["taskId"] == .string(task.uuidString))
     }
 }

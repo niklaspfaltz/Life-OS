@@ -129,6 +129,11 @@ import Testing
         let read = EveningReview.HabitItem(id: UUID(), name: "Read", isDone: false)
         let review = EveningReview(day: at(0), plan: [tax, run], habits: [read], freeTime: [], kind: .workday, ideas: [])
 
+        var rating = EveningReviewAnswers()
+        rating.productivity = 4
+        #expect(!rating.isEmpty)
+        #expect(EveningReviewComposer.body(review, rating).contains("4/5"))
+
         var answers = EveningReviewAnswers(done: [tax.id], notDone: [run.id], habitsDone: [read.id], highlight: "  A long talk with Mia. ")
         #expect(!answers.isEmpty)
         answers.addFreeTime("Take a walk", minutes: 45)

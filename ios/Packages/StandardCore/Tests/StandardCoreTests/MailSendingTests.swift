@@ -270,6 +270,9 @@ private func decodeQP(_ text: String) -> String {
         #expect(try #require(MailApp.gmail.composeURL(mail)).absoluteString.hasPrefix("googlegmail:///co?to=anna@example.org,b%2Bx@example.org&subject="))
 
         let decoded = try JSONDecoder().decode(MailPreferences.self, from: Data(#"{"app":"somethingNew"}"#.utf8))
+        #expect(decoded.recentCount == 4)
+        let limited = try JSONDecoder().decode(MailPreferences.self, from: Data(#"{"recentCount":90}"#.utf8))
+        #expect(limited.recentCount == 50)
         #expect(decoded == MailPreferences(), "Unknown values fall back instead of failing")
     }
 

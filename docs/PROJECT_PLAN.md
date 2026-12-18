@@ -1,5 +1,15 @@
 # STANDARD — Project Plan
 
+## 2026-12-18 — Daily use and travel
+
+* 🟡 Home drag and edge scrolling, launch indicator, local sync defaults and widget fallback.
+  Check drag cancel, large text, device relaunch and live widgets with a signed App Group.
+* 🟡 Travel discovery, timetable paging, boarding details, map contrast and walking estimates.
+  Compare live departure, transfer and arrival details on a device.
+* 🟡 Morning and evening prompts, self-rating, local sleep and planned-trip accounting,
+  tracked task time, habit duration, recent mail limit and Apple Account link.
+  Verify with authorized device data. No additional server deployment required.
+
 Status legend: ✅ done & verified (tests or compiler) · 🟡 implemented, not yet
 verified in Xcode / on a device · ⏳ not implemented yet
 

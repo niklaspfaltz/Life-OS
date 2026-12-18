@@ -124,7 +124,10 @@ public struct TransitConnection: Codable, Hashable, Sendable, Identifiable {
         self.legs = legs
     }
 
-    public var id: String { "\(from.id)-\(to.id)-\(departure.planned.timeIntervalSince1970)-\(legs.first?.line ?? "")" }
+    public var id: String {
+        let path = legs.map { "\($0.from.id)-\($0.line ?? "walk")-\($0.to.id)" }.joined(separator: "/")
+        return "\(from.id)-\(to.id)-\(departure.planned.timeIntervalSince1970)-\(arrival.planned.timeIntervalSince1970)-\(path)"
+    }
 
     /// The first ride, for the "B 31 → Hegibachplatz" line.
     public var firstRide: TransitLeg? { legs.first { !$0.isWalk } }
@@ -178,7 +181,8 @@ public struct TransitRoute: Codable, Hashable, Sendable, Identifiable {
     public func matches(_ event: AgendaEvent) -> Bool {
         let keyword = eventKeyword.trimmingCharacters(in: .whitespaces)
         guard !keyword.isEmpty, !event.isAllDay else { return false }
-        return Self.fold(event.title).contains(Self.fold(keyword))
+        let needle = Self.fold(keyword)
+        return !needle.isEmpty && Self.fold(event.title).contains(needle)
     }
 
     /// Lower case without accents, and "ß" as "ss", so "Fußball" matches "Fussball".
@@ -186,6 +190,7 @@ public struct TransitRoute: Codable, Hashable, Sendable, Identifiable {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .replacingOccurrences(of: "ß", with: "ss")
             .lowercased()
+            .filter { $0.isLetter || $0.isNumber }
     }
 }
 
@@ -209,7 +214,7 @@ public enum TransitPlanner {
     /// ended up to 45 minutes ago), before the matching entry that starts next, or simply now.
     /// nil when the route waits for an entry and none is coming in the next 24 hours.
     public static func query(for route: TransitRoute, events: [AgendaEvent], now: Date) -> TransitQuery? {
-        let horizon = now.addingTimeInterval(24 * 3600)
+        let horizon = now.addingTimeInterval(7 * 24 * 3600)
         let walk = TimeInterval(route.walkMinutes * 60)
         switch route.timing {
         case .now:

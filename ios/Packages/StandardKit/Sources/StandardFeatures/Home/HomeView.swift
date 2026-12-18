@@ -14,6 +14,10 @@ struct HomeView: View {
     @State private var editing = false
     @State private var showingGallery = false
     @State private var dragging: DashboardSection?
+    @State private var scroll = ScrollPosition(edge: .top)
+    @State private var dragMetrics = HomeDragMetrics()
+    @State private var edgeDirection = 0
+    @State private var hovered: DashboardSection?
     @State private var loggingScreenTime = false
     @State private var loggingFreeTime = false
     @State private var showingNewTask = false
@@ -67,6 +71,28 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, StandardSpacing.screenMargin)
                 .padding(.vertical, StandardSpacing.m)
+            }
+            .coordinateSpace(name: "homeScroll")
+            .scrollPosition($scroll)
+            .onScrollGeometryChange(for: CGRect.self) { geometry in
+                CGRect(x: 0, y: geometry.contentOffset.y + geometry.contentInsets.top,
+                       width: geometry.contentSize.height + geometry.contentInsets.bottom + geometry.contentInsets.top,
+                       height: geometry.containerSize.height)
+            } action: { _, metrics in
+                dragMetrics.viewportHeight = metrics.height
+                dragMetrics.scrollLimit = max(0, metrics.width - metrics.height)
+                dragMetrics.scrollY = metrics.minY
+            }
+            .task(id: edgeDirection) {
+                guard edgeDirection != 0 else { return }
+                while !Task.isCancelled && dragging != nil {
+                    let target = min(dragMetrics.scrollLimit, max(0, dragMetrics.scrollY + CGFloat(edgeDirection) * 9))
+                    scroll.scrollTo(y: target)
+                    try? await Task.sleep(for: .milliseconds(24))
+                }
+            }
+            .onChange(of: dragging) { _, current in
+                if current == nil { edgeDirection = 0; hovered = nil }
             }
             .tourOverlay(.home)
             // The hands-on tour points at a card further down: it scrolls into view.
@@ -195,15 +221,30 @@ struct HomeView: View {
                                              // SwiftUI asks for the drag when a touch and hold opens the
                                              // card's menu, before any move: arranging starts only once
                                              // the card is dragged onto another one (below).
-                                             onDragStart: { dragging = section },
+                                             onDragStart: { dragging = section; hovered = nil },
                                              onShift: { offset in
                                                  withAnimation(.snappy) { app.preferences.dashboardLayout.shift(section, by: offset) }
                                              }))
-                    .onDrop(of: [UTType.text], delegate: HomeCardDropDelegate(target: section, dragging: $dragging) { moving, target in
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("homeScroll")) } action: {
+                    dragMetrics.cardFrames[section] = $0
+                }
+                .onDrop(of: [UTType.text], delegate: HomeCardDropDelegate(
+                    target: section, dragging: $dragging,
+                    hover: { localY in
+                        guard let localY, let frame = dragMetrics.cardFrames[section] else {
+                            edgeDirection = 0
+                            return
+                        }
+                        let y = frame.minY + localY
+                        edgeDirection = y < 72 ? -1 : y > dragMetrics.viewportHeight - 72 ? 1 : 0
+                    },
+                    move: { moving, target in
+                        guard hovered != target else { return }
+                        hovered = target
                         if !editing { beginEditing() }
-                        withAnimation(.snappy) { app.preferences.dashboardLayout.move(moving, to: target) }
-                    })
-                    .accessibilityIdentifier("home.card.\(section.rawValue)")
+                        withAnimation(.snappy(duration: 0.22)) { app.preferences.dashboardLayout.move(moving, to: target) }
+                    }))
+                .accessibilityIdentifier("home.card.\(section.rawValue)")
                     .tourAnchor(tourAnchor(for: section, in: layout))
                     .id(section)
                     .layoutValue(key: HomeCardSizeKey.self, value: size)
@@ -874,4 +915,12 @@ struct AgendaRow: View {
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
+}
+
+// Geometry updates on every scroll frame. Only the drop delegate and edge task need to read it.
+private final class HomeDragMetrics {
+    var scrollY: CGFloat = 0
+    var scrollLimit: CGFloat = 0
+    var viewportHeight: CGFloat = 0
+    var cardFrames: [DashboardSection: CGRect] = [:]
 }

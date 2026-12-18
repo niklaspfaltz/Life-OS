@@ -123,4 +123,34 @@ import Testing
         #expect(route.timing == .now)
         #expect(route.walkMinutes == 5)
     }
+
+    @Test func beforeEventFindsTheNextSpacedTitleAndSupportsPaging() throws {
+        let start = at(18).addingTimeInterval(3 * 86400)
+        let route = TransitRoute(name: "Gym", from: home, to: field, timing: .beforeEvent, eventKeyword: "Fussballtraining", walkMinutes: 6)
+        let event = self.event("Fußball – Training", start, start.addingTimeInterval(3600))
+        let query = try #require(TransitPlanner.query(for: route, events: [event], now: at(16)))
+        #expect(query.time == start.addingTimeInterval(-360))
+        let url = try #require(SwissTransport.connectionsURL(from: home, to: field, query: query, limit: 30, page: -1))
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        #expect(items.contains(URLQueryItem(name: "isArrivalTime", value: "1")))
+        #expect(items.contains(URLQueryItem(name: "limit", value: "16")))
+        #expect(items.contains(URLQueryItem(name: "page", value: "-1")))
+    }
+
+    @Test func useTimedBoardingStopInsteadOfAdjacentStreetStop() throws {
+        let json = """
+        {"connections":[{
+          "from":{"station":{"id":"1","name":"Street"},"departureTimestamp":1000},
+          "to":{"station":{"id":"3","name":"End"},"arrivalTimestamp":3000},
+          "sections":[{"journey":{"category":"S","number":"1","passList":[
+            {"station":{"id":"2","name":"Rail"},"departureTimestamp":1000,"platform":"4"},
+            {"station":{"id":"3","name":"End"},"arrivalTimestamp":3000}]},
+            "departure":{"station":{"id":"1","name":"Street"},"departureTimestamp":1000},
+            "arrival":{"station":{"id":"3","name":"End"},"arrivalTimestamp":3000}}]
+        }]}
+        """
+        let ride = try #require(try SwissTransport.parseConnections(Data(json.utf8)).first?.firstRide)
+        #expect(ride.from.name == "Rail")
+        #expect(ride.platform == "4")
+    }
 }

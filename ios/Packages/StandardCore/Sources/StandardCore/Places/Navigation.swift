@@ -209,19 +209,19 @@ public enum TransitSteps {
         }
         var here = origin
         for leg in trip.connection.legs {
-            let start = leg.from.point ?? stopPoints[leg.from.id] ?? here
-            guard let end = leg.to.point ?? stopPoints[leg.to.id] else { continue }
+            let start = stopPoints[leg.from.id] ?? leg.from.point ?? here
+            guard let end = stopPoints[leg.to.id] ?? leg.to.point else { continue }
+            if here.distance(to: start) > 30 {
+                let time = TransitItineraryPlanner.walkSeconds(here, start)
+                add(.walk, "Walk to \(leg.from.name)", detail: minutes(time), end: start, distance: here.distance(to: start),
+                    path: [here, start], place: leg.from.name, duration: time)
+            }
             if leg.isWalk {
                 let time = leg.arrival.best.timeIntervalSince(leg.departure.best)
                 add(.walk, "Walk to \(leg.to.name)", detail: minutes(time), end: end, distance: start.distance(to: end),
                     path: [start, end], place: leg.to.name, duration: time)
                 here = end
                 continue
-            }
-            if here.distance(to: start) > 30 {
-                let time = TransitItineraryPlanner.walkSeconds(here, start)
-                add(.walk, "Walk to \(leg.from.name)", detail: minutes(time), end: start, distance: here.distance(to: start),
-                    path: [here, start], place: leg.from.name, duration: time)
             }
             let line = leg.line ?? "Ride"
             var parts: [String] = []

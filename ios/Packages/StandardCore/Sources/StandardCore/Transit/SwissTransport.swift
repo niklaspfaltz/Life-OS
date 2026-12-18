@@ -19,7 +19,7 @@ public enum SwissTransport {
                               URLQueryItem(name: "type", value: "station")])
     }
 
-    public static func connectionsURL(from: TransitStop, to: TransitStop, query: TransitQuery, limit: Int = 4,
+    public static func connectionsURL(from: TransitStop, to: TransitStop, query: TransitQuery, limit: Int = 4, page: Int = 0,
                                       timeZone: TimeZone = TimeZone(identifier: "Europe/Zurich")!) -> URL? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -32,7 +32,8 @@ public enum SwissTransport {
             URLQueryItem(name: "date", value: date),
             URLQueryItem(name: "time", value: time),
             URLQueryItem(name: "isArrivalTime", value: query.isArrivalTime ? "1" : "0"),
-            URLQueryItem(name: "limit", value: String(min(max(limit, 1), 6))),
+            URLQueryItem(name: "limit", value: String(min(max(limit, 1), 16))),
+            URLQueryItem(name: "page", value: String(min(10, max(-10, page)))),
         ])
     }
 
@@ -145,9 +146,20 @@ public enum SwissTransport {
                 }
                 var seen = Set<String>()
                 let stops = (journey.passList ?? []).compactMap { $0.station?.stop }.filter { seen.insert($0.id).inserted }
-                return TransitLeg(line: lineName(journey), category: journey.category, direction: journey.to, from: a, to: b,
-                                  departure: dep, arrival: arr, platform: start.livePlatform, stops: stops)
+                // Station complexes may include a street stop and rail platforms under different IDs.
+                // Only use pass-list endpoints that belong to this section at these times.
+                let first = journey.passList?.first
+                let last = journey.passList?.last
+                let boarding = first?.time(departure: true)?.planned == dep.planned ? first?.station?.stop : nil
+                let exit = last?.time(departure: false)?.planned == arr.planned ? last?.station?.stop : nil
+                return TransitLeg(line: lineName(journey), category: journey.category, direction: journey.to,
+                                  from: boarding ?? a, to: exit ?? b, departure: dep, arrival: arr,
+                                  platform: first?.station?.stop?.id == boarding?.id && boarding != nil
+                                    ? first?.livePlatform ?? start.livePlatform : start.livePlatform, stops: stops)
             }
+            // A missing ride must never turn into an unannounced walking transfer.
+            guard legs.filter({ !$0.isWalk }).count == (connection.sections ?? []).filter({ $0.journey != nil }).count,
+                  arrival.best > departure.best else { return nil }
             return TransitConnection(from: fromStop, to: toStop, departure: departure, arrival: arrival,
                                      platform: connection.from?.livePlatform, transfers: connection.transfers ?? max(0, legs.filter { !$0.isWalk }.count - 1),
                                      legs: legs)

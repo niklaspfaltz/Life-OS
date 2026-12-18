@@ -122,4 +122,20 @@ import Testing
                                                   from: [interval(date(2026, 12, 9, 10), date(2026, 12, 9, 12))])
         #expect(pieces == [interval(date(2026, 12, 9, 10), date(2026, 12, 9, 10, 5)), interval(date(2026, 12, 9, 11), date(2026, 12, 9, 12))])
     }
+
+    @Test func sleepAndLinkedTravelFillOnlyUnoccupiedMinutes() {
+        let night = DateInterval(start: day, end: date(2026, 12, 9, 8))
+        let journey = DateInterval(start: date(2026, 12, 9, 7, 50), end: date(2026, 12, 9, 8, 40))
+        let overview = FreeTimeDayOverview.build(day: day,
+            events: [event("Class", date(2026, 12, 9, 8, 30), date(2026, 12, 9, 9, 30))],
+            rules: [], activeHours: .standard,
+            focusSessions: [session(date(2026, 12, 9, 8), date(2026, 12, 9, 9), focused: 60)],
+            logged: [], screenTimeMinutes: nil, calendar: testCalendar, sleep: [night, night], travel: [journey, journey])
+        #expect(overview.recordedSleepMinutes == 480)
+        #expect(overview.sleepMinutes == 60)
+        #expect(overview.travelMinutes == 30)
+        #expect(overview.focusMinutes == 0)
+        #expect(overview.productiveMinutes == 150)
+        #expect(overview.freeMinutes == 750)
+    }
 }

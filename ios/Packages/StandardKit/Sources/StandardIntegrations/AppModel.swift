@@ -54,6 +54,7 @@ public final class AppModel {
     /// Today and tomorrow as the day planner sees them: entries, free time and suggestions.
     public private(set) var dayOutlook: [DayOutlook] = []
     /// The day planner is open (it opens by itself the first time the app is used in the morning).
+    public private(set) var isLoadingDay = true
     public var showsDayPlanner = false
     /// UI tests turn the morning planner off: a sheet that depends on the time of day would make them flaky.
     @ObservationIgnored public var opensMorningPlanner = true
@@ -178,7 +179,13 @@ public final class AppModel {
         applyWidgetActions()
         focus.reload()
         rescheduleReminders()
-        refreshSnapshot()
+        // A new widget can show local tasks and habits even while external data is loading.
+        if shared.loadSnapshot().generatedAt == WidgetSnapshot.empty.generatedAt {
+            shared.saveSnapshot(store.snapshots.build(displayName: preferences.displayName, appleEvents: [],
+                sleepNights: nil, focus: focus.state, accent: preferences.accent, now: Date()))
+            widgets.reloadAll()
+        }
+        refreshSnapshot(immediately: true)
         Task { await bridge.sync(full: true) }
     }
 
@@ -188,13 +195,21 @@ public final class AppModel {
         focus.reload()
         openMorningPlannerIfDue()
         openEveningReflectionIfDue()
-        refreshSnapshot()
+        refreshSnapshot(immediately: isLoadingDay)
         account.refresh()
         // Calendar accounts fetch what changed while the app was away (only if their copy is old).
         calendarProvider.refreshSources()
         Task { await calendarSubscriptions.refreshStale() }
         Task { await mail.checkIfNeeded() }
         Task { await weather.refresh() }
+        if !transit.routes.isEmpty {
+            Task {
+                let events = upcomingEvents(hours: 7 * 24)
+                for route in transit.routes where route.timing != .now {
+                    await transit.refresh(route, events: events)
+                }
+            }
+        }
         // Prayer times move a little every day, so their reminders are re-planned on each open.
         if preferences.faith.remindersOn { rescheduleReminders() }
         Task {
@@ -303,7 +318,6 @@ public final class AppModel {
         let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
         let day = DayMath.dayKey(now, calendar: calendar)
         guard minutes >= 4 * 60, minutes < profile.morningPlannerUntil, preferences.morningPlannerShownDay != day else { return }
-        preferences.morningPlannerShownDay = day
         refreshDayOutlook(now: now)
         showsDayPlanner = true
     }
@@ -317,9 +331,13 @@ public final class AppModel {
               !isStandbyShowing, !tour.isActive else { return }
         let calendar = store.journal.calendar
         let times = store.journal.entries(on: now).map(\.createdAt)
-        guard preferences.journalSchedule.eveningReflectionIsDue(now: now, shownDay: preferences.eveningReflectionShownDay,
+        var schedule = preferences.journalSchedule
+        let bedtime = preferences.screenTime.bedtimeMinutes
+        if preferences.screenTime.methods.contains(.bedtime), bedtime >= 17 * 60 {
+            schedule.eveningMinutes = min(schedule.eveningMinutes, bedtime - 30)
+        }
+        guard schedule.eveningReflectionIsDue(now: now, shownDay: preferences.eveningReflectionShownDay,
                                                                  entryTimesToday: times, calendar: calendar) else { return }
-        preferences.eveningReflectionShownDay = DayMath.dayKey(now, calendar: calendar)
         showsEveningReflection = true
     }
 
@@ -334,7 +352,10 @@ public final class AppModel {
         let calendar = store.exporter.calendar
         let range = DayMath.dayInterval(containing: day, calendar: calendar)
         return store.exporter.freeTimeOverview(day: day, appleEvents: calendarProvider.events(in: range), profile: preferences.planning,
-                                               screenTimeMinutes: preferences.screenTime.minutes(on: day, calendar: calendar))
+                                               screenTimeMinutes: preferences.screenTime.minutes(on: day, calendar: calendar),
+                                               sleep: recentSleep?.flatMap { $0.asleepIntervals ?? [] } ?? [],
+                                               travel: transit.plannedTravel(events: store.planner.occurrences(in: range)
+                                                   + calendarProvider.events(in: range)))
     }
 
     /// Saves the reflection as the day's evening entry and the free time with how long it took,
@@ -427,6 +448,7 @@ public final class AppModel {
         _ = shared.drainActions()
         calendarSubscriptions.removeAll()
         mail.removeAll()
+        transit.clearHistory()
         try? FileManager.default.removeItem(at: stateDirectory.appending(path: "OfflineMaps"))
         preferences.reset()
         widgets.reloadAll()
@@ -543,6 +565,8 @@ public final class AppModel {
         let window = DateInterval(start: today, end: DayMath.addDays(2, to: today, calendar: calendar))
         // Health stays on the device here: the snapshot is only read by STANDARD's widgets.
         let data = await externalData.load(eventWindow: window, includeHealth: true, healthDays: 8)
+        guard !Task.isCancelled else { return }
+        isLoadingDay = false
         todayAppleEvents = data.appleEvents
         recentSleep = data.sleepNights
         refreshDayOutlook(now: now)

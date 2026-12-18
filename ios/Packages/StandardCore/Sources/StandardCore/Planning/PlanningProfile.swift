@@ -27,6 +27,11 @@ public struct PlanningProfile: Codable, Hashable, Sendable {
     /// Suggest time to answer mail that waits for a reply (only with a mailbox connected; worked
     /// out on the device; Claude sees mail only with the Mail module allowed).
     public var suggestMail: Bool
+    public var habitMinutes: [String: Int] = [:]
+
+    public func minutes(forHabit id: UUID) -> Int {
+        min(240, max(1, habitMinutes[id.uuidString] ?? 15))
+    }
     /// What the user's days should be about (`LifeFocus`); ideas of those kinds come first.
     public var focuses: [LifeFocus]
 
@@ -134,7 +139,7 @@ public struct PlanningProfile: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case rules, customIdeas, notInterested, notToday, planned, activeHours, morningPlanner, morningPlannerUntil, suggestTasks
-        case focuses, suggestMail
+        case focuses, suggestMail, habitMinutes
     }
 
     public init(from decoder: Decoder) throws {
@@ -153,6 +158,7 @@ public struct PlanningProfile: Codable, Hashable, Sendable {
                   morningPlannerUntil: value(.morningPlannerUntil, defaults.morningPlannerUntil),
                   suggestTasks: value(.suggestTasks, defaults.suggestTasks), suggestMail: value(.suggestMail, defaults.suggestMail),
                   focuses: focuses)
+        habitMinutes = value(.habitMinutes, [:])
     }
 }
 
