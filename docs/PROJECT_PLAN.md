@@ -14,6 +14,9 @@ main Settings pages open, and a task can be created. Beyond that nothing has
 been exercised: no device, no signed build, no iCloud, Health, Calendar,
 widgets or Live Activity at runtime.
 
+Two agents work on this repository, Claude and Codex. `AGENTS.md` says who works on
+which branch and lists the claimed work, so nothing is built twice.
+
 ## Phase 0 — Inspection & planning
 | Item | Status |
 |---|---|
@@ -147,10 +150,12 @@ Anthropic API proxy were removed.
 | Free hosting on Vercel with Neon (function, daily housekeeping cron, `backend/README.md`) | ✅ deployed and checked (health, options, OAuth metadata, MCP auth) · 🟡 first cron run, app against it |
 
 ## Phase 8 — Quality
-The repository is private. Check the account's Actions budget before scheduling macOS jobs.
+CI runs on GitHub-hosted runners, free while the repository is public. Since 2026-12-16
+GitHub starts no job until the account's billing is fixed (Settings → Billing & plans: a
+failed payment or the spending limit), so the in-app Claude approval (3cd2127 and later)
+has not been built in Xcode yet.
 [CI on 5e7cee6](https://github.com/niklaspfaltz/Life-OS/actions/runs/49238446110) passed
-all four jobs, including the simulator tour of Settings → Connections. That run predates
-the in-app Claude approval sheet.
+all four jobs, including the simulator tour of Settings → Connections.
 
 | Item | Status |
 |---|---|

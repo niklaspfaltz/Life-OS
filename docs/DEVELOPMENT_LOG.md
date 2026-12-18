@@ -1610,3 +1610,31 @@ or by their Claude.
   verify opening the link, scanning from another device, declining a request,
   granting a single read-only module, returning to the browser and revoking it.
   Verify the pairing-code fallback on an older app too.
+
+## 2026-12-18 — Two agents: PR #2 taken over, shared plan
+
+* Codex built the in-app approval (PR #2, `3cd2127`) while Claude was building
+  the same thing. Claude's copy is dropped: Codex's version keeps the browser's
+  request id out of the QR code and the link (a separate app id), checks the
+  chosen scopes against the user's current permissions on the server, and lets
+  only the original browser finish.
+* Checked here on `3cd2127`: backend type check and 120 tests (14 files);
+  `scripts/check-ios.sh` (Linux mirror type check, 147 files parse, Dynamic
+  Type); StandardCore 372 tests in 76 suites. The SwiftUI sheet was read
+  against the APIs it uses; only Xcode compiles it.
+* [CI run 49843388870](https://github.com/niklaspfaltz/Life-OS/actions/runs/49843388870)
+  for `3cd2127` never started: GitHub refuses every job because of the
+  account's billing ("recent account payments have failed or your spending
+  limit needs to be increased"). The repository is public, so the minutes are
+  free; the owner has to fix Settings → Billing & plans. Until then there is no
+  Xcode build and no `LifeOS-ipa`.
+* Follow-up: the approval sheet starts with the modules this install shares
+  already chosen, at the most the app asked for and Settings → Claude allows,
+  as the web page does. Health, Journal and Mail stay off, also when the server
+  does not mark one sensitive. Tested in `ConnectRequestTests`; with it
+  StandardCore runs 373 tests, all pass, and `scripts/check-ios.sh` passes.
+* `AGENTS.md` is the shared plan for both agents: who works on which branch, a
+  table to claim work before starting, the checks, and the house rules.
+  `CLAUDE.md` imports it.
+* Production still runs `d81026a`. The backend with the new migration has to
+  be deployed before an app with the approval sheet is installed.

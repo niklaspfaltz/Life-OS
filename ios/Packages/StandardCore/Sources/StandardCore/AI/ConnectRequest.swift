@@ -28,6 +28,16 @@ public struct ConnectRequest: Codable, Hashable, Sendable, Identifiable {
     public var expiresAt: Date
     public var modules: [Module]
 
+    /// What the review starts with, as on the approval page: each module at the most the app
+    /// asked for and Settings → Claude allows. Health, Journal and Mail stay off until chosen.
+    public func initialSelection(in permissions: ClaudePermissions) -> [String: ModuleAccessLevel] {
+        var selection: [String: ModuleAccessLevel] = [:]
+        for item in modules where !item.sensitive && AIModule(rawValue: item.module)?.isSensitive != true {
+            if let best = item.choices(in: permissions).last, best != .off { selection[item.id] = best }
+        }
+        return selection
+    }
+
     public func scopes(for selection: [String: ModuleAccessLevel], in permissions: ClaudePermissions) -> [String] {
         modules.compactMap { item in
             guard let level = selection[item.id], level != .off,

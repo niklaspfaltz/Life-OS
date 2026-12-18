@@ -67,6 +67,12 @@ struct ClaudeConnectRequestView: View {
                 message = nil
                 await load()
             }
+            // Turned on in Claude apps while this was open: start from what may be shared now.
+            .onChange(of: permissions.externalAccessEnabled) { _, enabled in
+                if enabled, selection.isEmpty, let request {
+                    selection = request.initialSelection(in: permissions)
+                }
+            }
         }
     }
 
@@ -96,7 +102,7 @@ struct ClaudeConnectRequestView: View {
             } header: {
                 Text("Choose what to share").sectionText()
             } footer: {
-                Text("Read & write includes reading, adding and editing. Deletions still need your approval. Settings → Claude limits access for all connections.")
+                Text("Health, Journal and Mail start off. Read & write includes reading, adding and editing. Deletions still need your approval. Settings → Claude limits access for all connections.")
                     .sectionText()
             }
         } else {
@@ -160,6 +166,7 @@ struct ClaudeConnectRequestView: View {
             }
             loadedUser = user
             request = value
+            selection = value.initialSelection(in: permissions)
         } catch {
             if !Task.isCancelled { show(error) }
         }
