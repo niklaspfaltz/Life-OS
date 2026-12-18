@@ -140,7 +140,7 @@ Anthropic API proxy were removed.
 | Item | Status |
 |---|---|
 | Remote MCP server (Streamable HTTP) | ✅ (tested) |
-| Ready-made requests (MCP prompts: Plan my day, Plan tomorrow, Weekly review, Save to Life OS, Draft replies), listed by scopes ∩ permissions, instructions only | ✅ server (tested) · 🟡 app guide and Claude apps footer until CI builds them · 🟡 seen in a Claude app |
+| Ready-made requests (MCP prompts: Plan my day, Plan tomorrow, Weekly review, Save to Life OS, Draft replies), listed by scopes ∩ permissions, instructions only | ✅ server (tested, deployed 59203a4) · 🟡 app guide and Claude apps footer until CI builds them · 🟡 seen in a Claude app |
 | OAuth 2.1 + PKCE + DCR + device and pairing-code consent | ✅ (tested) |
 | Scoped permissions, audit log, pending deletions | ✅ (tested) |
 | Bridge wire contract (Swift ↔ TS, docs/BRIDGE.md) | ✅ (tested on both sides) |

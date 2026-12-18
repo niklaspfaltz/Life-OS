@@ -1698,7 +1698,9 @@ build its address into the CI app, so nobody has to type an address or a key.
   checked and logged (`backend/src/mcp/prompts.ts`).
 * 7 new tests (`backend/test/prompts.test.ts`), among them one that no prompt names a tool
   the connection lacks, with each module switched off and with each module alone.
-  Backend: tsc and 132 tests pass.
+  Backend: tsc and 132 tests pass. Deployed to production from 59203a4: `/health` is OK and
+  the deployment's files include `src/mcp/prompts.ts`. Seeing the prompts in a Claude app
+  needs a connected account and is still open.
 * The app guide (version 12, so Home offers "What's new" once) and the Claude apps screen
   point to the requests; its footer now says to name the connector Life OS.
 * Notes between the agents: each keeps its own file in `docs/agents/` (rules at the end of
