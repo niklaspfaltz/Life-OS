@@ -36,6 +36,7 @@ public final class PreferencesStore {
         case planning, morningPlannerShownDay, freeTime
         case journalStyle, journalSchedule, eveningReflectionShownDay, guideVersionSeen, calendarSubscriptions, mailAccounts, mailDismissed, mailSettings
         case notifications
+        case featureReminders
         case iCloudSync, onboardingCompleted, claudePermissions, handlesClaudeRequests, claudeRoutine, healthConnected, calendarConnected
         case journalLockEnabled, showAppleReminders, eventDismissals, standby, weatherPlace, weatherFollowsLocation, temperatureUnit, transitRoutes, mapThemeID, savedPlaces, offlineMaps, faith, photoOfDayReminder, screenTime
 
@@ -86,6 +87,8 @@ public final class PreferencesStore {
     /// The mailbox mail is sent from and the app drafts open in (device only: mailboxes are).
     public var mailSettings: MailPreferences { didSet { store(mailSettings, .mailSettings) } }
     public var notifications: NotificationPreferences { didSet { store(notifications, .notifications) } }
+    /// Switches of the notifications Clean up and later features send, all off until turned on. Device only.
+    public var featureReminders: FeatureReminders { didSet { store(featureReminders, .featureReminders); onTimedRemindersChange?() } }
     /// Takes effect at the next launch (the store is opened once).
     public var iCloudSync: Bool { didSet { store(iCloudSync, .iCloudSync) } }
     public var onboardingCompleted: Bool { didSet { store(onboardingCompleted, .onboardingCompleted) } }
@@ -169,6 +172,7 @@ public final class PreferencesStore {
         journalStyle = load(JournalStyle.self, .journalStyle) ?? JournalStyle.migrated(serif: load(Bool.self, .journalSerif) ?? true)
         let storedNotifications = load(NotificationPreferences.self, .notifications) ?? NotificationPreferences()
         notifications = storedNotifications
+        featureReminders = load(FeatureReminders.self, .featureReminders) ?? FeatureReminders()
         journalSchedule = load(JournalSchedule.self, .journalSchedule)
             ?? JournalSchedule.migrated(eveningReminderMinutes: storedNotifications.journalReminderMinutes)
         eveningReflectionShownDay = load(String.self, .eveningReflectionShownDay)
