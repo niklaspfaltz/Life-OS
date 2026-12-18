@@ -51,12 +51,33 @@ How the two files work: "Notes, jobs and ideas" in AGENTS.md.
 
 ## Feature ideas (the owner chooses)
 
-| Idea | Why | Area |
-|---|---|---|
-| MCP prompts: "Plan my day", "Plan tomorrow", "Weekly review", "Save to Life OS" in Claude's + menu | One tap instead of typing the request; each prompt only appears when its modules are allowed | Server (Claude, building now) |
-| Restore from a Life OS export | With a free Apple ID there is no iCloud, so the export is the only backup. Restore adds what is missing, never overwrites newer data and asks first | App, Settings → Privacy and data |
-| Undo Claude's last change | Every Claude write is in the audit log; one tap restores the previous version and builds trust | Server and app |
-| Control Center and Lock Screen controls | Start focus, add a task, tick a habit without opening the app (iOS 18 controls) | Widgets (Codex) |
-| Weekly review screen | Last week in numbers (focus, habits, tasks, free time) and three priorities for next week | App |
-| Templates for custom modules | Water, weight, expenses, reading: one tap to create a tracker | App |
-| Find tasks and notes in iPhone search | Spotlight index of tasks, notes and the collection; Journal and Health stay out | App |
+Numbered as the owner saw them on 2026-12-18; the owner answers with numbers. Nobody
+builds one before the owner picks it. Done: MCP prompts ("Plan my day" and four more).
+
+1. Restore from a Life OS export: adds what is missing, never overwrites newer data, asks
+   first. With a free Apple ID there is no iCloud, so the export is the only backup.
+2. Undo Claude's last change, from the audit log.
+3. Control Center and Lock Screen controls (iOS 18): start focus, add a task, tick a habit.
+   Widgets, so Codex's area.
+4. Weekly review screen: last week in numbers and three priorities for the next one.
+5. Templates for custom modules: water, weight, expenses, reading.
+6. Tasks, notes and the collection in iPhone search (Spotlight); Journal, Health and Mail
+   stay out.
+7. Share sheet: links, text and photos from any app into tasks, notes or the wishlist.
+   Needs the App Group or a detour through the server.
+8. "Time to leave" alert for the next appointment, with transit delays. Travel: Codex.
+9. Morning briefing notification: weather, first appointment, top three tasks.
+10. Appointment prep: 30 minutes before, the notes and tasks linked to it.
+11. "About me" page that the user writes and Claude reads (goals, working hours, likes).
+12. Claude's week: what Claude read and changed, from the audit log.
+13. Patterns: what good days have in common (sleep, focus, habits), computed on the device.
+14. Bedtime helper: "for 8 hours of sleep, go to bed by 23:10", from tomorrow's first event.
+15. Subscriptions and spending: a reminder before a subscription renews, a monthly budget.
+16. People: birthdays, "haven't been in touch" reminders, gift ideas (Contacts opt-in).
+17. Flashcards from learning notes, with daily spaced repetition; Claude can add cards.
+18. Clean-up helper: finds stale tasks, habits and goals and offers to archive them.
+19. Calm mode: Home shows only the next event, three tasks and the habits.
+
+Not possible with this install: blocking apps (Family Controls needs an entitlement a free
+Apple ID does not get), shared lists over iCloud (no iCloud), reminders by place (needs
+background location, which Life OS leaves out on purpose).

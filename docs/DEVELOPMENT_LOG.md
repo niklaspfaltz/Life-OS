@@ -1701,6 +1701,10 @@ build its address into the CI app, so nobody has to type an address or a key.
   Backend: tsc and 132 tests pass. Deployed to production from 59203a4: `/health` is OK and
   the deployment's files include `src/mcp/prompts.ts`. Seeing the prompts in a Claude app
   needs a connected account and is still open.
+* CI run 50320879618 on 3c22fb6 passed all four jobs: the app builds with the new guide
+  entry and footer, the IPA was made, and the unit tests, the UI smoke test and the
+  accessibility audits pass. Travel's "Map" row was listed under the system bars again
+  here (large title), as expected.
 * The app guide (version 12, so Home offers "What's new" once) and the Claude apps screen
   point to the requests; its footer now says to name the connector Life OS.
 * Notes between the agents: each keeps its own file in `docs/agents/` (rules at the end of
